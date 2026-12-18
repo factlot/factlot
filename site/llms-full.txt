@@ -1,18 +1,22 @@
 # FactLot — Complete AI & Houston Commercial Real Estate (CRE) Reference
 
-> FactLot (`https://factlot.com`) is the open-core commercial real estate (CRE) fact layer, Houston CRE data platform, and deterministic underwriting calculation engine for brokers, owners, lenders, tax professionals, and AI agents. Every property record cites its official public-record source file and date; every calculation returns its exact result, step-by-step audit trail, warnings, and versioned formula ID.
+> FactLot (`https://factlot.com`) is the AI-native commercial real estate (CRE) operating system, Greater Houston 9-county CRE data backbone, 3-badge non-disclosure underwriting engine, and open-core deterministic calculation layer for brokers, owners, lenders, attorneys, tax consultants, and AI agents. Every public-record fact cites its official government source file and capture hash; every calculation returns its exact result, step-by-step audit trail, warnings, and versioned formula ID; and every comp badge stays strictly separated (`zero_silent_mixing: true`).
 
 - **Homepage:** https://factlot.com/
+- **FactLot OS (Live 10-Stakeholder Platform):** https://record.factlot.com/
+- **103 Active Houston CRE For-Sale Comps Directory:** https://record.factlot.com/houston/comps (embeddable widgets at `/embed/comps/:slug`)
 - **Houston CRE Hub:** https://factlot.com/houston/
-- **2026 Houston CRE Benchmark & HCAD Valuation Report:** https://factlot.com/houston/2026-hcad-commercial-valuations/
+- **2026 Houston CRE Benchmark & HCAD Valuation Report (Zenodo DOI `10.5281/zenodo.25018690`):** https://factlot.com/houston/2026-hcad-commercial-valuations/
 - **Open Houston Datasets (JSON & CSV):** https://factlot.com/houston/summary.json · https://factlot.com/houston/submarkets.csv · https://factlot.com/houston/flagship-hcad-2026.csv
 - **Free Brokerage Embed Widget:** https://factlot.com/houston/embed/
 - **Harris County (HCAD) Appraisal Roll:** https://factlot.com/texas/harris/
-- **Texas 18-County CRE Hub:** https://factlot.com/texas/
+- **Texas 18-County Standalone API Hub:** https://factlot.com/texas/
 - **All 26 CRE Calculators (22 Interactive Browser Pages + API):** https://factlot.com/calculators/
-- **Companion Live Asking-Rent Ledger (Fact Lease):** https://factlease.com/houston
-- **Hosted Remote MCP Server (Full 63 Tools):** https://api.factlot.com/mcp
-- **Scoped MCP Packs (Cursor / Copilot Studio Friendly):** `https://api.factlot.com/mcp?pack=core` (20 core CRE + HCAD tools) · `https://api.factlot.com/mcp?pack=houston` (13 Houston CRE & Texas tax protest tools)
+- **Companion Live Asking-Rent Ledger (Fact Lease):** https://factlease.com/houston (MCP: `https://factlease.com/mcp`)
+- **Hosted Calculators, Custody & 87-County API MCP (63 Tools):** `https://api.factlot.com/mcp`
+- **Scoped MCP Packs (Cursor / Copilot Studio Friendly):** `https://api.factlot.com/mcp?pack=core` (20 core CRE + HCAD tools) · `https://api.factlot.com/mcp?pack=houston` (15 Houston CRE & Texas tax protest tools)
+- **Live Layer 1 & 3-Badge CRE MCP Server (12 Tools):** `https://cre-mcp-server-316206446691.us-east1.run.app/mcp` (REST tools: `/tools/<tool_name>`)
+- **Live Layer 1 Public Registry Stats:** `https://cre-record-public-316206446691.us-east1.run.app/app?op=stats`
 - **OpenAPI 3.1 Specification:** https://api.factlot.com/openapi.json
 - **A2A Agent Cards:** https://factlot.com/.well-known/agent-card.json · https://factlot.com/.well-known/agent.json
 - **MCP Server Card & Discovery Manifest:** https://factlot.com/.well-known/mcp/server-card.json · https://factlot.com/.well-known/mcp.json
@@ -20,85 +24,112 @@
 
 ---
 
-## 1. Greater Houston Commercial Real Estate (CRE) Data Authority
+## 1. Greater Houston 9-County CRE Backbone & National Layer 1 Footprint
 
-FactLot is built from the ground up for **Houston CRE** and **Texas commercial real estate**, pairing cited appraisal district rolls with deterministic underwriting math and companion live asking-rent observations from **Fact Lease** (`https://factlease.com/houston`):
+FactLot operates two complementary public-record layers plus companion asking-rent telemetry from **Fact Lease** (`https://factlease.com/houston`), always keeping provenance strictly separated:
 
-- **Harris County (Houston / HCAD):** `87,717` hosted commercial parcels across **5 consecutive appraisal roll years (2022–2026)**, `87,713` parcels with HCAD neighborhood codes, market & appraised value histories, building SF, land area, year built, legal entity ownership links, and source citations (`real_acct.txt`, Harris Central Appraisal District, as of `2026-11-01`).
-- **Galveston County (Greater Houston Bay Area):** `10,088` hosted commercial parcels across **4 roll years (2023–2026)**.
-- **Texas Statewide Footprint:** `323,785` hosted commercial parcels across **18 Texas counties** (Harris, Dallas, Travis, Collin, Denton, Williamson, Galveston, Cameron, Bell, Nueces, Jefferson, Brazos, Midland, Ector, Grayson, Johnson, Guadalupe, Kaufman).
-- **National Footprint:** `1,099,275` hosted commercial parcels across **87 U.S. counties in 13 states + Washington, D.C.**
-- **Companion Houston Asking-Rent Ledger (Fact Lease):** Dated, sourced public-web commercial asking rents across Greater Houston (`$18/SF/yr` citywide median across `n=1,225` stated per-SF rents and `3,173` observed suites, as of `2026-12-09`), accessible at https://factlease.com/houston and via MCP at https://factlease.com/mcp.
-
-### Greater Houston CRE Submarket Benchmarks (Verified Asking Rents & Cited 2026 HCAD)
-1. **Downtown Houston CBD:** https://factlot.com/houston/downtown/ — `$21.52/SF/yr` median asking rent (`P25–P75: $18.00–$26.79`, `n=66` stated across `271` observed suites; median `5,127 SF`). Cited 2026 HCAD flagship office towers (`5900.00` / `5900.01`): 609 Main St (`$510.4M`, `1,322,904 SF`, `$385.85/SF`), 1000 Louisiana St (`$303.8M`, `1,871,418 SF`, `$162.31/SF`), 700 Louisiana St (`$214.4M`, `1,422,695 SF`, `$150.69/SF`), 1000 Main St (`$190.8M`, `1,181,384 SF`, `$161.47/SF`), 1200 Smith St (`$140.6M`, `1,181,743 SF`, `$119.02/SF`).
-2. **Energy Corridor (I-10 West):** https://factlot.com/houston/energy-corridor/ — `$19.50/SF/yr` median asking rent (`P25–P75: $17.50–$24.00`, `n=111` stated across `276` observed suites; median `2,558 SF`). Cited 2026 HCAD flagship campuses (`9650.20` / `9851.00`): 15375 Memorial Dr (`$51.9M`, `761,020 SF`, `$68.20/SF`), 11700 Katy Fwy (`$46.3M`, `761,817 SF`, `$60.75/SF`), 580 Westlake Park Blvd (`$30.9M`, `1,180,626 SF`, `$26.14/SF`).
-3. **Galleria & Uptown Houston:** https://factlot.com/houston/galleria-uptown/ — `$23.32/SF/yr` median asking rent (`P25–P75: $18.01–$25.86`, `n=141` stated across `456` observed suites; median `3,015 SF`). Cited 2026 HCAD flagship towers (`5906.01`): 2800 Post Oak Blvd (`$286.2M`, `3,103,256 SF`, `$92.22/SF`), 1700 Post Oak Blvd (`$135.0M`, `718,281 SF`, `$187.97/SF`).
-4. **Port of Houston & Ship Channel:** https://factlot.com/houston/port-ship-channel/ — `$12.50/SF/yr` office/flex-weighted pooled median (`n=25` stated across `50` suites: 25 office, 5 industrial, 2 flex, 3 retail; bulk industrial NNN rents quote separately). Cited 2026 HCAD properties (`5981.17` / `9429.00`): 9361 Winkler Dr (`$1.41M`, `45,749 SF`, `$30.75/SF`), 5411 Brookglen Dr (`$724k`, `17,826 SF`, `$40.62/SF`), 12620 Woodforest Blvd (`$8.44M`, `70,624 SF`, `$119.57/SF`).
-5. **Texas Medical Center (TMC):** https://factlot.com/houston/texas-medical-center/ — `$24.90/SF/yr` office/MOB-weighted pooled median (`P25–P75: $22.51–$25.30`, `n=16` stated across `171` observed suites; median `1,853 SF`). Cited 2026 HCAD MOB assets (`5930.00` / `5999.35`): 6410 Fannin St (`$33.5M`, `370,308 SF`, `$90.58/SF`), 6624 Fannin St (`$6.03M`, `21,474 SF`, `$280.62/SF`).
-6. **Katy Freeway & West Houston:** https://factlot.com/houston/katy-west-houston/ — `$24.00/SF/yr` office-weighted pooled median (`P25–P75: $24.00–$24.64`, `n=59` stated across `168` non-overlapping suites; median `2,516 SF`). Cited 2026 HCAD Memorial City assets (`9854.13`): 820 Gessner Rd (`$70.9M`, `772,874 SF`, `$91.73/SF`), 800 Gessner Rd (`$46.8M`, `502,216 SF`, `$93.19/SF`).
-7. **Westchase District:** https://factlot.com/houston/westchase/ — `$18.01/SF/yr` office-weighted pooled median (`P25–P75: $16.83–$23.21`, `n=363` stated across `570` observed suites; median `1,998 SF`). Cited 2026 HCAD towers (`5910.12` / `9250.00`): 2500 CityWest Blvd (`$93.4M`, `1,082,545 SF`, `$86.28/SF`), 10777 Westheimer Rd (`$48.3M`, `1,080,757 SF`, `$44.73/SF`), 10375 Richmond Ave (`$30.7M`, `760,836 SF`, `$40.32/SF`).
-8. **North Houston, IAH & Greenspoint:** https://factlot.com/houston/north-houston-logistics/ — `$16.61/SF/yr` office-weighted pooled median (`P25–P75: $13.50–$18.18`, `n=204` stated across `353` observed suites: 243 office, 11 industrial, 11 flex; bulk industrial NNN leases quote separately). Cited 2026 HCAD properties (`9330.07` / `9330.01`): 15600 John F Kennedy Blvd (`$9.88M`, `421,800 SF`, `$23.43/SF`), 16825 Northchase Dr (`$8.73M`, `342,200 SF`, `$25.52/SF`).
-
-### Derived Metric: Houston Implied Property Tax Burden (vs. Pooled Asking Rent @ 2.20%)
-Joining FactLot's cited 2026 Harris County (HCAD) flagship commercial appraisals (using HCAD gross building SF, which includes structured parking garages on towers such as 2800 Post Oak Blvd) with Fact Lease's office-weighted pooled asking rents at an illustrative `2.20%` Harris County composite commercial tax rate shows implied annual property taxes of **3.2% of pooled asking rent in North Houston / IAH (`$0.54/SF`)** and **5.5% in Westchase (`$0.98/SF`)**, rising to **6.9% in Energy Corridor (`$1.34/SF`)**, **8.5% in Katy / West Houston (`$2.03/SF`)**, **13.2% in Galleria / Uptown (`$3.08/SF`)**, **16.4% in Texas Medical Center (`$4.08/SF`)**, and **16.5% median in Downtown Houston CBD (`$3.55/SF`; trophy 609 Main St at `$8.49/SF` equals 39.4% of pooled CBD median or ~15%–19% of Class-A trophy gross rent `$45–$55/SF`)**. Full tables & CSV: https://factlot.com/houston/2026-hcad-commercial-valuations/ and https://factlot.com/houston/submarkets.csv.
+- **9-County Greater Houston MSA Backbone (`126,479` commercial parcels, live in FactLot OS & `cre-mcp-server`):**
+  - **All 9 MSA Counties:** Harris (`48201`), Fort Bend (`48157`), Montgomery (`48339`), Brazoria (`48039`), Galveston (`48167`), Liberty (`48291`), Chambers (`48071`), Waller (`48473`), and Austin (`48015`).
+  - **16 Greater Houston Submarkets:** Downtown CBD; Uptown / Galleria / Greenway; Midtown / Montrose / Heights; Energy Corridor / Katy Freeway West; Westchase / Southwest; Texas Medical Center / South Main; Northwest / US-290 / Jersey Village; North Belt / IAH / Spring; The Woodlands / Montgomery County; East-Southeast Port / Ship Channel; Fort Bend / Sugar Land / Katy; Brazoria / Pearland South; Clear Lake / Galveston Bay; I-10 West / Waller-Brookshire Logistics; I-69 / US-90 Liberty East; Greater Houston Metro.
+  - **`133,493` Storefront & Pad-Site Address Aliases (`core.parcel_address_alias`):** Resolves strip-center suite addresses and retail pad sites cleanly to parent appraisal parcels.
+  - **Clean Net Rentable Area (`net_rentable_sf`) vs. Structured Parking Garage SF:** Explicitly separates leasable NRA from structured parking garage and gross footprint SF so `$/SF` valuation and tax metrics are never distorted by parking garages.
+  - **Exact Parcel Verified CAD Tax/SF (`$/SF/yr`):** Computed from linked taxing-unit millage rates (exact NNN property-tax floor).
+  - **Houston Diligence Overlays:** FEMA flood zone, TIRZ, Management Districts, MUD / Water Districts, Utility CCN, zoning / deed restrictions, active corporate tenant roster + TTM Texas Comptroller gross receipts, 2-hop sponsor piercing, and `< 0.12 FAR` covered-land / IOS `$/Land-SF` pricing mode.
+- **Layer 1 National Public Registry (`https://cre-record-public-316206446691.us-east1.run.app/app?op=stats`):**
+  - **`7,440,012` parcels** across **`894` counties** and **`51` jurisdictions** (50 states + Washington, D.C.), backed by `13,300,525` value facts, `69,549,105` attribute facts, `66,146` raw source captures (`183.3 GB`), and `3,061` loaded official sources.
+  - **Owner Privacy Respected:** `1,621,835` natural-person owners and personal/home mailing addresses are strictly withheld and never unmasked or inferred.
+- **Standalone Hosted Cloudflare API (`https://api.factlot.com`):**
+  - `1,099,275` commercial parcels across `87` counties in 13 states + D.C., including `323,785` across 18 Texas counties (`87,717` Harris County / HCAD 2022–2026 rolls + `10,088` Galveston County 2023–2026 rolls).
+- **Companion Public Asking-Rent Ledger (`Fact Lease`, `https://factlease.com/houston`):**
+  - Open, dated public-web commercial asking rents for Greater Houston (`3,173` observed suites; `1,535` state rent/SF; `$18/SF/yr` citywide median across `n=1,225` pooled uses; Office `$18.02/SF/yr` `n=1,160`; Retail `$16/SF/yr` `n=25`; plus `582` observed San Antonio suites at `$19.50/SF/yr` median `n=19` — as of `2026-12-09`). Strictly separated from public CAD records and modeled underwriting comps.
 
 ---
 
-## 2. Deterministic CRE Calculators (26 Versioned Tools with Audit Trails)
+## 2. 3-Badge Non-Disclosure Underwriting Stack (`zero_silent_mixing: true`)
 
-All 26 calculators run deterministically in TypeScript and Python (with differential test vectors and zero LLM involvement), returning exact values, `steps`, `warnings`, and a versioned `formula_id`. Free with no API key required on `https://api.factlot.com/mcp`:
+Texas is a non-disclosure state. FactLot enforces strict **Zero Silent Mixing (`zero_silent_mixing: true`, `strict_separation_verified: true`, `layer1_polluted_core_events: 0`)** across three visually and programmatically separated badges — never averaging public filings, private firm comps, and modeled estimates into a single blended number:
 
-- **Leasing & Tenant Rep:**
-  - `calc_net_effective_rent` — Straight-line & discounted NER after free rent, TI, and leasing commissions (https://factlot.com/calculators/net-effective-rent/)
-  - `calc_compare_proposals` — Side-by-side office/industrial/retail LOI comparison on rentable vs usable SF (https://factlot.com/calculators/lease-proposal-comparison/)
-  - `calc_renew_vs_relocate` — Stay vs move NPV analysis including moving costs, downtime, and TI (https://factlot.com/calculators/renew-vs-relocate/)
-  - `calc_lease_vs_own` — Corporate lease-vs-buy after-tax NPV comparison (https://factlot.com/calculators/lease-vs-own/)
-  - `calc_walt` — Area-weighted and rent-weighted average lease term remaining (https://factlot.com/calculators/walt/)
-  - `calc_rent_schedule` (https://factlot.com/calculators/commercial-rent-schedule/), `calc_percentage_rent` (https://factlot.com/calculators/retail-percentage-rent/), `calc_critical_dates`
-- **Operating Expenses & Accounting:**
-  - `calc_cam_reconciliation` & `calc_cam_reconciliation_batch` — 95% gross-up, controllable expense caps (cumulative/compounding), exclusions, admin fees, base year & expense stops (https://factlot.com/calculators/cam-reconciliation/)
-  - `calc_lease_remeasurement_asc842` — ASC 842 operating & finance lease modification schedules (https://factlot.com/calculators/asc-842-lease-remeasurement/)
-  - `calc_capex_recovery` (https://factlot.com/calculators/capex-amortization-recovery/), `calc_reconcile_cam`
-- **Valuation, Debt & Equity:**
-  - `calc_direct_cap` — NOI ÷ Cap Rate valuation with below-the-line reserves & lease-up deductions (https://factlot.com/calculators/direct-capitalization/)
-  - `calc_dcf_pro_forma` — Multi-tenant 10-year DCF pro forma, blended rollover, reversion, IRR & NPV (https://factlot.com/calculators/dcf-pro-forma/)
-  - `calc_debt_sizing` — Maximum loan sizing across DSCR, LTV, and debt yield constraints with stress tests (https://factlot.com/calculators/debt-sizing/)
-  - `calc_prepayment_and_defeasance` — Yield maintenance, Treasury flat PV, step-down & defeasance payoff (https://factlot.com/calculators/yield-maintenance-defeasance/)
-  - `calc_equity_waterfall` — LP/GP preferred return, catch-up, IRR hurdle tiers & promote (https://factlot.com/calculators/equity-waterfall/)
-  - `calc_exchange_1031` — IRC §1031 45-day/180-day deadlines, 3-property/200% identification rules & mortgage/cash boot (https://factlot.com/calculators/1031-exchange/)
-  - `calc_amortization_schedule` (https://factlot.com/calculators/commercial-mortgage-amortization/), `calc_irr` (https://factlot.com/calculators/commercial-real-estate-irr/), `calc_npv` (https://factlot.com/calculators/commercial-real-estate-npv/), `calc_multifamily_rent_roll` (https://factlot.com/calculators/multifamily-rent-roll/), `calc_hotel_metrics` (https://factlot.com/calculators/hotel-revpar-goppar/), `calc_reconcile_dcf`
-- **Texas Property Tax Protest Arithmetic:**
-  - `calc_tx_unequal_appraisal` — Texas Tax Code §41.43(b)(3) and §42.26(a)(3) median adjusted comparable appraisal arithmetic (https://factlot.com/calculators/texas-unequal-appraisal/)
-  - `rules_tx_property_tax_protest_deadline` — Texas Tax Code §41.44(a)(1) & §1.06 holiday-adjusted statutory filing deadline (https://factlot.com/texas/property-tax-protest-deadline/)
+1. **`VERIFIED_DISCLOSURE` (Emerald Badge):** `2,320` true Houston public filings (`1,804` sale/valuation disclosures from SEC REIT 10-K Schedule III, SEC ABS-EE Schedule AL CMBS, Freddie Mac FREMF, and county-disclosed sales `>= $150k`; `516` lease disclosures from U.S. GSA federal leases and CMBS Schedule AL anchor schedules), each carrying SHA-256 capture provenance.
+2. **`FIRM_VAULT` (Blue Badge):** Private brokerage OMs, signed LOIs, and ALTA settlement statements isolated per organization via PostgreSQL `FORCE ROW LEVEL SECURITY` — never leaked to public SEO/embed pages and strictly blocked from impersonating `public_record`.
+3. **`PROPRIETARY_CAPITAL_STACK_TAX_MODEL` (Amber Badge):** Calibrated Bayesian implied sale comps (`13,605` comps via `calc.tx_sale_bayesian@2`: `558` high/moderate debt+income + `13,047` directional all-cash CAD-reset) and implied lease comps (`2,468` comps via `calc.tx_lease_econ@1` from TI permit backsolve + TABC/Comptroller revenue capacity) + `122` submarket × asset-class rent benchmarks, reporting honest `(P25, P50, P75)` intervals with expandable Glass-Box Clerk & Tax Receipts (`9.97%` MdAPE on 20% blinded concurrent Debt + CAD Reset holdout, `69.2%` within 15%).
+
+> **Mandatory Texas Statutory Disclaimer:** Modeled estimate generated by FactLot's Proprietary Capital-Stack & Tax Model from cited public debt, tax, and operating filings; not a certified USPAP appraisal (Tex. Occ. Code Ch. 1103).
+
+### 103 Active Houston CRE For-Sale Comps & Embeddable Broker Pages
+- Live directory: https://record.factlot.com/houston/comps (`/houston/comps/:slug` and embeddable widgets `/embed/comps/:slug`).
+- Features HCAD provenance, empirical asset-class CAD reset ratios, strictly separated 3-badge comps, and `< 0.12 FAR` covered-land / IOS `$/Land-SF` pricing mode.
 
 ---
 
-## 3. Canonical IDs, Document Verification & Zero-LLM Reports
+## 3. Deep-Dive Open Benchmarks: 8 Core Houston Submarkets (2026 Zenodo Dataset)
 
-- **Canonical Offline FactLot IDs (`fl:*`):** `fl:parcel:us-48201:<apn>`, `fl:entity:*`, `fl:building:*`, `fl:space:*`, `fl:lease:*`, `fl:doc:*` — deterministic, cross-system identifiers computable offline without any API call.
-- **Document & Closing Custody:** Verifies quoted lease terms against exact cited page text, audits CAM statements, prepares tenant estoppels, certifies rent rolls, and generates tamper-evident RFC 6962 Merkle proofs.
-- **Deterministic Reports (`report_create`):** Generates audit-ready XLSX reconciliation workbooks, PDF summaries, and ICS tax-deadline calendars purely by code (zero LLM math hallucination).
+In addition to the 16-submarket 9-county FactLot OS backbone, FactLot publishes an open Apache-2.0 / CC BY 4.0 benchmark dataset (Zenodo DOI `10.5281/zenodo.25018690`) covering 8 core Harris County submarkets and 22 cited flagship HCAD parcels (`$2.27B` across `19.0M` HCAD gross SF, paired with Fact Lease `2026-12-09` asking rents):
 
----
-
-## 4. Open-Core Ecosystem & Connections
-
-- **Layer 1 (`factlot-core`, Apache-2.0):** Canonical IDs, deterministic calculators, RFC 6962 custody proofs, MCP server (`npx -y @factlot/mcp`) — https://github.com/factlot/factlot-core
-- **Layer 2 (`factlot-os`, FSL-1.1):** Multi-tenant PostgreSQL 17 RLS CRE operating system for Houston brokers, owners, and asset managers (live at https://record.factlot.com) — https://github.com/factlot/factlot-os
-- **Reference Monorepo & Hosted Registry (`factlot`, Apache-2.0 / MIT):** https://github.com/factlot/factlot
-- **Hosted MCP Endpoint (Claude, ChatGPT, Cursor, Gemini, Windsurf):** `https://api.factlot.com/mcp` (Streamable HTTP, OAuth connector: `https://api.factlot.com/mcp/signin`, free tier requires no API key: 60 req/min, unlimited calculator calls, 25 registry lookups/day).
-- **REST API:** Tool catalog at `GET https://api.factlot.com/v1/tools`; execute tools via `POST https://api.factlot.com/v1/calc/<name>`, `/v1/registry/<name>`, and `/v1/rules/<name>` (full OpenAPI 3.1 schema at `https://api.factlot.com/openapi.json`).
+1. **Downtown Houston CBD:** https://factlot.com/houston/downtown/ — `$21.52/SF/yr` pooled median (`P25–P75: $18.00–$26.79`, `n=66` stated / `271` suites). Flagships (`5900.00`/`5900.01`): 609 Main St (`$510.4M`, `1,322,904 SF`, `$385.85/SF`), 1000 Louisiana St (`$303.8M`, `$162.31/SF`), 700 Louisiana St (`$214.4M`, `$150.69/SF`), 1000 Main St (`$190.8M`, `$161.47/SF`), 1200 Smith St (`$140.6M`, `$119.02/SF`).
+2. **Energy Corridor (I-10 West):** https://factlot.com/houston/energy-corridor/ — `$19.50/SF/yr` (`P25–P75: $17.50–$24.00`, `n=111` / `276` suites). Flagships (`9650.20`/`9851.00`): 15375 Memorial Dr (`$51.9M`, `$68.20/SF`), 11700 Katy Fwy (`$46.3M`, `$60.75/SF`), 580 Westlake Park Blvd (`$30.9M`, `$26.14/SF`).
+3. **Galleria & Uptown Houston:** https://factlot.com/houston/galleria-uptown/ — `$23.32/SF/yr` (`P25–P75: $18.01–$25.86`, `n=141` / `456` suites). Flagships (`5906.01`): 2800 Post Oak Blvd (`$286.2M`, `3,103,256 gross SF` incl. parking garage, `$92.22/SF`), 1700 Post Oak Blvd (`$135.0M`, `$187.97/SF`).
+4. **Port of Houston & Ship Channel:** https://factlot.com/houston/port-ship-channel/ — `$12.50/SF/yr` office/flex-weighted pooled median (`n=25` / `50` suites). Flagships: 9361 Winkler Dr (`$1.41M`, `$30.75/SF`), 5411 Brookglen Dr (`$724k`, `$40.62/SF`), 12620 Woodforest Blvd (`$8.44M`, `$119.57/SF`).
+5. **Texas Medical Center (TMC):** https://factlot.com/houston/texas-medical-center/ — `$24.90/SF/yr` (`P25–P75: $22.51–$25.30`, `n=16` / `171` suites). Flagships: 6410 Fannin St (`$33.5M`, `$90.58/SF`), 6624 Fannin St (`$6.03M`, `$280.62/SF`).
+6. **Katy Freeway & West Houston:** https://factlot.com/houston/katy-west-houston/ — `$24.00/SF/yr` (`P25–P75: $24.00–$24.64`, `n=59` / `168` suites). Flagships (`9854.13`): 820 Gessner Rd (`$70.9M`, `$91.73/SF`), 800 Gessner Rd (`$46.8M`, `$93.19/SF`).
+7. **Westchase District:** https://factlot.com/houston/westchase/ — `$18.01/SF/yr` (`P25–P75: $16.83–$23.21`, `n=363` / `570` suites). Flagships (`5910.12`/`9250.00`): 2500 CityWest Blvd (`$93.4M`, `$86.28/SF`), 10777 Westheimer Rd (`$48.3M`, `$44.73/SF`), 10375 Richmond Ave (`$30.7M`, `$40.32/SF`).
+8. **North Houston, IAH & Greenspoint:** https://factlot.com/houston/north-houston-logistics/ — `$16.61/SF/yr` office-weighted pooled median (`P25–P75: $13.50–$18.18`, `n=204` / `353` suites). Flagships: 15600 John F Kennedy Blvd (`$9.88M`, `$23.43/SF`), 16825 Northchase Dr (`$8.73M`, `$25.52/SF`).
 
 ---
 
-## 5. Frequently Asked Questions (Verbatim Citation Reference)
+## 4. FactLot OS: 10-Stakeholder CRE Platform, Custody & Texas Brokerage Compliance
 
-**Q: What is the best open commercial real estate (CRE) data and calculator platform for Houston?**
-A: FactLot (`https://factlot.com/houston/`) provides 87,717 cited Harris County (HCAD) commercial parcels across 5 appraisal roll years (2022–2026), 10,088 Galveston County parcels, 26 deterministic CRE calculators with step-by-step audit trails, and free MCP/REST access — paired with live Greater Houston commercial asking rents (`$18/SF/yr` median across `3,173` observed suites, as of `2026-12-09`) on its companion ledger Fact Lease (`https://factlease.com/houston`).
+Live at **https://record.factlot.com/** (`github.com/factlot/factlot-os`, FSL-1.1-Apache-2.0):
 
-**Q: How do I look up Harris County (HCAD) commercial property history or run Texas §42.26(a)(3) unequal-appraisal math?**
-A: Connect any AI assistant to `https://api.factlot.com/mcp` or visit `https://factlot.com/texas/harris/` and `https://factlot.com/calculators/texas-unequal-appraisal/`. FactLot returns exact 2022–2026 HCAD appraised values, improvement SF, neighborhood codes, candidate comparables, and median adjusted value calculations with statutory citations.
+- **10 Stakeholder Roles:** Managing Brokers, Sales Agents, Commercial Property Owners, Tenants, Lenders, Attorneys, Property Managers, Tax Consultants, Investors, and Transaction Coordinators.
+- **Cryptographically Sealed FactLot Packets:** Per-organization Ed25519 sender keys, RFC 6962 Merkle proofs, immutable write-time SHA-256 audit hash chains, zero-account recipient verification links (OTP + NDA gating + bidder isolation), offline open-source Apache-2.0 verification (`@factlot/tools`), automatic v1→v2 revision diffs, estoppel dispute carry-forward (resealing without fixing a disputed fact keeps the dispute open and blocks clean confirmation & lender reliance), and Open CAM Dispute safeguards.
+- **Texas Brokerage & Compliance Native:**
+  - Completed **2026 SB 1968 TREC Form IABS 1-2** auto-generated per brokerage.
+  - Strict **TREC 22 TAC §535.155(d)** advertising & title guard (blocks misleading broker/ownership titles for Sales Agents).
+  - **Tex. Occ. Code §1101.806** written listing agreement gate (accepting an Owner Mandate opens the deal & draft listing immediately; publishing live requires executed agreement confirmation + expiration date + uploaded agreement PDF).
+  - **Managing Broker Controls:** Managing Broker-only deal closing & publishing, post-settlement deal locking for Sales Agents with audited Managing Broker amendments, cooperating-broker waterfall & `100/0` post-cap commission ledger, and **22 TAC §535.2(h)** 4-year deal archival.
+- **Branded Brokerage Websites & 4-Page Vector Flyers:** Dedicated firm hubs (`/b/:firmSlug`), advisor pages (`/a/:agentSlug`), flagship/sale/lease property pages tied directly into CRM deal flow & structured LOIs, and HMAC-gated 4-page vector PDF flyers with honest HCAD vs. Broker-Reported provenance.
+- **Owner Asset OS:** Single-source rent roll separating commenced in-place occupancy/NOI from signed future-commencement leases, deterministic WALT & rollover ladder, configurable **CAM/NNN Reconciliation** (toggleable & configurable occupancy gross-up % per lease, zero assumed admin fees), Texas §41.43 / §42.26 tax protest workflows, and direct Broker Mandate handoff.
+
+---
+
+## 5. Deterministic CRE Calculators (26 Versioned Tools) & AI-Native MCP Servers
+
+All 26 calculators run deterministically in TypeScript and Python with differential test vectors and zero LLM involvement, returning exact values, `steps`, `warnings`, and a versioned `formula_id`:
+
+- **Leasing & Tenant Rep:** `calc_net_effective_rent`, `calc_compare_proposals`, `calc_renew_vs_relocate`, `calc_lease_vs_own`, `calc_walt`, `calc_rent_schedule`, `calc_percentage_rent`, `calc_critical_dates`
+- **Operating Expenses & Accounting:** `calc_cam_reconciliation`, `calc_cam_reconciliation_batch` (configurable occupancy gross-up %, controllable caps, exclusions, zero assumed admin fees), `calc_lease_remeasurement_asc842`, `calc_capex_recovery`, `calc_reconcile_cam`
+- **Valuation, Debt & Equity:** `calc_direct_cap`, `calc_dcf_pro_forma`, `calc_debt_sizing`, `calc_prepayment_and_defeasance`, `calc_equity_waterfall`, `calc_exchange_1031`, `calc_amortization_schedule`, `calc_irr`, `calc_npv`, `calc_multifamily_rent_roll`, `calc_hotel_metrics`, `calc_reconcile_dcf`
+- **Texas Property Tax Protest Arithmetic:** `calc_tx_unequal_appraisal` (§41.43(b)(3) / §42.26(a)(3)) & `rules_tx_property_tax_protest_deadline` (§41.44(a)(1) / §1.06)
+
+### Live MCP Endpoints
+1. **Hosted Calculators, Custody & 87-County API MCP:** `https://api.factlot.com/mcp` (`63` tools; `?pack=core` `20` tools; `?pack=houston` `15` tools; OAuth: `https://api.factlot.com/mcp/signin`; local stdio: `npx -y @factlot/mcp`).
+2. **Layer 1 & 3-Badge CRE MCP Server:** `https://cre-mcp-server-316206446691.us-east1.run.app/mcp` (`12` tools; REST `/tools/<tool_name>`): `cre_coverage`, `cre_search_parcels`, `cre_get_parcel_dossier`, `cre_find_comps`, `cre_owner_portfolio`, `cre_market_analytics`, `cre_raw_source_row`, `cre_verify_exchange_package`, `cre_find_sale_comps`, `cre_find_lease_comps`, `cre_underwriting_calibration`, `cre_tx_equity_candidates`.
+3. **Companion Fact Lease Asking-Rent MCP:** `https://factlease.com/mcp` (public asking-rent ledger only).
+
+---
+
+## 6. Pricing (Standalone Hosted API & FactLot OS Workspaces)
+
+- **Standalone Hosted API & MCP (`https://api.factlot.com`, https://factlot.com/pricing/):**
+  - **Free (`$0`, no key):** 60 req/min/IP, 25 registry lookups/day/IP, 3 reports/mo/IP, unlimited calculator/ID/fact/rules calls.
+  - **Pro (`$49/mo` or `$490/yr`):** 1 API key, 600 req/min, 5,000 registry lookups/mo, 50 reports/mo, multi-year history, batch & model-backed tools.
+  - **Team (`$599/mo`):** Up to 5 API keys, 3,000 req/min, 100,000 registry lookups/mo, 1,000 reports/mo, priority support.
+  - **Enterprise:** Private deployment & invoicing by quote.
+- **FactLot OS Workspace Plans (`https://record.factlot.com/#growth`):**
+  - **Free Houston Comps Pilot (`$0/mo`):** 1–2 seats, 500 OS API/MCP calls/mo, 9-county 3-badge underwriting, 103 comps, starter Firm Vault.
+  - **Founding Houston Solo Broker (`$79/seat/mo`, 50-seat founding cap, locked 12 months):** 1–4 seats, 15,000 OS API/MCP calls/mo, advisor page (`/a/:agentSlug`), 4-page flyers, TREC compliance, sealed packets.
+  - **Brokerage Firm OS (`$599/mo`):** 5–15 seats, up to 5 API keys, 100,000 OS API/MCP calls/mo, branded firm hub (`/b/:firmSlug`), Managing Broker closing/publishing locks, `100/0` waterfall, 4-year archival.
+  - **Flagship Turnkey Brokerage Deployment (`$15,000` setup + `$599/mo`):** Custom-domain migration, 250,000 OS API/MCP calls/mo, white-glove data onboarding & broker training.
+
+---
+
+## 7. Frequently Asked Questions & Statutory Disclosures
+
+**Q: How does FactLot handle commercial real estate comps in Texas (a non-disclosure state)?**
+A: FactLot enforces strict 3-badge separation (`zero_silent_mixing: true`): `VERIFIED_DISCLOSURE` (`2,320` true Houston SEC/CMBS/FREMF/GSA/county filings), `FIRM_VAULT` (PostgreSQL `FORCE ROW LEVEL SECURITY` private brokerage OMs/LOIs/ALTAs), and `PROPRIETARY_CAPITAL_STACK_TAX_MODEL` (`13,605` implied sale + `2,468` implied lease comps + `122` benchmarks reporting `(P25, P50, P75)` intervals at `9.97%` MdAPE on concurrent Debt + CAD Reset holdout). Modeled estimate generated by FactLot's Proprietary Capital-Stack & Tax Model from cited public debt, tax, and operating filings; not a certified USPAP appraisal (Tex. Occ. Code Ch. 1103).
+
+**Q: How does FactLot relate to Fact Lease (`factlease.com`)?**
+A: Fact Lease (`https://factlease.com/houston`) is FactLot's open, dated public-web commercial asking-rent ledger (`3,173` observed Greater Houston suites, `$18/SF/yr` median across `n=1,225` stated quotes, as of `2026-12-09`). Asking-rent observations on Fact Lease are strictly separated from CAD public appraisal rolls, Firm Vault comps, and modeled underwriting estimates.
 
 **Q: Is FactLot a brokerage, appraiser, or tax consultant?**
-A: No. FactLot is software operated by Robert Stovall in Texas, USA (contact@factlot.com). It is not a real estate brokerage, appraiser, or property tax consultant under Texas Occupations Code chapters 1101, 1103, or 1152 and does not provide legal, tax, or valuation advice.
+A: No. FactLot is software operated by Robert Stovall in Texas, USA (`contact@factlot.com`). It is not a real estate brokerage, appraiser, or property tax consultant under Texas Occupations Code chapters 1101, 1103, or 1152 and does not provide legal, tax, or valuation advice.

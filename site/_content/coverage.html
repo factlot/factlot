@@ -21,7 +21,9 @@
     <ul class="plain small covmap-points">
       <li>
         <strong>Texas Triangle &amp; Gulf Coast:</strong> Greater Houston
-        (Harris &amp; Galveston), DFW Metroplex, Austin, and San Antonio
+        9-County MSA (Harris, Fort Bend, Montgomery, Brazoria, Galveston,
+        Liberty, Chambers, Waller &amp; Austin), DFW Metroplex, Austin, and San
+        Antonio
       </li>
       <li>
         <strong>Regional commercial hubs:</strong> Permian Basin, Panhandle, El
@@ -39,13 +41,25 @@
   </figcaption>
 </figure>
 
-<h2 id="meaning">Hosted API and open-source pipeline</h2>
+<h2 id="meaning">Layer 1 Public Registry, Hosted API, and open-source pipeline</h2>
 <ul class="plain">
   <li>
-    <strong>Hosted lookups ({{COV_N_HOSTED}} counties).</strong> Served by the
-    hosted API at <code>api.factlot.com</code> on every plan, metered by plan,
+    <strong>Layer 1 National Public Registry &amp; FactLot OS (894 counties, 51 jurisdictions).</strong>
+    Live across <strong>7,440,012 commercial parcels</strong> (50 states + DC)
+    with SHA-256 capture provenance and <strong>1,621,835 natural-person owners
+    strictly withheld</strong> — anchored by the <strong>9-county Greater
+    Houston MSA CRE backbone</strong> (126,479 commercial parcels across Harris,
+    Fort Bend, Montgomery, Brazoria, Galveston, Liberty, Chambers, Waller, and
+    Austin counties; 16 submarkets; 133,493 storefront &amp; pad-site aliases).
+    Accessible via <a href="https://record.factlot.com/" rel="noopener">FactLot OS</a>
+    and the <a href="/mcp-server/#cre-mcp">12-tool live CRE MCP server</a>.
+  </li>
+  <li>
+    <strong>Standalone Hosted API ({{COV_N_HOSTED}} counties).</strong> Served by the
+    keyless Cloudflare API at <code>api.factlot.com</code> on every plan, metered by plan,
     including the free tier. Call <code>registry_coverage</code> to list what is
-    hosted. The counts and dates are those of the data the API answers from.
+    hosted there. The counts and dates below are those of the pack
+    <code>api.factlot.com</code> answers from.
     Suffolk County is hosted for the City of Boston only. DC's data is also
     published as an open sample database (CC BY 4.0) you can run with the
     FactLot MCP server.

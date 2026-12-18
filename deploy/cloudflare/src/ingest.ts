@@ -894,7 +894,7 @@ export type TakePages = (
 ) => Promise<ChargedAllowance | ToolAnswer>;
 
 const NOTICE =
-  "Values were read by a model. A value is under facts only when FactLot's deterministic checks (doc_verify_facts) found its quote on the cited page and every number, date and name of the value in that quote; meaning is not checked. Items under needs_review need a person (or a fix and doc_verify_facts). Terms the model missed are not detected: unextracted lists predicates it reported as not found.";
+  "Values were read by a model. Lease extraction accuracy is not measured against a hand-labelled benchmark; review every extracted value against the source document. A value is under facts only when FactLot's deterministic checks (doc_verify_facts) found its quote on the cited page and every number, date and name of the value in that quote; meaning is not checked. Items under needs_review need a person (or a fix and doc_verify_facts). Terms the model missed are not detected: unextracted lists predicates it reported as not found.";
 
 /** Run doc_extract_lease for a caller allowed to (the router checks the plan). */
 export async function extractLease(

@@ -386,7 +386,7 @@
         "neighborhood": "9854.13"
       }
     ],
-    "hcadContext": "West Houston and Memorial City commercial corridors inside Harris County (HCAD neighborhood code 9854.13) carry tightly clustered Class-A valuations — e.g. $91.73/SF at 820 Gessner Rd (772,874 SF, $70.90M) and $93.19/SF at 800 Gessner Rd (502,216 SF, $46.80M). Adjacent Fort Bend County parcels such as ZIP 77494 are covered in Fact Lease asking-rent data and on the appraisal-roll roadmap.",
+    "hcadContext": "West Houston and Memorial City commercial corridors inside Harris County (HCAD neighborhood code 9854.13) carry tightly clustered Class-A valuations — e.g. $91.73/SF at 820 Gessner Rd (772,874 SF, $70.90M) and $93.19/SF at 800 Gessner Rd (502,216 SF, $46.80M). Adjacent Fort Bend County parcels such as ZIP 77494 are covered in FactLot OS and the Layer 1 Public Registry's 9-county Greater Houston backbone (126,479 commercial parcels) alongside live Fact Lease asking-rent observations.",
     "brokerWorkflow": "Pair live West Houston asking-rent benchmarks ($24.00/SF/yr median across 59 stated suites) with FactLot's proposal comparison, NER, and lease-vs-own calculators for growing industrial and suburban office occupiers.",
     "ownerWorkflow": "Model ground-up or value-add equity waterfalls, run 10-year DCF pro formas, and benchmark rapid West Houston appraisal increases against HCAD neighborhood peers.",
     "relatedCalculators": [

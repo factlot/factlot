@@ -128,6 +128,7 @@ ${column(
     ["/mcp-server/", "MCP server"],
     ["/connect/", "Connect"],
     ["/pricing/", "Pricing"],
+    ["https://record.factlot.com/houston/comps", "Houston Comps (103)"],
     ["https://factlease.com/", "Fact Lease (Asking Rents)"],
   ],
   base,

@@ -278,7 +278,7 @@ export function llmsHostedLine(data, freeLookupsPerDay) {
   return (
     `Hosted registry: the hosted API answers the \`registry_*\` tools for ${places}: ${totalsText(data)} in ${statesText(data)}, on every plan including the free tier (${freeLookupsPerDay} lookups a day per IP address). ` +
     "Each place's counties, parcel counts, as-of dates, sources, licence and AI-use rights: https://factlot.com/coverage/ and https://factlot.com/coverage.json. " +
-    "Call `registry_coverage` first to see exactly what is hosted. Every answer cites its source file and licence or attribution. " +
+    "Call `registry_coverage` first to see exactly what is hosted. Answers cite their source file and licence or attribution. " +
     "Other regions in the project's pipeline run only on a self-hosted FactLot with a registry file." +
     (withheld ? ` ${withheld}` : "")
   );

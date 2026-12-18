@@ -25,7 +25,7 @@
         <div class="wrap">
           <h1>Terms of service</h1>
           <p class="small">
-            Effective 28 November 2026. The revision history is at the end.
+            Effective 11 December 2026. The revision history is at the end.
           </p>
           <p>
             These terms cover the hosted FactLot service. Headings are for
@@ -72,10 +72,14 @@
 
           <h2 id="service">2. The service</h2>
           <p>
-            The hosted service is the FactLot API and remote MCP server at
-            api.factlot.com, and the checkout and account pages at factlot.com.
-            It returns deterministic calculations, identifiers, rule results,
-            document checks and cited public-record facts.
+            The hosted service includes the FactLot API and remote MCP server at
+            api.factlot.com, the checkout and account pages at factlot.com, and
+            the hosted FactLot OS application at
+            <code>record.factlot.com</code> (including hosted brokerage
+            workspaces, public broker sites, sealed packets, and demo
+            sandboxes). It returns deterministic calculations, identifiers, rule
+            results, document checks, cited public-record facts, and workspace
+            software tools.
           </p>
           <p>
             The core FactLot fact-layer software is open source and licensed
@@ -83,11 +87,82 @@
             under Apache-2.0, and the schema and SDKs under MIT. The separate
             FactLot OS multi-tenant application
             (<code>record.factlot.com</code>) is source-available under
-            FSL-1.1-Apache-2.0. Those licences, not these terms, govern the code
-            and any copy of it you run yourself. These terms cover only the
-            hosted API and site service we run for you at factlot.com and
-            api.factlot.com.
+            FSL-1.1-Apache-2.0. Those licences govern the source code and any
+            copy of it you run yourself; these terms govern your use of all
+            hosted services we run at factlot.com, api.factlot.com, and
+            record.factlot.com.
           </p>
+
+          <h2 id="factlot-os">2A. FactLot OS, brokerage responsibility &amp; public concierge</h2>
+          <ul class="plain">
+            <li>
+              <strong>Brokerage compliance is yours.</strong> If you operate a
+              brokerage workspace or public website on FactLot OS, you—not
+              FactLot—are solely responsible for the accuracy, legality, and
+              regulatory compliance of every listing, price, flyer, sealed
+              packet, IABS / Consumer Protection Notice, and advertisement
+              published through the OS, including compliance with the Texas Real
+              Estate License Act (Tex. Occ. Code ch. 1101) and TREC advertising
+              rules (22 TAC §535.155).
+            </li>
+            <li>
+              <strong>Public website concierge.</strong> When you enable the
+              AI concierge on your public brokerage website, you remain
+              responsible for the published listing facts it draws from and any
+              communications made on your brokerage's behalf. The concierge is
+              a software tool, not a licensed broker or appraiser.
+            </li>
+            <li>
+              <strong>Letters of Intent (LOIs) &amp; sealed packets.</strong>
+              FactLot transmits and cryptographically seals statements supplied
+              by users. FactLot does not draft deal terms, negotiate on any
+              party's behalf, verify the underlying truth of user-entered
+              statements, or owe any duty to a packet recipient or relying party
+              beyond byte-level cryptographic seal verification.
+            </li>
+            <li>
+              <strong>Flat software pricing &amp; embeds.</strong> Paid FactLot
+              and FactLot OS plans are flat software subscriptions billed per
+              seat or plan tier (monthly or annually, renewing until cancelled
+              as stated at checkout). FactLot never charges per-lead fees,
+              per-closing fees, or any share of brokerage commissions or
+              referrals. Free and paid embeddable comps widgets and public
+              <code>facts.json</code> / MCP endpoints remain subject to these
+              terms and the source attributions shown on each page.
+            </li>
+          </ul>
+
+          <h2 id="dpa">2B. Data Processing Addendum (FactLot OS)</h2>
+          <p>
+            When a brokerage or property owner stores leads, client contacts,
+            listings, deals, or documents in a hosted FactLot OS workspace
+            ("Customer Data"):
+          </p>
+          <ul class="plain">
+            <li>
+              <strong>Ownership &amp; role.</strong> You retain all ownership
+              rights in your Customer Data. FactLot acts as a service provider /
+              processor and processes Customer Data only to host, secure, back
+              up, and provide the service you configure, and never sells
+              Customer Data.
+            </li>
+            <li>
+              <strong>Portability &amp; deletion.</strong> You may export your
+              workspace data (JSON/CSV) at any time and may request deletion of
+              your workspace and Customer Data by emailing
+              <a href="mailto:contact@factlot.com">contact@factlot.com</a>. We
+              delete active workspace records promptly and purge backups on
+              their standard rotation schedule.
+            </li>
+            <li>
+              <strong>Subprocessors &amp; security.</strong> FactLot uses the
+              infrastructure and AI subprocessors listed in our
+              <a href="https://factlot.com/privacy">Privacy Policy</a>
+              (including AWS and Google Services) and maintains reasonable
+              technical and organizational safeguards appropriate to the
+              service.
+            </li>
+          </ul>
 
           <h2 id="keys">3. Accounts and API keys</h2>
           <ul class="plain">
@@ -592,6 +667,12 @@
 
           <h2 id="history">Revision history</h2>
           <ul class="plain small">
+            <li>
+              11 December 2026: extended these terms to cover hosted FactLot OS
+              at <code>record.factlot.com</code>, added brokerage responsibility
+              and public concierge terms (section 2A), and added a short Data
+              Processing Addendum for hosted OS workspace data (section 2B).
+            </li>
             <li>
               28 November 2026: corrected the description of the Free plan in
               section 4. The expense audit, estoppel preparation and rent roll

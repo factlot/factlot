@@ -25,12 +25,14 @@
         <div class="wrap">
           <h1>Privacy</h1>
           <p class="small">
-            Effective 9 December 2026. The revision history is at the end.
+            Effective 11 December 2026. The revision history is at the end.
           </p>
           <p>
             FactLot collects as little as it can. This notice covers
-            factlot.com, the hosted API and MCP server at api.factlot.com, paid
-            plans, and fact packages sent to another party through the Record.
+            factlot.com, the hosted API and MCP server at api.factlot.com,
+            hosted FactLot OS workspaces and broker websites at
+            record.factlot.com, paid plans, and fact packages sent to another
+            party through the Record.
             The open-source packages you run yourself send FactLot nothing,
             unless you call <code>fact_package_send</code> or
             <code>fact_package_status</code> (in releases after v0.5.0), which
@@ -39,9 +41,11 @@
 
           <h2 id="who">Who we are</h2>
           <p>
-            factlot.com and api.factlot.com are run by Robert Stovall, a sole
-            proprietor in Texas, USA, doing business as FactLot ("FactLot",
-            "we"). FactLot decides how the information described here is used.
+            factlot.com, api.factlot.com, and record.factlot.com are run by
+            Robert Stovall, a sole proprietor in Texas, USA, doing business as
+            FactLot ("FactLot", "we"). FactLot decides how the information
+            described here is used (and acts as a data processor for brokerage
+            and owner workspace records hosted on FactLot OS).
           </p>
           <p>
             Email:
@@ -756,6 +760,15 @@
                 <td>United States</td>
               </tr>
               <tr>
+                <th scope="row">AWS and Google Services</th>
+                <td>
+                  Cloud infrastructure, hosting, authentication, managed
+                  databases and backups, and hosted AI concierge inference for
+                  FactLot OS (<code>record.factlot.com</code>)
+                </td>
+                <td>United States</td>
+              </tr>
+              <tr>
                 <th scope="row">Vercel</th>
                 <td>
                   The Record's web page, where the other party reads and answers
@@ -767,6 +780,21 @@
               </tr>
             </tbody>
           </table>
+          <h3>FactLot OS (record.factlot.com)</h3>
+          <p>
+            Hosted FactLot OS workspaces store user authentication records,
+            brokerage/owner listings, deal pipelines, inbound prospect leads,
+            and sealed packets as configured by the workspace owner. Public
+            broker websites hosted on FactLot OS record privacy-safe aggregate
+            visit counts, referrers, and lead conversions for the brokerage.
+            When a visitor uses a broker site's AI concierge, the visitor's
+            question and the brokerage's approved listing facts are sent to our
+            hosted AI service (AWS and Google Services) solely to generate the
+            answer and are not used to train foundation models. Workspace data
+            and leads are retained while the brokerage's workspace is active and
+            deleted upon workspace deletion or owner request, subject to
+            standard backup rotation.
+          </p>
           <p>
             Two hosted tools use a model, and only when you call them:
             <code>doc_extract_lease</code> sends the text of the document you
@@ -905,6 +933,12 @@
 
           <h2 id="history">Revision history</h2>
           <ul class="plain small">
+            <li>
+              11 December 2026: extended this notice to cover hosted FactLot OS
+              workspaces, broker sites, leads, and the public concierge at
+              <code>record.factlot.com</code>, and added AWS and Google Services
+              to the subprocessors table.
+            </li>
             <li>
               9 December 2026: removed Microsoft Clarity from factlot.com so
               public pages load zero third-party analytics scripts and set no

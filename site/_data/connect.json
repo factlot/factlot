@@ -434,7 +434,7 @@
         {
           "id": "cursor",
           "name": "Cursor",
-          "you_get": "20 core CRE & HCAD tools (?pack=core, fits cleanly under Cursor's 40-tool cap; use ?pack=houston for 13 Houston/HCAD tools or /mcp for all 63).",
+          "you_get": "20 core CRE & HCAD tools (?pack=core, fits cleanly under Cursor's 40-tool cap; use ?pack=houston for 15 Houston/HCAD tools or /mcp for all 63).",
           "transport": "streamable-http",
           "url": "https://api.factlot.com/mcp?pack=core",
           "auth": {
@@ -443,7 +443,7 @@
             "oauth": null
           },
           "steps": [
-            "Select the install link (opens Cursor and asks you to confirm), or add the entry to .cursor/mcp.json. Use ?pack=houston for a focused 13-tool Houston/HCAD pack."
+            "Select the install link (opens Cursor and asks you to confirm), or add the entry to .cursor/mcp.json. Use ?pack=houston for a focused 15-tool Houston/HCAD pack."
           ],
           "snippet": {
             "format": "json",

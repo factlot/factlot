@@ -227,7 +227,7 @@ describe("home page", () => {
       assert.ok(top.includes(`href="${href}"`), href);
     assert.ok(/unequal-appraisal\s+arithmetic/.test(top));
     assert.ok(/Free, no key/.test(top));
-    assert.ok(/Every answer\s+cites\s+the\s+public\s+record/.test(top));
+    assert.ok(/Answers\s+cite\s+their\s+public-record\s+sources/.test(top));
     assert.equal(html.split("<h1").length - 1, 1);
     // The developer material stays.
     for (const id of ["layers", "how", "connect", "agents", "pricing"])

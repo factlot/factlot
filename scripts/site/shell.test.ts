@@ -551,17 +551,17 @@ describe("the brand images", () => {
 // page changes its hash: update it in the same commit as the change, on purpose.
 const LEGAL_TEXT = {
   "privacy.html":
-    "4cabc4dfb39d25a9866a190f9270e599d2542b560a7f24a3f24bc1f5cc7c45b6",
+    "5346654cfd010d09c5880882e03577ffc83422e118ce680f2070d4b8cc7462e4",
   "terms.html":
-    "a1f072d67b272bbe13f5e0930a9ad3ace471a0bbf01df32d0b50778d95fb3d45",
+    "642d1e34d713953ea344bbcc6ccbd458f58550d2f039808da06f06588e2e9c43",
 };
 // The same pages' <main>, byte for byte: every tag, attribute and link target as well as the
 // words. Only the chrome outside <main> was meant to change when the pages took the shell.
 const LEGAL_MAIN = {
   "privacy.html":
-    "a1b542a46a8b3c9c6b71299264ce8bb42651606c3c3cdbdf816a887bcb917e35",
+    "a3ca9955a6351dbd84c009574f07d6a6ddc6b28efdbbea498905c83eb8d285ee",
   "terms.html":
-    "ab5092c79ea9e7b65411276a1afef8177bbe04566d27d395edd80506c4e34e9a",
+    "880e5a420d5e3f75dffc9426354a8557fc93cebb8867cb677ea0ec80d2c91b36",
 };
 const mainOf = (html: string) =>
   /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)![1]!;

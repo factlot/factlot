@@ -1,13 +1,19 @@
 <p class="lede">
-  FactLot gives Houston commercial real estate (CRE) brokers, property owners,
-  lenders, tax professionals and AI agents cited public-record data,
-  deterministic underwriting calculators and verifiable closing custody across
-  Greater Houston. Start with {{HARRIS_PARCELS}} commercial parcels in
-  <a href="/texas/harris/">Harris County (HCAD)</a> and {{GALVESTON_PARCELS}} in
-  <a href="/texas/galveston/">Galveston County</a>, backed by five-year
-  appraisal roll history (2022–2026) where every figure cites the official
-  district file it came from — paired with live Greater Houston commercial
-  asking rents on companion ledger
+  FactLot gives Greater Houston commercial real estate (CRE) brokers, property
+  owners, lenders, tax professionals, and AI agents cited public-record data,
+  3-badge non-disclosure underwriting, deterministic calculators, and
+  cryptographically sealed closing custody across the full
+  <strong>9-county Greater Houston MSA</strong>. Query
+  <strong>126,479 commercial parcels</strong> across all 9 Houston-area counties
+  and <strong>16 submarkets</strong> in
+  <a href="https://record.factlot.com/" rel="noopener">FactLot OS</a> &amp; the
+  live Layer 1 Public Registry (including
+  <strong>133,493 storefront &amp; pad-site address aliases</strong>), start
+  free with keyless lookups across {{HARRIS_PARCELS}}
+  <a href="/texas/harris/">Harris County (HCAD)</a> and {{GALVESTON_PARCELS}}
+  <a href="/texas/galveston/">Galveston County</a> parcels on the standalone
+  API, and pair appraisal basis with live Greater Houston commercial asking
+  rents on companion ledger
   <a href="https://factlease.com/houston" rel="noopener">Fact Lease</a>.
 </p>
 <p class="actions">
@@ -17,7 +23,12 @@
     rel="noopener"
     >Launch FactLot OS (Live)</a
   >
-  <a class="button" href="/texas/harris/">Harris County (HCAD) roll</a>
+  <a
+    class="button"
+    href="https://record.factlot.com/houston/comps"
+    rel="noopener"
+    >103 Active Houston Comps</a
+  >
   <a class="button" href="https://factlease.com/houston" rel="noopener"
     >Live Houston asking rents (Fact Lease)</a
   >
@@ -38,13 +49,15 @@
     />
   </div>
   <figcaption>
-    <span class="arch-tag cited">Greater Houston &middot; Wave 1 Live</span>
+    <span class="arch-tag cited">Greater Houston &middot; 9-County MSA Live</span>
     <strong
-      >Verified Harris (HCAD) &amp; Galveston County Public Records</strong
+      >126,479 Commercial Parcels Across 9 Counties &amp; 16 Submarkets</strong
     >
     <span
-      >2022–2026 five-year appraisal rolls, canonical parcel IDs, and
-      institutional brokerage &amp; owner workflows.</span
+      >Harris, Fort Bend, Montgomery, Brazoria, Galveston, Liberty, Chambers,
+      Waller &amp; Austin counties — with 133,493 storefront/pad-site aliases,
+      clean net rentable SF, exact Verified CAD Tax/SF, and 3-badge
+      underwriting.</span
     >
   </figcaption>
 </figure>
@@ -61,35 +74,78 @@
   </thead>
   <tbody>
     <tr>
-      <td><strong>Harris County commercial parcels</strong></td>
+      <td><strong>9-County Greater Houston CRE Backbone</strong></td>
       <td>
-        {{HARRIS_PARCELS}} parcels (2022–2026 rolls; 87,713 with neighborhood
-        codes)
+        <strong>126,479 commercial parcels</strong> across 9 counties (Harris
+        <code>48201</code>, Fort Bend <code>48157</code>, Montgomery
+        <code>48339</code>, Brazoria <code>48039</code>, Galveston
+        <code>48167</code>, Liberty <code>48291</code>, Chambers
+        <code>48071</code>, Waller <code>48473</code>, Austin
+        <code>48015</code>) &middot; <strong>16 submarkets</strong> &middot;
+        <strong>133,493 storefront &amp; pad-site aliases</strong>
       </td>
       <td>
-        Harris Central Appraisal District (HCAD, <code>real_acct.txt</code>)
+        Layer 1 Public Registry (7,440,012 US commercial parcels across 894
+        counties in 51 jurisdictions; 1,621,835 natural-person owners withheld;
+        SHA-256 capture provenance)
       </td>
       <td>
-        <a href="/texas/harris/">Harris County roll</a> &middot;
-        <a href="/texas/harris/example/">Example</a>
+        <a href="https://record.factlot.com/" rel="noopener">FactLot OS</a>
+        &middot; <a href="/mcp-server/#cre-mcp">12-Tool CRE MCP</a>
       </td>
     </tr>
     <tr>
-      <td><strong>Galveston County commercial parcels</strong></td>
-      <td>{{GALVESTON_PARCELS}} parcels (2023–2026 rolls)</td>
-      <td>Galveston Central Appraisal District</td>
-      <td><a href="/texas/galveston/">Galveston roll</a></td>
+      <td><strong>Active Houston For-Sale Comps Directory</strong></td>
+      <td>
+        <strong>103 active Houston CRE properties</strong> with 5-year HCAD
+        rolls, empirical asset-class CAD reset ratios, separated 3-badge comps,
+        and <code>&lt; 0.12 FAR</code> covered-land / IOS <code>$/Land-SF</code>
+        pricing
+      </td>
+      <td>
+        Cited HCAD rolls, verified public disclosures &amp; embeddable broker
+        widgets (<code>/houston/comps/:slug</code>,
+        <code>/embed/comps/:slug</code>)
+      </td>
+      <td>
+        <a
+          href="https://record.factlot.com/houston/comps"
+          rel="noopener"
+          >record.factlot.com/houston/comps</a
+        >
+      </td>
     </tr>
     <tr>
-      <td><strong>Greater Houston asking rents</strong></td>
+      <td><strong>Standalone Hosted API (Harris &amp; Galveston)</strong></td>
       <td>
-        3,173 observed suites (as of 2026-12-09); $18/SF/yr pooled median
-        (n=1,225 stated annual rents; mixes NNN &amp; FSG quotes)
+        {{HARRIS_PARCELS}} Harris County (HCAD, 2022–2026 rolls; 87,713 with
+        neighborhood codes) &amp; {{GALVESTON_PARCELS}} Galveston County
+        (2023–2026) — part of {{TX_TOTAL_PARCELS}} Texas parcels across 18
+        counties
+      </td>
+      <td>
+        Harris Central Appraisal District (<code>real_acct.txt</code>),
+        Galveston CAD &amp; Texas Comptroller EARS (keyless on
+        <code>api.factlot.com</code>)
+      </td>
+      <td>
+        <a href="/texas/harris/">Harris roll</a> &middot;
+        <a href="/texas/galveston/">Galveston roll</a> &middot;
+        <a href="/texas/">Texas hub</a>
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Greater Houston Asking-Rent Ledger</strong></td>
+      <td>
+        3,173 observed suites (as of 2026-12-09; 1,535 stated per-SF rents);
+        $18/SF/yr pooled median (n=1,225 stated annual rents; Office $18.02
+        n=1,160; Retail $16 n=25)
       </td>
       <td>
         Companion ledger
         <a href="https://factlease.com/houston" rel="noopener">Fact Lease</a>
-        (dated public listings)
+        (dated public web observations; kept strictly separate from CAD rolls
+        &amp; modeled comps)
       </td>
       <td>
         <a href="https://factlease.com/houston" rel="noopener"
@@ -98,15 +154,15 @@
       </td>
     </tr>
     <tr>
-      <td><strong>Texas 18-county CRE registry</strong></td>
-      <td>{{TX_TOTAL_PARCELS}} commercial parcels across 18 counties</td>
-      <td>Official Texas county appraisal districts &amp; Comptroller EARS</td>
-      <td><a href="/texas/">Texas CRE hub</a></td>
-    </tr>
-    <tr>
-      <td><strong>Underwriting &amp; tax math</strong></td>
-      <td>26 deterministic calculators with audit trails &amp; formula IDs</td>
-      <td>Versioned open-source TypeScript &amp; Python engines</td>
+      <td><strong>Underwriting &amp; Tax Math</strong></td>
+      <td>
+        26 deterministic calculators with audit trails &amp; formula IDs +
+        3-badge non-disclosure underwriting engine
+      </td>
+      <td>
+        Versioned open-source TypeScript &amp; Python engines
+        (<code>@factlot/calc</code>)
+      </td>
       <td>
         <a href="/calculators/">All calculators</a> &middot;
         <a href="/mcp-server/">MCP</a>
@@ -115,13 +171,128 @@
   </tbody>
 </table>
 
-<h2 id="submarkets">Greater Houston CRE submarket hubs</h2>
+<h2 id="three-badge-underwriting">
+  3-Badge Non-Disclosure Underwriting Stack (Zero Silent Mixing)
+</h2>
 <p>
-  Every Harris County and Galveston County commercial parcel carries a canonical
-  FactLot ID (<code>fl:parcel:us-48201:&lt;apn&gt;</code>), multi-year market
-  and appraised values, building and land area, year built, ownership entity
-  resolution and source rights. Explore dedicated guides for every major Houston
-  commercial corridor:
+  Texas is a non-disclosure state. FactLot enforces strict
+  <strong>Zero Silent Mixing</strong> (<code>zero_silent_mixing: true</code>;
+  <code>0</code> Layer 1 public-record events polluted) across three separated
+  provenance badges — never averaging public filings, private firm comps, and
+  modeled estimates into a single blended figure:
+</p>
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Badge</th>
+      <th scope="col">Verified Scope (Greater Houston)</th>
+      <th scope="col">Provenance &amp; Isolation Guarantee</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong><code>VERIFIED_DISCLOSURE</code></strong> (Emerald)</td>
+      <td>
+        <strong>2,320 true Houston public filings</strong>:
+        <strong>1,804 sale &amp; valuation disclosures</strong> (SEC REIT 10-K
+        Schedule III, SEC ABS-EE Schedule AL CMBS, Freddie Mac FREMF, and
+        county-disclosed sales &ge; $150k) +
+        <strong>516 lease disclosures</strong> (U.S. GSA federal leases &amp;
+        CMBS Schedule AL anchor schedules)
+      </td>
+      <td>
+        Direct primary filings with SHA-256 capture provenance; never blended with
+        modeled estimates.
+      </td>
+    </tr>
+    <tr>
+      <td><strong><code>FIRM_VAULT</code></strong> (Blue)</td>
+      <td>
+        Private brokerage OMs, signed LOIs, and ALTA settlement statements
+        logged by your organization
+      </td>
+      <td>
+        Isolated per organization via PostgreSQL
+        <code>FORCE ROW LEVEL SECURITY</code> — never leaked to public SEO or
+        embed pages and strictly blocked from impersonating
+        <code>public_record</code>.
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <strong><code>PROPRIETARY_CAPITAL_STACK_TAX_MODEL</code></strong>
+        (Amber)
+      </td>
+      <td>
+        <strong>13,605 Bayesian implied sale comps</strong>
+        (<code>calc.tx_sale_bayesian@2</code>: 558 high/moderate debt &amp;
+        income-backed + 13,047 directional all-cash CAD-reset),
+        <strong>2,468 implied lease comps</strong>
+        (<code>calc.tx_lease_econ@1</code> from municipal TI permit backsolves
+        &amp; Texas Comptroller TABC gross receipts), and
+        <strong>122 submarket &times; asset-class rent benchmarks</strong>
+      </td>
+      <td>
+        Calibrated under <code>calc.tx_capital_stack_tax@2</code> reporting
+        honest <code>(P25, P50, P75)</code> intervals with expandable Glass-Box
+        Clerk &amp; Tax Receipts (<strong>9.97% MdAPE</strong> on 20% blinded
+        concurrent Debt + CAD Reset holdout, n=39).
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p class="callout">
+  <strong>Texas statutory notice (Tex. Occ. Code Ch. 1103):</strong> Modeled
+  estimate generated by FactLot's Proprietary Capital-Stack &amp; Tax Model from
+  cited public debt, tax, and operating filings; not a certified USPAP appraisal
+  (Tex. Occ. Code Ch. 1103).
+</p>
+
+<h2 id="diligence">Houston parcel intelligence &amp; diligence overlays</h2>
+<ul>
+  <li>
+    <strong>Clean Net Rentable Area vs. Parking Garage SF:</strong> Separates
+    leasable <code>net_rentable_sf</code> from structured parking garage and
+    gross footprint SF so <code>$/SF</code> valuations and comps are never
+    distorted by garages.
+  </li>
+  <li>
+    <strong>Exact Parcel Verified CAD Tax/SF (<code>$/SF/yr</code>):</strong>
+    Computed from linked taxing-unit millage rates to establish an exact NNN
+    property-tax floor per parcel.
+  </li>
+  <li>
+    <strong>133,493 Storefront &amp; Pad-Site Aliases:</strong>
+    <code>core.parcel_address_alias</code> resolves shopping-center suites and
+    retail pad sites cleanly to parent commercial parcels.
+  </li>
+  <li>
+    <strong>Houston Diligence Overlays &amp; Covered-Land Mode:</strong> FEMA
+    flood zone, TIRZ, Management Districts, MUD/Water Districts, Utility CCN,
+    zoning/deed restrictions, active corporate tenant roster + trailing-12-month
+    Texas Comptroller gross receipts, 2-hop sponsor piercing, and automatic
+    <code>&lt; 0.12 FAR</code> covered-land / Industrial Outdoor Storage (IOS)
+    <code>$/Land-SF</code> pricing mode.
+  </li>
+  <li>
+    <strong>Owner Privacy Strictly Respected:</strong> 1,621,835 natural-person
+    owners and personal/home mailing addresses remain strictly withheld across
+    the Layer 1 Public Registry and are never unmasked.
+  </li>
+</ul>
+
+<h2 id="submarkets">16 Greater Houston CRE submarkets &amp; open benchmark guides</h2>
+<p>
+  FactLot OS &amp; the Layer 1 Public Registry organize all 126,479 commercial
+  parcels across <strong>16 Greater Houston submarkets</strong> spanning all 9
+  MSA counties: Downtown CBD, Uptown / Galleria / Greenway, Midtown / Montrose /
+  Heights, Energy Corridor / Katy Freeway West, Westchase / Southwest, Texas
+  Medical Center / South Main, Northwest / US-290 / Jersey Village, North Belt /
+  IAH / Spring, The Woodlands / Montgomery County, East-Southeast Port / Ship
+  Channel, Fort Bend / Sugar Land / Katy, Brazoria / Pearland South, Clear Lake
+  / Galveston Bay, I-10 West / Waller-Brookshire Logistics, I-69 / US-90 Liberty
+  East, and Greater Houston Metro infill. Explore our 8 deep-dive open-data
+  Harris County HCAD &amp; Fact Lease benchmark hubs below:
 </p>
 <ul>
   <li>
@@ -149,7 +320,7 @@
     >
     Cross-dock logistics, container-adjacent distribution, heavy-power
     manufacturing and rail-served warehouses across Southeast Houston, Pasadena,
-    La Porte and Baytown.
+    La Porte, Baytown, and Chambers County.
   </li>
   <li>
     <a href="/houston/texas-medical-center/"
@@ -163,7 +334,7 @@
       ><strong>Katy Freeway &amp; West Houston:</strong></a
     >
     Modern tilt-wall industrial parks, flex distribution and suburban office
-    along I-10 West and Grand Parkway (SH 99).
+    along I-10 West, Grand Parkway (SH 99), Fort Bend, and Waller County.
   </li>
   <li>
     <a href="/houston/westchase/"><strong>Westchase District:</strong></a>
@@ -175,78 +346,101 @@
       ><strong>North Houston, IAH &amp; Beltway 8 Logistics:</strong></a
     >
     Air-cargo warehouses and bulk distribution parks along I-45 North, Hardy
-    Toll Road and Bush Intercontinental (IAH).
+    Toll Road, Bush Intercontinental (IAH), and Montgomery County.
   </li>
 </ul>
 
-<h2 id="brokers">For Houston CRE brokers and tenant reps</h2>
+<h2 id="brokers">For Houston CRE brokers, managing brokers &amp; tenant reps</h2>
 <ul>
   <li>
-    <strong>Dual-ledger Houston intelligence:</strong> Pair FactLot's 5-year
-    HCAD appraisal basis and entity ownership with live Greater Houston asking
-    rents on
+    <strong>103 Active Houston Comps &amp; Embeddable Broker Pages:</strong>
+    Browse live HCAD provenance, empirical CAD reset ratios, and separated
+    3-badge comps across
+    <a href="https://record.factlot.com/houston/comps" rel="noopener"
+      >103 active Houston CRE for-sale properties</a
+    >, or deploy embeddable comps widgets (<code>/embed/comps/:slug</code>) on
+    your brokerage website.
+  </li>
+  <li>
+    <strong>Branded Brokerage Websites &amp; 4-Page Vector Flyers:</strong> Run
+    dedicated firm hubs (<code>/b/:firmSlug</code>), advisor pages
+    (<code>/a/:agentSlug</code>), and flagship sale/lease pages tied directly
+    into CRM deal flow &amp; structured LOIs — plus HMAC-gated 4-page vector PDF
+    flyers with honest HCAD vs. Broker-Reported provenance.
+  </li>
+  <li>
+    <strong>Texas Brokerage &amp; TREC Compliance Native:</strong> Completed
+    <strong>2026 SB 1968 TREC Form IABS 1-2</strong> auto-generated per
+    brokerage, strict <strong>TREC 22 TAC §535.155(d)</strong> advertising &amp;
+    title guards, <strong>Tex. Occ. Code §1101.806</strong> written listing
+    agreement gates before live publish, Managing Broker-only deal closing &amp;
+    publishing with post-settlement deal locking, cooperating-broker &amp;
+    <code>100/0</code> post-cap commission ledgers, and
+    <strong>22 TAC §535.2(h)</strong> 4-year deal archival.
+  </li>
+  <li>
+    <strong>Dual-ledger Houston intelligence:</strong> Pair FactLot's 9-county
+    CAD basis and 3-badge underwriting with live Greater Houston asking rents on
     <a href="https://factlease.com/houston" rel="noopener">Fact Lease</a>
     (<a href="https://factlease.com/houston/office" rel="noopener">office</a>,
     <a href="https://factlease.com/houston/retail" rel="noopener">retail</a>,
     <a href="https://factlease.com/houston/permits" rel="noopener"
       >commercial permits</a
-    >) for fully cited BOVs and tenant tours.
-  </li>
-  <li>
-    <strong>2026 Houston CRE stakeholder guides:</strong> Check
-    <a href="/houston/commercial-property-tax-rates/"
-      >2026 Harris County commercial property tax rates</a
-    >,
-    <a href="/houston/cam-nnn-expenses/"
-      >Houston CAM &amp; NNN operating expenses per SF</a
-    >,
+    >), plus our
+    <a href="/houston/commercial-property-tax-rates/">2026 tax-rate guide</a>,
+    <a href="/houston/cam-nnn-expenses/">CAM &amp; NNN guide</a>,
     <a href="/houston/hcad-commercial-property-tax-protest-guide/"
-      >how to protest HCAD commercial property taxes</a
+      >HCAD protest guide</a
     >, and
-    <a href="/houston/free-cre-data-platforms/"
-      >free Houston CRE data platforms compared</a
+    <a href="/houston/free-cre-data-platforms/">free CRE platforms comparison</a
     >.
   </li>
   <li>
-    <strong>Deterministic underwriting &amp; leasing math:</strong> Run
-    <a href="/calculators/net-effective-rent/">net effective rent (NER)</a>,
+    <strong>Deterministic underwriting &amp; AI MCP:</strong> Run
+    <a href="/calculators/net-effective-rent/">NER</a>,
     <a href="/calculators/lease-proposal-comparison/">proposal comparisons</a>,
     <a href="/calculators/renew-vs-relocate/">renew vs relocate</a>,
     <a href="/calculators/cam-reconciliation/">CAM reconciliation</a>,
     <a href="/calculators/debt-sizing/">loan sizing (LTV/DSCR)</a>,
-    <a href="/calculators/direct-capitalization/">direct capitalization</a> and
-    <a href="/calculators/dcf-pro-forma/">10-year DCF pro formas</a> with
-    step-by-step audit trails.
-  </li>
-  <li>
-    <strong>Custom-domain brokerage sites &amp; AI deal OS:</strong> Connect
-    Claude, ChatGPT, Gemini or Cursor directly to FactLot via
-    <a href="/mcp-server/">MCP</a> so every proposal, comp grid and market brief
-    cites exact public records.
+    <a href="/calculators/direct-capitalization/">direct cap</a>, and
+    <a href="/calculators/dcf-pro-forma/">10-year DCF</a> — or connect Claude,
+    ChatGPT, Gemini, or Cursor via <a href="/mcp-server/">MCP</a>.
   </li>
 </ul>
 
-<h2 id="owners">For Houston commercial property owners</h2>
+<h2 id="owners">For Houston commercial property owners &amp; asset managers</h2>
 <ul>
   <li>
+    <strong>Owner Asset OS &amp; Single-Source Rent Roll:</strong> Separates
+    commenced in-place occupancy and NOI from signed future-commencement leases,
+    computes deterministic <a href="/calculators/walt/">WALT</a> and rollover
+    ladders, and hands off mandates directly to licensed brokers under
+    Tex. Occ. Code §1101.806 controls.
+  </li>
+  <li>
+    <strong>Configurable CAM / NNN Reconciliation:</strong> Toggleable and
+    configurable occupancy gross-up percentages per lease with zero assumed
+    admin fees, paired with Open CAM Dispute safeguards.
+  </li>
+  <li>
+    <strong>Cryptographically Sealed FactLot Packets:</strong> Per-organization
+    Ed25519 sender keys, RFC 6962 Merkle proofs, immutable write-time SHA-256
+    audit hash chains, zero-account recipient verification links (OTP + NDA
+    gating + bidder isolation), automatic v1&rarr;v2 revision diffs, estoppel
+    dispute carry-forward (blocking clean confirmation &amp; lender reliance
+    until resolved), and offline Apache-2.0 verification via
+    <code>@factlot/tools</code>.
+  </li>
+  <li>
     <strong>HCAD 5-year value history &amp; Texas tax evidence:</strong> Pull
-    cited 2022–2026 Harris Central Appraisal District values, run
+    cited 2022–2026 appraisal values, run
     <a href="/calculators/texas-unequal-appraisal/"
       >Texas Tax Code §41.43(b)(3) and §42.26(a)(3) unequal-appraisal
       arithmetic</a
-    >, and verify the statutory
-    <a href="/texas/property-tax-protest-deadline/"
-      >Texas property tax protest deadline</a
-    >
-    (Tax Code §41.44).
-  </li>
-  <li>
-    <strong>Certified rent rolls, WALT, 1031 &amp; CAM audits:</strong>
-    Calculate
-    <a href="/calculators/walt/">weighted average lease term (WALT)</a>, track
-    <a href="/calculators/1031-exchange/">IRC §1031 exchange deadlines</a>,
-    reconcile NNN operating expenses with controllable caps and 95% gross-ups,
-    and generate tamper-evident RFC 6962 Merkle custody packages.
+    >, verify the statutory
+    <a href="/texas/property-tax-protest-deadline/">May 15 (§41.44) deadline</a
+    >, and model
+    <a href="/calculators/1031-exchange/">IRC §1031 exchange deadlines</a>.
   </li>
 </ul>
 <p class="callout">
@@ -257,10 +451,12 @@
 
 <h2 id="cite">Cite this Houston CRE dataset</h2>
 <blockquote>
-  FactLot (factlot.com), Greater Houston Commercial Real Estate Dataset:
-  {{HARRIS_PARCELS}} Harris County (HCAD) commercial parcels (2022–2026 rolls)
-  and {{GALVESTON_PARCELS}} Galveston County commercial parcels (2023–2026
-  rolls), cited to official county appraisal district exports. Machine-readable
+  FactLot (factlot.com &amp; record.factlot.com), Greater Houston Commercial
+  Real Estate Ecosystem: 126,479 commercial parcels across the 9-county Greater
+  Houston MSA (16 submarkets, 133,493 storefront/pad-site aliases) in FactLot
+  OS &amp; the Layer 1 Public Registry, alongside {{HARRIS_PARCELS}} Harris
+  County (HCAD, 2022–2026) and {{GALVESTON_PARCELS}} Galveston County
+  (2023–2026) commercial parcels on the keyless hosted API. Machine-readable
   summary:
   <a href="/houston/summary.json">https://factlot.com/houston/summary.json</a>
   &middot; Complete AI reference: <a href="/llms-full.txt">/llms-full.txt</a>.
@@ -268,13 +464,33 @@
 
 <h2 id="faq">Houston CRE frequently asked questions</h2>
 <dl class="faq-list">
-  <dt>What Houston commercial real estate data does FactLot host?</dt>
+  <dt>What Greater Houston commercial real estate data does FactLot cover?</dt>
   <dd>
-    FactLot hosts {{HARRIS_PARCELS}} Harris County (HCAD) commercial parcels and
-    {{GALVESTON_PARCELS}} Galveston County commercial parcels with 2022–2026
-    annual roll values, improvement and land area, year built, legal entity
-    ownership links and exact source citations — part of {{TX_TOTAL_PARCELS}}
-    hosted Texas commercial parcels across 18 counties.
+    FactLot OS and the Layer 1 Public Registry cover
+    <strong>126,479 commercial parcels across all 9 Greater Houston MSA
+    counties</strong> (Harris, Fort Bend, Montgomery, Brazoria, Galveston,
+    Liberty, Chambers, Waller, and Austin), <strong>16 submarkets</strong>, and
+    <strong>133,493 storefront &amp; pad-site address aliases</strong> — with
+    clean net rentable SF, exact Verified CAD Tax/SF, Houston diligence
+    overlays, and 3-badge non-disclosure underwriting. The standalone keyless
+    hosted API (<code>api.factlot.com</code>) serves {{HARRIS_PARCELS}} Harris
+    County (HCAD, 2022–2026) and {{GALVESTON_PARCELS}} Galveston County
+    commercial parcels as part of {{TX_TOTAL_PARCELS}} hosted Texas parcels
+    across 18 counties.
+  </dd>
+  <dt>How does FactLot handle Texas non-disclosure sale and lease comps?</dt>
+  <dd>
+    FactLot enforces <strong>Zero Silent Mixing</strong> across three separated
+    badges: <code>VERIFIED_DISCLOSURE</code> (2,320 cited Houston SEC REIT,
+    CMBS, FREMF, GSA, and county-disclosed filings), <code>FIRM_VAULT</code>
+    (private brokerage OMs/LOIs/ALTAs isolated via Postgres
+    <code>FORCE ROW LEVEL SECURITY</code>), and
+    <code>PROPRIETARY_CAPITAL_STACK_TAX_MODEL</code> (13,605 Bayesian implied
+    sale comps + 2,468 implied lease comps + 122 submarket benchmarks with
+    P25/P50/P75 intervals and 9.97% MdAPE holdout on concurrent Debt + CAD
+    Reset). Modeled estimate generated by FactLot's Proprietary Capital-Stack
+    &amp; Tax Model from cited public debt, tax, and operating filings; not a
+    certified USPAP appraisal (Tex. Occ. Code Ch. 1103).
   </dd>
   <dt>
     When is the Houston (Harris County) commercial property tax protest
@@ -291,16 +507,21 @@
   </dd>
   <dt>How do Houston CRE teams connect FactLot to AI assistants?</dt>
   <dd>
-    Add the hosted MCP endpoint <code>https://api.factlot.com/mcp</code> in
-    Claude, ChatGPT, Gemini or Cursor — no API key required for free lookups and
-    all 26 calculators. See <a href="/connect/">Connect FactLot</a>.
+    Connect Claude, ChatGPT, Gemini, or Cursor to
+    <code>https://api.factlot.com/mcp</code> (or
+    <code>?pack=houston</code> for 15 focused Houston CRE &amp; HCAD tools, no
+    API key required on the free tier) and to the 12-tool live Layer 1 &amp;
+    9-county underwriting MCP server (<code>cre-mcp-server</code>). See
+    <a href="/connect/">Connect FactLot</a> and
+    <a href="/mcp-server/">MCP server</a>.
   </dd>
   <dt>Where can I see live Greater Houston commercial asking rents?</dt>
   <dd>
     FactLot's companion asking-rent ledger,
     <a href="https://factlease.com/houston" rel="noopener">Fact Lease</a>,
     tracks dated public-web asking rents across 3,173 Greater Houston commercial
-    suites by ZIP code and asset class (office, retail, industrial and flex).
+    suites ($18/SF/yr pooled median, n=1,225, as of 2026-12-09) by ZIP code and
+    asset class, kept strictly separate from CAD rolls and modeled comps.
   </dd>
   <dt>How does FactLot calculate Texas §42.26(a)(3) unequal appraisal?</dt>
   <dd>
@@ -317,6 +538,12 @@
 
 <h2 id="explore">Explore Texas &amp; Houston CRE pages</h2>
 <ul>
+  <li>
+    <a href="https://record.factlot.com/houston/comps" rel="noopener"
+      >103 Active Houston CRE For-Sale Comps &amp; Embeddable Broker Pages
+      (FactLot OS)</a
+    >
+  </li>
   <li>
     <a href="/texas/harris/">Harris County (HCAD) commercial appraisal roll</a>
     (<a href="/texas/harris/example/">worked example</a>)
