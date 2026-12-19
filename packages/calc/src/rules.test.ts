@@ -103,7 +103,9 @@ test("batch: one as_of for every item, statuses counted, items equal the single 
     not_yet_open: 1,
   });
   for (const [i, item] of items.entries()) {
-    const single = txProtestDeadline({ ...item, as_of: "2026-06-10" });
+    const { id: _id, ...singleInput } = item;
+    void _id;
+    const single = txProtestDeadline({ ...singleInput, as_of: "2026-06-10" });
     const {
       rule: _r,
       disclaimer: _d,

@@ -191,6 +191,44 @@
         "unit": "sqm"
       },
       "expect_error": true
+    },
+    {
+      "name": "negative fixed_psf step-down that stays non-negative is accepted ($20/SF stepping down $5/SF/yr over 36 months)",
+      "input": {
+        "commencement_date": "2026-01-01",
+        "term_months": 36,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 20,
+        "escalation": {
+          "type": "fixed_psf",
+          "amount": -5,
+          "every_months": 12
+        }
+      },
+      "expect": {
+        "value.steps.0.rent_psf_annual": 20,
+        "value.steps.1.rent_psf_annual": 15,
+        "value.steps.2.rent_psf_annual": 10,
+        "value.steps.0.monthly_rent": 2000,
+        "value.steps.1.monthly_rent": 1500,
+        "value.steps.2.monthly_rent": 1000,
+        "value.total_rent_due": 54000
+      }
+    },
+    {
+      "name": "negative fixed_psf step-down driving rent below zero is an input error",
+      "input": {
+        "commencement_date": "2026-01-01",
+        "term_months": 36,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 20,
+        "escalation": {
+          "type": "fixed_psf",
+          "amount": -15,
+          "every_months": 12
+        }
+      },
+      "expect_error": true
     }
   ]
 }

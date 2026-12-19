@@ -1034,7 +1034,8 @@ ${houstonSubmarkets
   addPage(
     {
       urlPath: "/houston/",
-      title: "Houston Commercial Real Estate (CRE), 9-County Backbone & HCAD Data | FactLot",
+      title:
+        "Houston Commercial Real Estate (CRE), 9-County Backbone & HCAD Data | FactLot",
       description: `Greater Houston commercial real estate (CRE) intelligence on FactLot: 9-county MSA backbone (126,479 commercial parcels across 16 submarkets, 133,493 storefront/pad-site aliases), 3-badge non-disclosure underwriting (zero silent mixing), 103 active Houston for-sale comps, ${harrisCount} Harris County (HCAD) & ${galvestonCount} Galveston standalone API parcels (2022–2026), and 26 deterministic CRE calculators.`,
       h1: "Houston Commercial Real Estate (CRE): 9-county backbone, 3-badge underwriting & calculators",
       crumbs: [
@@ -1760,7 +1761,8 @@ ${siblingLinks}
   addPage(
     {
       urlPath: "/houston/commercial-property-tax-rates/",
-      title: "2026 Houston & Harris County Commercial Property Tax Rates | FactLot",
+      title:
+        "2026 Houston & Harris County Commercial Property Tax Rates | FactLot",
       description:
         "2026 Harris County (HCAD) & Houston commercial property tax rate stack (City of Houston, Harris County, ISDs, MUDs, TIRZ/Management Districts), NNN tax $/SF math, and §42.26 protest check.",
       h1: "2026 Houston & Harris County commercial property tax rates (HCAD NNN stack)",
@@ -1863,7 +1865,8 @@ ${siblingLinks}
   addPage(
     {
       urlPath: "/houston/cam-nnn-expenses/",
-      title: "Houston CAM Charges & NNN Operating Expenses per Sq Ft (2026) | FactLot",
+      title:
+        "Houston CAM Charges & NNN Operating Expenses per Sq Ft (2026) | FactLot",
       description:
         "2026 Houston commercial CAM charges & NNN operating expense benchmarks across retail, office, and industrial leases — property tax, coastal insurance, controllable CAM caps, and free calculators.",
       h1: "Houston CAM charges & NNN operating expenses per square foot (2026 guide)",
@@ -1944,7 +1947,8 @@ ${siblingLinks}
   addPage(
     {
       urlPath: "/houston/free-cre-data-platforms/",
-      title: "Free Houston Commercial Real Estate Data Platforms & AI Tools (2026) | FactLot",
+      title:
+        "Free Houston Commercial Real Estate Data Platforms & AI Tools (2026) | FactLot",
       description:
         "2026 comparison of free and paid Houston commercial real estate data platforms: FactLot + Fact Lease vs. CoStar, LoopNet, Crexi, CommGate (HAR), HCAD Public Search, and TaxNetUSA.",
       h1: "Free Houston commercial real estate data platforms & AI tools (2026 comparison)",
@@ -2014,7 +2018,8 @@ ${siblingLinks}
   addPage(
     {
       urlPath: "/houston/hcad-commercial-property-tax-protest-guide/",
-      title: "How to Protest Commercial Property Taxes in Harris County (HCAD) 2026 | FactLot",
+      title:
+        "How to Protest Commercial Property Taxes in Harris County (HCAD) 2026 | FactLot",
       description:
         "Step-by-step 2026 Harris County (HCAD) commercial property tax protest guide: May 15 deadline, iFile unequal appraisal box, §41.461 evidence request, §42.26 median grid calculator, ARB hearing & AI MCP workflow.",
       h1: "How to protest commercial property taxes in Harris County (HCAD) — 2026 guide",

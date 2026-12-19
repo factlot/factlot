@@ -1318,7 +1318,8 @@
         "valid": true,
         "issues": [],
         "warnings": [
-          "free_rent_months equals term_months: no base rent is ever payable, so the NER is negative"
+          "free_rent_months equals term_months: no base rent is ever payable, so the NER is negative",
+          "Landlord costs exceed rent over the term, so net effective rent is negative."
         ],
         "ner.formula": "calc.net_effective_rent@1",
         "ner.fact.value": {

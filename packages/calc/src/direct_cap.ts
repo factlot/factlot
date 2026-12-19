@@ -12,7 +12,7 @@ import {
 import type { CalcResult } from "./core.ts";
 
 export const DirectCapInput = z
-  .object({
+  .strictObject({
     noi: z
       .number()
       .finite()
@@ -54,7 +54,7 @@ export const DirectCapInput = z
     ),
     other_adjustments: z
       .array(
-        z.object({
+        z.strictObject({
           label: z
             .string()
             .min(1)

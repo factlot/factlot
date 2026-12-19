@@ -284,6 +284,7 @@ export function retiredLookupRedirect(site: string, path: string): Response {
       "cache-control": "no-store",
       "referrer-policy": "no-referrer",
       "x-robots-tag": "noindex",
+      "content-signal": CONTENT_SIGNAL,
     },
   });
 }

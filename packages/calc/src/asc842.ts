@@ -42,7 +42,7 @@ const RATE_KEEP_EVENTS: readonly RemeasurementEvent[] = [
 ];
 
 export const LeaseRemeasurementInput = z
-  .object({
+  .strictObject({
     classification: z
       .enum(["operating", "finance"])
       .describe(
@@ -50,7 +50,7 @@ export const LeaseRemeasurementInput = z
       ),
     payments: z
       .array(
-        z.object({
+        z.strictObject({
           period: z
             .number()
             .int()
@@ -267,7 +267,7 @@ export function leaseRemeasurementAsc842(
   );
   t.step(
     "Rounding",
-    `every row is in cents and rolls forward exactly: closing liability = opening − payment + interest, closing ROU = opening ROU − amortization; interest is rounded to the cent half away from zero each period; the final period's interest is the amount that closes the liability at 0.00, ${operating ? "and its lease cost is total lease cost less the earlier periods, so the ROU asset also closes at 0.00" : "and its amortization is the ROU asset left, so the ROU asset also closes at 0.00"}; totals are the sums of the rows`,
+    `every row is in cents and rolls forward exactly: closing liability is the present value of the remaining payments rounded to the cent (0.00 in the final period), interest = closing − opening + payment, closing ROU = opening ROU − amortization; ${operating ? "the final period's lease cost is total lease cost less the earlier periods, so the ROU asset also closes at 0.00" : "the final period's amortization is the ROU asset left, so the ROU asset also closes at 0.00"}; totals are the sums of the rows`,
   );
 
   const schedule: RemeasurementPeriod[] = [];
@@ -281,10 +281,17 @@ export function leaseRemeasurementAsc842(
     const last = k === n;
     const opening = liability;
     const p = pay(k);
-    const accrued = round((inAdvance ? opening - p : opening) * r, 2);
-    const interest = last ? round(p - opening, 2) : accrued;
-    if (last) trueUp = round(interest - accrued, 2);
-    const closing = round(opening - p + interest, 2);
+    let exactClosing = 0;
+    for (let j = k + 1; j <= n; j++) {
+      exactClosing +=
+        pay(j) * powInt(1 + r, inAdvance ? -(j - k - 1) : -(j - k));
+    }
+    const closing = round(exactClosing, 2);
+    const interest = round(closing - opening + p, 2);
+    if (last) {
+      const accrued = round((inAdvance ? opening - p : opening) * r, 2);
+      trueUp = round(interest - accrued, 2);
+    }
     let amort: number;
     let cost: number;
     if (operating) {
@@ -355,8 +362,12 @@ export function leaseRemeasurementAsc842(
     t.warn(
       "Finance-lease amortization runs straight-line over the remaining lease term; use the remaining useful life instead when ownership transfers or a purchase option is reasonably certain (ASC 842-20-35-8).",
     );
+  if (operating && schedule.some((row) => row.closing_rou_asset < 0))
+    t.warn(
+      "In at least one period the ROU asset carrying amount is negative under literal ASC 842-20-35-3 amortization after a zero-ROU floor or uneven payment schedule; confirm whether lease cost should recognize remaining payments as incurred while the ROU asset is zero.",
+    );
 
-  return t.result("calc.lease_remeasurement_asc842", 2, {
+  return t.result("calc.lease_remeasurement_asc842", 3, {
     classification: input.classification,
     remaining_periods: n,
     periodic_rate: round(r, 8),

@@ -1,21 +1,25 @@
 <h2>What it computes</h2>
 <p>
   Calculates retail percentage rent above either a natural breakpoint (annual
-  base rent divided by the percentage rent rate) or an artificial breakpoint
-  stated in the lease, with exact overage sales, percentage rent due, and total
-  effective retail rent.
+  base rent divided by the percentage rent rate) or an artificial (fixed)
+  breakpoint stated in the lease, returning net sales, breakpoint, overage
+  sales, percentage rent due, and balance due after prior payments.
 </p>
 
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>gross_sales</code>: tenant reportable annual gross sales after lease
-    exclusions.
+    <code>gross_sales</code> and optional <code>sales_exclusions</code>: tenant
+    reported gross sales before exclusions and lease-excluded amounts (returns,
+    sales tax, gift cards) subtracted to form <code>net_sales</code>.
   </li>
   <li>
-    <code>rate</code> and <code>base_rent_annual</code>: contractual overage
-    percentage and annual minimum rent (defining the natural breakpoint unless
-    an explicit <code>breakpoint</code> is supplied).
+    <code>rate</code>, <code>base_rent_annual</code>, and optional
+    <code>breakpoint</code>, <code>period_fraction</code>, and
+    <code>percentage_rent_paid</code>: contractual overage rate, full-year
+    minimum rent for the natural breakpoint (unless a fixed
+    <code>breakpoint</code> is supplied), partial-year proration, and estimates
+    already paid.
   </li>
 </ul>
 

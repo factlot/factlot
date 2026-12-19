@@ -13,7 +13,7 @@ import type { CalcResult } from "./core.ts";
 
 const ShareOfRevenue = z.number().finite().min(0).lt(1).default(0);
 
-export const HotelMetricsInput = z.object({
+export const HotelMetricsInput = z.strictObject({
   nights: z
     .number()
     .int()
@@ -57,7 +57,7 @@ export const HotelMetricsInput = z.object({
     "Fixed or incentive management fee for the period, USD, added to the percentage fee (USALI Management Fees).",
   ),
   non_operating_expenses: NonNegMoney.default(0).describe(
-    "Property taxes, insurance, ground rent, and other non-operating expenses, USD (USALI Non-Operating Income and Expenses).",
+    "Property taxes, insurance, ground rent, and other non-operating expenses (non-negative expense total; net non-operating income is not modeled), USD (USALI Non-Operating Income and Expenses).",
   ),
   ffe_reserve_rate: ShareOfRevenue.describe(
     "FF&E replacement reserve as a share of total operating revenue, e.g. 0.04 (USALI Replacement Reserve, below EBITDA).",
@@ -81,7 +81,7 @@ export interface HotelMetrics {
   departmental_profit: number;
   /** USALI Gross Operating Profit. */
   gop: number;
-  gop_margin: number;
+  gop_margin: number | null;
   /** GOP per available room-night. */
   goppar: number;
   management_fee: number;
@@ -92,7 +92,7 @@ export interface HotelMetrics {
   ffe_reserve: number;
   /** USALI EBITDA Less Replacement Reserve, the NOI used in valuation. */
   noi: number;
-  noi_margin: number;
+  noi_margin: number | null;
 }
 
 /**
@@ -165,10 +165,13 @@ export function hotelMetrics(raw: HotelMetricsInput): CalcResult<HotelMetrics> {
     `${fmtMoney(deptProfit)} − ${fmtMoney(input.undistributed_expenses)} undistributed expenses (USALI Gross Operating Profit)`,
     "USD",
   );
-  const gopMargin = t.step(
+  const gopMargin = totalRevenue > 0 ? round(gop / totalRevenue, 4) : null;
+  t.step(
     "GOP margin",
-    totalRevenue > 0 ? round(gop / totalRevenue, 4) : 0,
-    "GOP ÷ total operating revenue",
+    gopMargin ?? "n/a",
+    gopMargin === null
+      ? "no operating revenue"
+      : "GOP ÷ total operating revenue",
   );
   const goppar = t.step(
     "GOPPAR",
@@ -209,13 +212,20 @@ export function hotelMetrics(raw: HotelMetricsInput): CalcResult<HotelMetrics> {
     `${fmtMoney(ebitda)} − ${fmtMoney(reserve)} (USALI EBITDA Less Replacement Reserve)`,
     "USD",
   );
-  const noiMargin = t.step(
+  const noiMargin = totalRevenue > 0 ? round(noi / totalRevenue, 4) : null;
+  t.step(
     "NOI margin",
-    totalRevenue > 0 ? round(noi / totalRevenue, 4) : 0,
-    "NOI ÷ total operating revenue",
+    noiMargin ?? "n/a",
+    noiMargin === null
+      ? "no operating revenue"
+      : "NOI ÷ total operating revenue",
   );
 
   if (adr === null) t.warn("No rooms sold in the period; ADR is undefined.");
+  if (totalRevenue === 0)
+    t.warn(
+      "Total operating revenue is $0.00; GOP margin and NOI margin are undefined (null).",
+    );
   if (input.departmental_expenses === 0 && input.undistributed_expenses === 0)
     t.warn(
       "No expenses supplied; GOP and NOI equal revenue. Add departmental and undistributed expenses for a profit view.",
@@ -229,7 +239,7 @@ export function hotelMetrics(raw: HotelMetricsInput): CalcResult<HotelMetrics> {
       "No property taxes or insurance supplied; NOI is before those non-operating expenses.",
     );
 
-  return t.result("calc.hotel_metrics", 1, {
+  return t.result("calc.hotel_metrics", 2, {
     rooms_available: available,
     rooms_sold: input.rooms_sold,
     occupancy,

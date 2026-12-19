@@ -313,7 +313,11 @@ const DebtValue = z.strictObject({
   }),
   annual_constant: N,
   annual_debt_service: N,
-  resulting: z.strictObject({ ltv: N.nullable(), dscr: N, debt_yield: N }),
+  resulting: z.strictObject({
+    ltv: N.nullable(),
+    dscr: N.nullable(),
+    debt_yield: N,
+  }),
   refinance: z
     .strictObject({
       existing_loan_balance: N,
@@ -908,27 +912,23 @@ function txLinks(r: TxResult, bad: Issue[]): void {
     if (c.index !== i)
       bad.push({ path: `${at}.index`, message: `should be ${i}` });
     const pcts = c.adjustments.filter((a) => a.kind === "percent");
-    let f: number;
+    let rawF: number;
     if (v.adjustment_combine === "sum") {
       let s = 0;
       for (const a of pcts) s += a.value;
-      f = round(1 + s, 6);
+      rawF = 1 + s;
     } else {
       let p = 1;
       for (const a of pcts) p *= 1 + a.value;
-      f = round(p, 6);
+      rawF = p;
     }
+    const f = round(rawF, 6);
     if (!eq(f, c.percent_factor))
       bad.push({
         path: `${at}.percent_factor`,
         message: "does not follow from the percentage adjustments",
       });
-    if (
-      !eq(
-        round(c.normalized_value * c.percent_factor, 2),
-        c.after_percent_value,
-      )
-    )
+    if (!eq(round(c.normalized_value * rawF, 2), c.after_percent_value))
       bad.push({
         path: `${at}.after_percent_value`,
         message: "is not normalized value × factor",

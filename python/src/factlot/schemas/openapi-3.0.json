@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "FactLot",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json. This document is the curated Custom GPT Actions subset: 24 of the 52 operations (Actions accept at most 30). Every tool is in the OpenAPI 3.1 document (/openapi.json) and over MCP (/mcp); /openapi-3.0.json?operations=all is the complete OpenAPI 3.0 document."
   },
   "servers": [
@@ -63,6 +63,7 @@
                           }
                         },
                         "required": ["type"],
+                        "additionalProperties": false,
                         "description": "Flat rent for the whole term."
                       },
                       {
@@ -90,6 +91,7 @@
                           }
                         },
                         "required": ["type", "rate"],
+                        "additionalProperties": false,
                         "description": "Percentage bumps: rate_k = starting_rate × (1 + rate)^k."
                       },
                       {
@@ -113,6 +115,7 @@
                           }
                         },
                         "required": ["type", "amount"],
+                        "additionalProperties": false,
                         "description": "Fixed $/SF bumps: rate_k = starting_rate + amount × k."
                       }
                     ]
@@ -159,7 +162,8 @@
                   "term_months",
                   "area_sf",
                   "starting_rent_psf_annual"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -268,6 +272,7 @@
                               }
                             },
                             "required": ["type"],
+                            "additionalProperties": false,
                             "description": "Flat rent for the whole term."
                           },
                           {
@@ -295,6 +300,7 @@
                               }
                             },
                             "required": ["type", "rate"],
+                            "additionalProperties": false,
                             "description": "Percentage bumps: rate_k = starting_rate × (1 + rate)^k."
                           },
                           {
@@ -318,6 +324,7 @@
                               }
                             },
                             "required": ["type", "amount"],
+                            "additionalProperties": false,
                             "description": "Fixed $/SF bumps: rate_k = starting_rate + amount × k."
                           }
                         ]
@@ -365,6 +372,7 @@
                       "area_sf",
                       "starting_rent_psf_annual"
                     ],
+                    "additionalProperties": false,
                     "description": "The lease's base-rent terms (same input as calc_rent_schedule)."
                   },
                   "ti_allowance_psf": {
@@ -394,7 +402,8 @@
                     "maximum": 1
                   }
                 },
-                "required": ["schedule"]
+                "required": ["schedule"],
+                "additionalProperties": false
               }
             }
           }
@@ -452,7 +461,7 @@
       "post": {
         "operationId": "calc_compare_proposals",
         "summary": "Compare lease proposals",
-        "description": "Rank 2–20 lease proposals with different terms, sizes, free rent, TI, concessions, and operating-expense structures (gross, NNN, base year, expense stop, with opex growth) on one discounted $/SF/yr basis, per rentable or usable SF (load factor): effective occupancy cost (tenant perspective) or…",
+        "description": "Rank 2–20 lease proposals with different terms, sizes, free rent, TI, concessions, and operating-expense structures (gross, NNN, base year, expense stop, with opex growth) on one discounted $/SF/yr basis, per rentable or usable SF (load factor): effective occupancy cost (tenant perspective; pass…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -536,6 +545,7 @@
                                     }
                                   },
                                   "required": ["type"],
+                                  "additionalProperties": false,
                                   "description": "Flat rent for the whole term."
                                 },
                                 {
@@ -563,6 +573,7 @@
                                     }
                                   },
                                   "required": ["type", "rate"],
+                                  "additionalProperties": false,
                                   "description": "Percentage bumps: rate_k = starting_rate × (1 + rate)^k."
                                 },
                                 {
@@ -586,6 +597,7 @@
                                     }
                                   },
                                   "required": ["type", "amount"],
+                                  "additionalProperties": false,
                                   "description": "Fixed $/SF bumps: rate_k = starting_rate + amount × k."
                                 }
                               ]
@@ -633,6 +645,7 @@
                             "area_sf",
                             "starting_rent_psf_annual"
                           ],
+                          "additionalProperties": false,
                           "description": "Base-rent terms of this proposal (same input as calc_rent_schedule); schedule.area_sf is the rentable area. With schedule.unit (kw, mw, unit, acre, key, room, space), area_sf and every $/SF field of this proposal are per that unit; all proposals must use the same unit."
                         },
                         "usable_sf": {
@@ -649,7 +662,7 @@
                         },
                         "ti_allowance_psf": {
                           "default": 0,
-                          "description": "TI allowance paid by the landlord, USD per rentable SF, once at commencement (not per year).",
+                          "description": "TI allowance paid by the landlord, USD per rentable SF, once at commencement (not per year; landlord perspective only — for the tenant, pass out-of-pocket costs net of allowances in tenant_upfront_costs).",
                           "type": "number",
                           "minimum": 0
                         },
@@ -692,6 +705,7 @@
                                 }
                               },
                               "required": ["type"],
+                              "additionalProperties": false,
                               "description": "Full-service gross: the landlord pays all operating expenses; the tenant pays none beyond base rent."
                             },
                             {
@@ -717,6 +731,7 @@
                                 }
                               },
                               "required": ["type", "expense_psf_annual"],
+                              "additionalProperties": false,
                               "description": "Net (NNN): the tenant pays all operating expenses, estimated at expense_psf_annual in lease year 1."
                             },
                             {
@@ -747,6 +762,7 @@
                                 }
                               },
                               "required": ["type", "expense_psf_annual"],
+                              "additionalProperties": false,
                               "description": "Gross with a base year: the tenant pays operating expenses above the base-year amount."
                             },
                             {
@@ -781,6 +797,7 @@
                                 "expense_psf_annual",
                                 "stop_psf_annual"
                               ],
+                              "additionalProperties": false,
                               "description": "Gross with an expense stop: the tenant pays operating expenses above a fixed $/SF/yr stop."
                             }
                           ]
@@ -805,12 +822,14 @@
                           "maximum": 120
                         }
                       },
-                      "required": ["name", "schedule"]
+                      "required": ["name", "schedule"],
+                      "additionalProperties": false
                     },
                     "description": "2–20 proposals to compare."
                   }
                 },
-                "required": ["proposals"]
+                "required": ["proposals"],
+                "additionalProperties": false
               }
             }
           }
@@ -973,6 +992,7 @@
                                 }
                               },
                               "required": ["type", "weeks"],
+                              "additionalProperties": false,
                               "description": "Weeks free: worth lease_rent × 12 ÷ 52 per week (a week of a year's rent)."
                             },
                             {
@@ -991,6 +1011,7 @@
                                 }
                               },
                               "required": ["type", "months"],
+                              "additionalProperties": false,
                               "description": "Months free: worth lease_rent × months."
                             },
                             {
@@ -1007,13 +1028,15 @@
                                 }
                               },
                               "required": ["type", "amount"],
+                              "additionalProperties": false,
                               "description": "A dollar concession for the whole lease."
                             }
                           ],
                           "description": "Concession on this lease: weeks_free, months_free, or a dollar amount. Amortised straight-line over the lease term; needs lease_term_months or lease_start and lease_end."
                         }
                       },
-                      "required": ["unit_id", "status", "market_rent"]
+                      "required": ["unit_id", "status", "market_rent"],
+                      "additionalProperties": false
                     }
                   },
                   "lease": {
@@ -1074,6 +1097,7 @@
                               }
                             },
                             "required": ["type", "weeks"],
+                            "additionalProperties": false,
                             "description": "Weeks free: worth lease_rent × 12 ÷ 52 per week (a week of a year's rent)."
                           },
                           {
@@ -1092,6 +1116,7 @@
                               }
                             },
                             "required": ["type", "months"],
+                            "additionalProperties": false,
                             "description": "Months free: worth lease_rent × months."
                           },
                           {
@@ -1108,19 +1133,22 @@
                               }
                             },
                             "required": ["type", "amount"],
+                            "additionalProperties": false,
                             "description": "A dollar concession for the whole lease."
                           }
                         ]
                       }
                     },
-                    "required": ["lease_rent"]
+                    "required": ["lease_rent"],
+                    "additionalProperties": false
                   },
                   "include_units": {
                     "default": false,
                     "description": "Rent roll mode: include a per-unit table with loss to lease, amortised concession, and effective rent (can be long).",
                     "type": "boolean"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1226,6 +1254,7 @@
                           }
                         },
                         "required": ["type"],
+                        "additionalProperties": false,
                         "description": "Natural breakpoint = annual base rent ÷ rate."
                       },
                       {
@@ -1242,6 +1271,7 @@
                           }
                         },
                         "required": ["type", "amount"],
+                        "additionalProperties": false,
                         "description": "Artificial (fixed) breakpoint stated in the lease."
                       }
                     ]
@@ -1261,7 +1291,8 @@
                     "minimum": 0
                   }
                 },
-                "required": ["gross_sales", "rate", "base_rent_annual"]
+                "required": ["gross_sales", "rate", "base_rent_annual"],
+                "additionalProperties": false
               }
             }
           }
@@ -1380,7 +1411,8 @@
                           "type": "boolean"
                         }
                       },
-                      "required": ["category", "amount"]
+                      "required": ["category", "amount"],
+                      "additionalProperties": false
                     },
                     "description": "Building operating expense lines for the year."
                   },
@@ -1404,7 +1436,8 @@
                         "minimum": 0
                       }
                     },
-                    "required": ["actual_occupancy"]
+                    "required": ["actual_occupancy"],
+                    "additionalProperties": false
                   },
                   "structure": {
                     "default": {
@@ -1421,6 +1454,7 @@
                           }
                         },
                         "required": ["type"],
+                        "additionalProperties": false,
                         "description": "Tenant pays its full share of recoverable expenses (NNN / net)."
                       },
                       {
@@ -1437,6 +1471,7 @@
                           }
                         },
                         "required": ["type", "base_year_expenses"],
+                        "additionalProperties": false,
                         "description": "Tenant pays its share of the excess over base-year expenses."
                       },
                       {
@@ -1453,6 +1488,7 @@
                           }
                         },
                         "required": ["type", "stop_amount"],
+                        "additionalProperties": false,
                         "description": "Tenant pays its share of the excess over a fixed expense stop."
                       }
                     ]
@@ -1490,7 +1526,8 @@
                         "maximum": 9007199254740991
                       }
                     },
-                    "required": ["method", "rate", "reference_amount"]
+                    "required": ["method", "rate", "reference_amount"],
+                    "additionalProperties": false
                   },
                   "admin_fee": {
                     "description": "Administrative fee the lease adds to the tenant's share. Omit if the lease has none.",
@@ -1516,7 +1553,8 @@
                         "type": "boolean"
                       }
                     },
-                    "required": ["rate"]
+                    "required": ["rate"],
+                    "additionalProperties": false
                   },
                   "occupancy": {
                     "description": "Partial-year occupancy: the tenant's share, cap limit, and base-year or stop deduction are prorated by occupied days ÷ period days (both inclusive), so a full-year cap and base are not applied to a part year. Omit for a full year.",
@@ -1546,7 +1584,8 @@
                         "format": "date",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   },
                   "estimates_paid": {
                     "default": 0,
@@ -1555,7 +1594,8 @@
                     "minimum": 0
                   }
                 },
-                "required": ["year", "pro_rata_share", "expenses"]
+                "required": ["year", "pro_rata_share", "expenses"],
+                "additionalProperties": false
               }
             }
           }
@@ -1667,7 +1707,8 @@
                           "type": "boolean"
                         }
                       },
-                      "required": ["category", "amount"]
+                      "required": ["category", "amount"],
+                      "additionalProperties": false
                     },
                     "description": "The building's operating expense pool for the year, entered once for every tenant: category, amount, controllable, recoverable, variable, admin_fee_applies."
                   },
@@ -1691,7 +1732,8 @@
                         "minimum": 0
                       }
                     },
-                    "required": ["actual_occupancy"]
+                    "required": ["actual_occupancy"],
+                    "additionalProperties": false
                   },
                   "tenants": {
                     "minItems": 1,
@@ -1728,6 +1770,7 @@
                                 }
                               },
                               "required": ["type"],
+                              "additionalProperties": false,
                               "description": "Tenant pays its full share of recoverable expenses (NNN / net)."
                             },
                             {
@@ -1744,6 +1787,7 @@
                                 }
                               },
                               "required": ["type", "base_year_expenses"],
+                              "additionalProperties": false,
                               "description": "Tenant pays its share of the excess over base-year expenses."
                             },
                             {
@@ -1760,6 +1804,7 @@
                                 }
                               },
                               "required": ["type", "stop_amount"],
+                              "additionalProperties": false,
                               "description": "Tenant pays its share of the excess over a fixed expense stop."
                             }
                           ]
@@ -1797,7 +1842,8 @@
                               "maximum": 9007199254740991
                             }
                           },
-                          "required": ["method", "rate", "reference_amount"]
+                          "required": ["method", "rate", "reference_amount"],
+                          "additionalProperties": false
                         },
                         "admin_fee": {
                           "description": "Administrative fee the lease adds to the tenant's share. Omit if the lease has none.",
@@ -1823,7 +1869,8 @@
                               "type": "boolean"
                             }
                           },
-                          "required": ["rate"]
+                          "required": ["rate"],
+                          "additionalProperties": false
                         },
                         "occupancy": {
                           "description": "Partial-year occupancy: the tenant's share, cap limit, and base-year or stop deduction are prorated by occupied days ÷ period days (both inclusive), so a full-year cap and base are not applied to a part year. Omit for a full year.",
@@ -1853,7 +1900,8 @@
                               "format": "date",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                             }
-                          }
+                          },
+                          "additionalProperties": false
                         },
                         "estimates_paid": {
                           "default": 0,
@@ -1884,12 +1932,14 @@
                           }
                         }
                       },
-                      "required": ["name", "pro_rata_share"]
+                      "required": ["name", "pro_rata_share"],
+                      "additionalProperties": false
                     },
                     "description": "Every tenant to reconcile (up to 500): each one's share, structure (base year or stop), cap, admin fee, occupancy, estimates paid, and lease-specific exclusions. Each statement equals calc_cam_reconciliation for that tenant."
                   }
                 },
-                "required": ["year", "expenses", "tenants"]
+                "required": ["year", "expenses", "tenants"],
+                "additionalProperties": false
               }
             }
           }
@@ -1992,6 +2042,7 @@
                     "description": "Minimum debt service coverage ratio, e.g. 1.25.",
                     "type": "number",
                     "exclusiveMinimum": true,
+                    "maximum": 10,
                     "minimum": 0
                   },
                   "min_debt_yield": {
@@ -2063,10 +2114,12 @@
                         "description": "Also scale value by each NOI shock (value × (1 + noi_shock), a constant cap rate), as a lender repricing value on stressed NOI would.",
                         "type": "boolean"
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   }
                 },
-                "required": ["noi", "rate_annual", "amortization_years"]
+                "required": ["noi", "rate_annual", "amortization_years"],
+                "additionalProperties": false
               }
             }
           }
@@ -2157,7 +2210,8 @@
                           "description": "Lease payment due in that period after the event, USD for the period (a monthly amount when periods_per_year is 12, not annualized): fixed and in-substance fixed payments, less incentives receivable (ASC 842-10-30-5)."
                         }
                       },
-                      "required": ["period", "amount"]
+                      "required": ["period", "amount"],
+                      "additionalProperties": false
                     },
                     "description": "Remaining lease payments after the event, in ascending period order. Periods not listed carry no payment (rent-free)."
                   },
@@ -2223,7 +2277,8 @@
                   "liability_before",
                   "rou_asset_before",
                   "event"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -2281,7 +2336,7 @@
       "post": {
         "operationId": "calc_walt",
         "summary": "Weighted average lease term (WALT)",
-        "description": "Weighted average remaining lease term in years as of a date (actual days ÷ 365.25), weighted by each lease's area_sf (weight_by \"area\") or annual_rent (weight_by \"rent\"). Deterministic: the same inputs always give the same result, with formula ID calc.walt@1, every step, and any warnings.",
+        "description": "Weighted average remaining lease term in years as of a date (actual days ÷ 365.25), weighted by each lease's area_sf (weight_by \"area\") or annual_rent (weight_by \"rent\"). Leases expired on or before as_of stay in the total weight at 0 years remaining and are counted in expired_count.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -2333,12 +2388,14 @@
                           "minimum": 0
                         }
                       },
-                      "required": ["expiration_date"]
+                      "required": ["expiration_date"],
+                      "additionalProperties": false
                     },
                     "description": "Leases in the portfolio or building."
                   }
                 },
-                "required": ["as_of", "leases"]
+                "required": ["as_of", "leases"],
+                "additionalProperties": false
               }
             }
           }
@@ -2421,7 +2478,8 @@
                     "minimum": -1
                   }
                 },
-                "required": ["cash_flows", "rate"]
+                "required": ["cash_flows", "rate"],
+                "additionalProperties": false
               }
             }
           }
@@ -2502,11 +2560,12 @@
                     "description": "Cash-flow periods per year, used only to annualize the result: 1 for annual flows, 4 for quarterly, 12 for monthly.",
                     "type": "integer",
                     "exclusiveMinimum": true,
-                    "maximum": 9007199254740991,
+                    "maximum": 366,
                     "minimum": 0
                   }
                 },
-                "required": ["cash_flows"]
+                "required": ["cash_flows"],
+                "additionalProperties": false
               }
             }
           }
@@ -2632,6 +2691,7 @@
                                   }
                                 },
                                 "required": ["type"],
+                                "additionalProperties": false,
                                 "description": "Flat rent for the whole term."
                               },
                               {
@@ -2659,6 +2719,7 @@
                                   }
                                 },
                                 "required": ["type", "rate"],
+                                "additionalProperties": false,
                                 "description": "Percentage bumps: rate_k = starting_rate × (1 + rate)^k."
                               },
                               {
@@ -2682,6 +2743,7 @@
                                   }
                                 },
                                 "required": ["type", "amount"],
+                                "additionalProperties": false,
                                 "description": "Fixed $/SF bumps: rate_k = starting_rate + amount × k."
                               }
                             ]
@@ -2709,6 +2771,7 @@
                           "area_sf",
                           "starting_rent_psf_annual"
                         ],
+                        "additionalProperties": false,
                         "description": "Renewal rent terms: commencement date, area, starting $/SF/yr, escalation, and abated (free) months. The term is horizon_months."
                       },
                       "ti_cost": {
@@ -2731,6 +2794,7 @@
                       }
                     },
                     "required": ["schedule"],
+                    "additionalProperties": false,
                     "description": "Stay and renew the existing lease."
                   },
                   "relocate": {
@@ -2771,6 +2835,7 @@
                                   }
                                 },
                                 "required": ["type"],
+                                "additionalProperties": false,
                                 "description": "Flat rent for the whole term."
                               },
                               {
@@ -2798,6 +2863,7 @@
                                   }
                                 },
                                 "required": ["type", "rate"],
+                                "additionalProperties": false,
                                 "description": "Percentage bumps: rate_k = starting_rate × (1 + rate)^k."
                               },
                               {
@@ -2821,6 +2887,7 @@
                                   }
                                 },
                                 "required": ["type", "amount"],
+                                "additionalProperties": false,
                                 "description": "Fixed $/SF bumps: rate_k = starting_rate + amount × k."
                               }
                             ]
@@ -2848,6 +2915,7 @@
                           "area_sf",
                           "starting_rent_psf_annual"
                         ],
+                        "additionalProperties": false,
                         "description": "New-premises rent terms: commencement date, area, starting $/SF/yr, escalation, and abated (free) months. The term is horizon_months."
                       },
                       "buildout_cost": {
@@ -2902,10 +2970,12 @@
                       }
                     },
                     "required": ["schedule"],
+                    "additionalProperties": false,
                     "description": "Move to new premises."
                   }
                 },
-                "required": ["horizon_months", "renew", "relocate"]
+                "required": ["horizon_months", "renew", "relocate"],
+                "additionalProperties": false
               }
             }
           }
@@ -3123,6 +3193,7 @@
                               "description": "Expense recovery on rollover leases: \"nnn\" (tenant pays its share of operating expenses), \"gross\" (none), or \"base_year\" (expenses above the lease's first-year level)."
                             }
                           },
+                          "additionalProperties": false,
                           "description": "Per-lease overrides of market_leasing (any subset of its fields)."
                         }
                       },
@@ -3132,7 +3203,8 @@
                         "rent_psf_annual",
                         "months_remaining",
                         "market_rent_psf_annual"
-                      ]
+                      ],
+                      "additionalProperties": false
                     },
                     "description": "Rent roll: one entry per lease or vacant suite (at most 200). The building area is the sum of their areas."
                   },
@@ -3227,6 +3299,7 @@
                       "lease_term_months",
                       "downtime_months"
                     ],
+                    "additionalProperties": false,
                     "description": "Market leasing assumptions applied at every lease expiration (and to space vacant at the start). A lease's own `leasing` object overrides any of them."
                   },
                   "market_rent_growth_rate": {
@@ -3337,7 +3410,8 @@
                   "market_leasing",
                   "exit_cap_rate",
                   "discount_rate"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -3466,7 +3540,8 @@
                           "description": "USD added to the value: negative for a deduction (deferred maintenance), positive for an addition (excess land)."
                         }
                       },
-                      "required": ["label", "amount"]
+                      "required": ["label", "amount"],
+                      "additionalProperties": false
                     }
                   },
                   "area_sf": {
@@ -3482,7 +3557,8 @@
                     "minimum": 0
                   }
                 },
-                "required": ["noi"]
+                "required": ["noi"],
+                "additionalProperties": false
               }
             }
           }
@@ -3605,7 +3681,8 @@
                   "rate_annual",
                   "term_months",
                   "amortization_months"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -3714,7 +3791,8 @@
                         "enum": ["compound", "simple"]
                       }
                     },
-                    "required": ["rate_annual"]
+                    "required": ["rate_annual"],
+                    "additionalProperties": false
                   },
                   "distribution_order": {
                     "default": "pref_then_capital",
@@ -3742,7 +3820,8 @@
                         "maximum": 1
                       }
                     },
-                    "required": ["gp_share", "target_promote"]
+                    "required": ["gp_share", "target_promote"],
+                    "additionalProperties": false
                   },
                   "tiers": {
                     "default": [],
@@ -3768,7 +3847,8 @@
                           "maximum": 1
                         }
                       },
-                      "required": ["until_irr", "promote"]
+                      "required": ["until_irr", "promote"],
+                      "additionalProperties": false
                     }
                   },
                   "residual_promote": {
@@ -3780,7 +3860,8 @@
                     "maximum": 1
                   }
                 },
-                "required": ["cash_flows", "lp_share"]
+                "required": ["cash_flows", "lp_share"],
+                "additionalProperties": false
               }
             }
           }
@@ -3838,7 +3919,7 @@
       "post": {
         "operationId": "calc_exchange_1031",
         "summary": "1031 exchange deadlines, identification, and boot",
-        "description": "Not tax advice: arithmetic only. The 45-day identification and 180-day exchange deadlines of IRC §1031(a)(3) (the exchange period ends earlier at a given tax-return due date), the three-property, 200%, and 95% identification tests of Treas. Reg. §1.1031(k)-1(c)(4), and the cash boot, mortgage…",
+        "description": "Not tax advice: arithmetic only. The 45-day identification and 180-day exchange deadlines of IRC §1031(a)(3) (the exchange period ends earlier at a given tax-return due date), the three-property, 200%, and 95% identification tests of Treas. Reg. §1.1031(k)-1(c)(4) (with property received within 45…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -3893,6 +3974,7 @@
                       }
                     },
                     "required": ["sale_price"],
+                    "additionalProperties": false,
                     "description": "The property given up."
                   },
                   "cash_received_at_sale": {
@@ -3923,7 +4005,8 @@
                         "minimum": 0
                       }
                     },
-                    "required": ["purchase_price"]
+                    "required": ["purchase_price"],
+                    "additionalProperties": false
                   },
                   "identified_properties": {
                     "default": [],
@@ -3963,11 +4046,13 @@
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                         }
                       },
-                      "required": ["name", "fair_market_value"]
+                      "required": ["name", "fair_market_value"],
+                      "additionalProperties": false
                     }
                   }
                 },
-                "required": ["relinquished_transfer_date", "relinquished"]
+                "required": ["relinquished_transfer_date", "relinquished"],
+                "additionalProperties": false
               }
             }
           }
@@ -4323,7 +4408,8 @@
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
-                "required": ["tax_year"]
+                "required": ["tax_year"],
+                "additionalProperties": false
               }
             }
           }

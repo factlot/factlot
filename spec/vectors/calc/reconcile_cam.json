@@ -1,6 +1,6 @@
 {
   "calculator": "calc.reconcile_cam",
-  "version": 1,
+  "version": 2,
   "notes": "SYNTHETIC. No Yardi or other export was available; every 'other system' here was built by examples/reconciliation/tie_out.py from FactLot's own CAM output with one convention changed on purpose. The expected causes are the planted ones.",
   "cases": [
     {
@@ -957,6 +957,47 @@
         "value.tenants.0.likely_causes.0.cause": "cap_base_year",
         "value.other_tenants_not_matched": ["Suite 900"],
         "value.all_within_tolerance": false
+      }
+    },
+    {
+      "name": "SYNTHETIC small: two distinct tenants whose names normalize identically match by exact name",
+      "input": {
+        "cam": {
+          "year": 2026,
+          "expenses": [
+            {
+              "category": "CAM",
+              "amount": 100000
+            }
+          ],
+          "tenants": [
+            {
+              "name": "Suite 100",
+              "pro_rata_share": 0.1
+            },
+            {
+              "name": "suite-100",
+              "pro_rata_share": 0.2
+            }
+          ]
+        },
+        "other": {
+          "tenants": [
+            {
+              "tenant": "Suite 100",
+              "billed_amount": 10000
+            },
+            {
+              "tenant": "suite-100",
+              "billed_amount": 20000
+            }
+          ]
+        }
+      },
+      "expect": {
+        "value.all_within_tolerance": true,
+        "value.tenants_compared": 2,
+        "value.tenants_within_tolerance": 2
       }
     },
     {

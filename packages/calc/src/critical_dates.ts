@@ -32,7 +32,7 @@ const oneNotice = (
   ).length === 1;
 
 const NoticeWindow = z
-  .object({
+  .strictObject({
     earliest_months_before: z
       .number()
       .int()
@@ -56,7 +56,7 @@ const NoticeWindow = z
   });
 
 export const CriticalDatesInput = z
-  .object({
+  .strictObject({
     expiration_date: IsoDate.describe(
       "Expiration date of the current term (YYYY-MM-DD), as the lease or the latest amendment states it.",
     ),
@@ -67,7 +67,7 @@ export const CriticalDatesInput = z
       "Date to measure from (YYYY-MM-DD), usually today. Deadlines before it are flagged as passed; next_deadline is the first one on or after it.",
     ),
     renewal_option: z
-      .object({
+      .strictObject({
         count: z
           .number()
           .int()
@@ -97,7 +97,7 @@ export const CriticalDatesInput = z
     termination_options: z
       .array(
         z
-          .object({
+          .strictObject({
             effective_date: IsoDate.describe(
               "Date the early termination takes effect (YYYY-MM-DD).",
             ),
@@ -122,7 +122,7 @@ export const CriticalDatesInput = z
     other_deadlines: z
       .array(
         z
-          .object({
+          .strictObject({
             label: Label.describe(
               'What the deadline is, e.g. "ROFO response for Suite 410".',
             ),
@@ -504,6 +504,13 @@ export function criticalDates(
     );
   // Stable: events on one date keep the order they were added in.
   events.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (v.commencement_date !== undefined) {
+    for (const e of events)
+      if (DEADLINES.has(e.kind) && e.date < v.commencement_date)
+        t.warn(
+          `${e.label} (${e.date}) is before commencement_date ${v.commencement_date}.`,
+        );
+  }
   let next: CriticalEvent | null = null;
   if (asOf !== null) {
     for (const e of events)
@@ -520,7 +527,7 @@ export function criticalDates(
       );
   }
 
-  return t.result("calc.critical_dates", 1, {
+  return t.result("calc.critical_dates", 2, {
     as_of: asOf,
     business_day_roll: roll,
     holidays: v.holidays,
@@ -531,7 +538,7 @@ export function criticalDates(
     conventions: [
       "Months are calendar months: N months before a date is the same day of the month N months earlier, or that month's last day when it is shorter (August 31 − 6 months = February 28 or 29). A month-end date is not moved to the target month's end; when that reading would give a later date, a warning says so.",
       'Notice "no later than N months (or days) before" a date is due on that date minus N months (or days): the deadline is the last day notice may be given.',
-      "A renewal term starts the day after the expiration in effect and ends the day before the same day of the month term_months later; each later option counts back from the end of the term before it.",
+      "A renewal term starts the day after the expiration in effect and ends the day before (first renewal start + k × term_months), anchored to the first renewal start date so month-end dates do not drift across successive options; each later option's notice counts back from the end of the term before it.",
       "Deadlines that fall on a weekend or holiday are flagged and not moved unless business_day_roll says so; windows that open and the lease's own dates (expiration, terms, effective dates) are never moved.",
       "Holidays: the US federal holidays of 5 U.S.C. §6103(a) with their observed days (Saturday: the Friday before; Sunday: the Monday after), not state, bank or local holidays; the lease's definition of business day controls.",
       "Not legal advice: confirm each deadline against the lease's notice clause (how notice is given and when it is deemed received).",

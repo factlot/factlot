@@ -564,8 +564,8 @@ export function debtDoc(k: KindInput): ReportDoc {
         },
         {
           label: "Resulting debt service coverage",
-          value: v.resulting.dscr,
-          fmt: "times",
+          value: v.resulting.dscr ?? "no debt service",
+          fmt: v.resulting.dscr === null ? "text" : "times",
         },
         {
           label: "Resulting debt yield",
@@ -694,7 +694,7 @@ export function debtDoc(k: KindInput): ReportDoc {
         { figure: bigUsd(v.max_loan), label: "Maximum loan" },
         { figure: bigUsd(v.annual_debt_service), label: "Annual debt service" },
         {
-          figure: times(v.resulting.dscr),
+          figure: v.resulting.dscr === null ? "n/a" : times(v.resulting.dscr),
           label: "Resulting debt service coverage",
         },
         {

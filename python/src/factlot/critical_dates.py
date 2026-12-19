@@ -1,4 +1,4 @@
-"""Lease critical dates (``calc.critical_dates@1``): notice deadlines and option windows from a
+"""Lease critical dates (``calc.critical_dates@2``): notice deadlines and option windows from a
 lease's expiration date and options. Python port of packages/calc/src/critical_dates.ts, held to
 spec/vectors/calc/critical_dates.json and the differential test."""
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from ._core import Trace, array, enum, fail, iso_date, join, number, obj, string
+from ._core import Trace, array, enum, fail, iso_date, join, number, obj, strict, string
 from .dates import add_days, add_months, days_between
 from .rules import _last_weekday, _nth_weekday
 
@@ -23,8 +23,9 @@ _CONVENTIONS = [
     "the target month's end; when that reading would give a later date, a warning says so.",
     'Notice "no later than N months (or days) before" a date is due on that date minus N months (or days): the '
     "deadline is the last day notice may be given.",
-    "A renewal term starts the day after the expiration in effect and ends the day before the same day of the month "
-    "term_months later; each later option counts back from the end of the term before it.",
+    "A renewal term starts the day after the expiration in effect and ends the day before (first renewal start + "
+    "k × term_months), anchored to the first renewal start date so month-end dates do not drift across successive "
+    "options; each later option's notice counts back from the end of the term before it.",
     "Deadlines that fall on a weekend or holiday are flagged and not moved unless business_day_roll says so; windows "
     "that open and the lease's own dates (expiration, terms, effective dates) are never moved.",
     "Holidays: the US federal holidays of 5 U.S.C. §6103(a) with their observed days (Saturday: the Friday before; "
@@ -82,6 +83,7 @@ def _notice(d: dict[str, Any], path: str, window: bool) -> dict[str, Any]:
     if window and d.get("notice_window") is not None:
         wp = join(path, "notice_window")
         w = obj(d["notice_window"], wp)
+        strict(w, ("earliest_months_before", "latest_months_before"), wp)
         earliest = number(w, "earliest_months_before", wp, integer=True, ge=1, le=120)
         latest = number(w, "latest_months_before", wp, integer=True, ge=0, le=120)
         if not earliest > latest:
@@ -95,6 +97,8 @@ def _notice(d: dict[str, Any], path: str, window: bool) -> dict[str, Any]:
 
 def _parse(raw: Any) -> dict[str, Any]:
     d = obj(raw)
+    strict(d, ("expiration_date", "commencement_date", "as_of", "renewal_option", "termination_options",
+               "expansion_option_deadline", "other_deadlines", "business_day_roll", "holidays"))
     v: dict[str, Any] = {
         "expiration_date": iso_date(d, "expiration_date"),
         "commencement_date": _opt_date(d, "commencement_date"),
@@ -103,6 +107,7 @@ def _parse(raw: Any) -> dict[str, Any]:
     }
     if d.get("renewal_option") is not None:
         r = obj(d["renewal_option"], "renewal_option")
+        strict(r, ("count", "term_months", "notice_months", "notice_days", "notice_window"), "renewal_option")
         v["renewal_option"] = {"count": number(r, "count", "renewal_option", integer=True, ge=1, le=10),
                                "term_months": number(r, "term_months", "renewal_option", integer=True, ge=1, le=600),
                                **_notice(r, "renewal_option", True)}
@@ -110,6 +115,7 @@ def _parse(raw: Any) -> dict[str, Any]:
     for i, x in enumerate(array(d, "termination_options", default=[], max_len=20)):
         p = join("termination_options", i)
         x = obj(x, p)
+        strict(x, ("effective_date", "notice_months", "notice_days", "label"), p)
         v["termination_options"].append({"effective_date": iso_date(x, "effective_date", p), **_notice(x, p, False),
                                          "label": string(x, "label", p, optional=True, min_len=1, max_len=200)})
     v["expansion_option_deadline"] = _opt_date(d, "expansion_option_deadline")
@@ -117,6 +123,7 @@ def _parse(raw: Any) -> dict[str, Any]:
     for i, x in enumerate(array(d, "other_deadlines", default=[], max_len=50)):
         p = join("other_deadlines", i)
         x = obj(x, p)
+        strict(x, ("label", "date", "from_date", "days_after"), p)
         o = {"label": string(x, "label", p, min_len=1, max_len=200), "date": _opt_date(x, "date", p),
              "from_date": _opt_date(x, "from_date", p),
              "days_after": number(x, "days_after", p, optional=True, integer=True, ge=0, le=3650)}
@@ -269,6 +276,10 @@ def critical_dates(raw: Any) -> Result:
                "for weekends only.")
     # Stable: events on one date keep the order they were added in.
     events.sort(key=lambda e: e["date"])
+    if v["commencement_date"] is not None:
+        for e in events:
+            if e["kind"] in _DEADLINES and e["date"] < v["commencement_date"]:
+                t.warn(f"{e['label']} ({e['date']}) is before commencement_date {v['commencement_date']}.")
     nxt = None
     if as_of is not None:
         for e in events:
@@ -278,7 +289,7 @@ def critical_dates(raw: Any) -> Result:
         if nxt is not None:
             t.step("Next deadline", nxt["date"], f"{nxt['label']}, {nxt['days_from_as_of']} days after {as_of}")
 
-    return t.result("calc.critical_dates", 1, {
+    return t.result("calc.critical_dates", 2, {
         "as_of": as_of, "business_day_roll": roll, "holidays": v["holidays"], "events": events,
         "next_deadline": nxt, "renewal_terms": renewal_terms, "termination_options": terminations,
         "conventions": list(_CONVENTIONS)})

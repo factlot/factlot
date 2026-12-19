@@ -2,24 +2,31 @@
 <p>
   Builds a period-by-period commercial mortgage amortization schedule with exact
   interest, principal curtailment, remaining loan balance, and balloon payoff.
-  Supports interest-only (IO) periods, 30/360 and Actual/360 day-count
-  conventions, and shorter loan terms amortized over 25- or 30-year schedules.
+  Supports interest-only (IO) periods, monthly or quarterly payment frequencies,
+  <code>30/360</code>, <code>actual/360</code>, and <code>actual/365</code>
+  day-count conventions, and shorter loan terms amortized over 25- or 30-year
+  schedules.
 </p>
 
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>principal</code> and <code>rate_annual</code>: commercial note balance
-    and annual contract interest rate.
+    <code>principal</code>, <code>rate_annual</code>, and optional
+    <code>payment_frequency</code>: commercial note balance, annual contract
+    interest rate, and payment period (<code>monthly</code> or
+    <code>quarterly</code>).
   </li>
   <li>
     <code>term_months</code> and <code>amortization_months</code>: loan maturity
-    term versus amortization schedule (e.g. 120-month term on 360-month
-    amortization produces a year-10 balloon).
+    term versus amortization schedule in months (e.g. 120-month term on
+    360-month amortization produces a year-10 balloon;
+    <code>amortization_months: 0</code> models full-term interest-only).
   </li>
   <li>
-    <code>io_months</code> and <code>day_count</code>: optional interest-only
-    period and accrual basis (<code>30/360</code> or <code>act/360</code>).
+    <code>interest_only_months</code>, <code>day_count</code>, and optional
+    <code>start_date</code>: initial interest-only months, accrual basis
+    (<code>30/360</code>, <code>actual/360</code>, or <code>actual/365</code>),
+    and funding date (required for actual day counts).
   </li>
 </ul>
 

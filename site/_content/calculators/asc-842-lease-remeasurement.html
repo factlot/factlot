@@ -47,11 +47,13 @@
   Lease cost is <code>interest + amortization</code>.
 </p>
 <p>
-  Interest is <code>opening liability × r</code> in arrears, or
-  <code>(opening liability − payment) × r</code> in advance, rounded to the cent
-  each period. The final period's interest is the amount that closes the
-  liability at 0.00, and the ROU asset also closes at 0.00. Every row foots, and
-  totals are the sums of the rows. The trace reports the final-period true-up.
+  Each period's closing lease liability is the present value of the remaining
+  lease payments rounded to the cent (closing at 0.00 in the final period), and
+  interest for the period is <code>closing − opening + payment</code> (matching
+  <code>opening × r</code> in arrears or <code>(opening − payment) × r</code> in
+  advance without accumulating cent rounding drift over long terms). The ROU
+  asset also closes at 0.00. Every row foots in whole cents, totals are the sums
+  of the rows, and the trace reports the final-period interest true-up.
 </p>
 <p>
   The inputs <code>event</code> and <code>discount_rate_updated</code> do not

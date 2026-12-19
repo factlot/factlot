@@ -91,7 +91,7 @@ class ExportReader(unittest.TestCase):
         self.assertEqual(code, 0)
         res = json.loads(out.getvalue())
         self.assertTrue(res["value"]["all_within_tolerance"])
-        self.assertEqual(res["provenance"]["formula"], "calc.reconcile_dcf@1")
+        self.assertEqual(res["provenance"]["formula"], "calc.reconcile_dcf@2")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = main(["--cam-rows", str(TIE / "cam-admin-fee-before-cap.csv"), "--cam", str(TIE / "cam-input.json"), "--run"])

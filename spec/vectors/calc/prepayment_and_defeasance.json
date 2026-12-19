@@ -1,6 +1,6 @@
 {
   "calculator": "calc.prepayment_and_defeasance",
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "yield maintenance on an interest-only loan, PV of payments at Treasury flat",
@@ -338,6 +338,41 @@
               "pct": 0.04
             }
           ]
+        }
+      },
+      "expect_error": true
+    },
+    {
+      "name": "ultra-low nonzero note rate (1e-9) on an amortizing loan computes cancellation-free payment and balloon",
+      "input": {
+        "balance": 1200000,
+        "note_rate_annual": 1e-9,
+        "remaining_term_months": 12,
+        "amortization_months": 24,
+        "prepayment": {
+          "type": "fixed_pct",
+          "pct": 0.01
+        }
+      },
+      "expect": {
+        "value.monthly_payment": 50000,
+        "value.balloon_at_maturity": 600000,
+        "value.total_remaining_payments": 1200000,
+        "value.prepayment_premium": 12000,
+        "value.total_payoff": 1212000
+      }
+    },
+    {
+      "name": "treasury_rate_annual plus spread_annual at or above 100% is an input error",
+      "input": {
+        "balance": 1000000,
+        "note_rate_annual": 0.06,
+        "remaining_term_months": 24,
+        "amortization_months": 0,
+        "prepayment": {
+          "type": "yield_maintenance",
+          "treasury_rate_annual": 0.6,
+          "spread_annual": 0.5
         }
       },
       "expect_error": true

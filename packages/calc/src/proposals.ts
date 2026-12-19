@@ -29,7 +29,7 @@ const OpexEstimate = NonNegMoney.describe(
  */
 export const ProposalOperatingExpenses = z.discriminatedUnion("type", [
   z
-    .object({
+    .strictObject({
       type: z.literal("gross"),
       expense_psf_annual: NonNegMoney.default(0).describe(
         "Estimated operating expenses the landlord pays, $/SF/yr in lease year 1 (used in the landlord perspective; the tenant pays none).",
@@ -40,7 +40,7 @@ export const ProposalOperatingExpenses = z.discriminatedUnion("type", [
       "Full-service gross: the landlord pays all operating expenses; the tenant pays none beyond base rent.",
     ),
   z
-    .object({
+    .strictObject({
       type: z.literal("nnn"),
       expense_psf_annual: OpexEstimate,
       growth_rate_annual: OpexGrowth,
@@ -49,7 +49,7 @@ export const ProposalOperatingExpenses = z.discriminatedUnion("type", [
       "Net (NNN): the tenant pays all operating expenses, estimated at expense_psf_annual in lease year 1.",
     ),
   z
-    .object({
+    .strictObject({
       type: z.literal("base_year"),
       expense_psf_annual: OpexEstimate,
       base_year_psf_annual: NonNegMoney.optional().describe(
@@ -61,7 +61,7 @@ export const ProposalOperatingExpenses = z.discriminatedUnion("type", [
       "Gross with a base year: the tenant pays operating expenses above the base-year amount.",
     ),
   z
-    .object({
+    .strictObject({
       type: z.literal("expense_stop"),
       expense_psf_annual: OpexEstimate,
       stop_psf_annual: NonNegMoney.describe(
@@ -78,7 +78,7 @@ export type ProposalOperatingExpenses = z.output<
 >;
 
 export const ProposalComparisonInput = z
-  .object({
+  .strictObject({
     perspective: z
       .enum(["tenant", "landlord"])
       .default("tenant")
@@ -102,7 +102,7 @@ export const ProposalComparisonInput = z
       ),
     proposals: z
       .array(
-        z.object({
+        z.strictObject({
           name: z
             .string()
             .min(1)
@@ -129,7 +129,7 @@ export const ProposalComparisonInput = z
               "Rentable ÷ usable area, e.g. 1.15 (usable_sf = area_sf ÷ load_factor). Give this or usable_sf, not both.",
             ),
           ti_allowance_psf: NonNegMoney.default(0).describe(
-            "TI allowance paid by the landlord, USD per rentable SF, once at commencement (not per year).",
+            "TI allowance paid by the landlord, USD per rentable SF, once at commencement (not per year; landlord perspective only — for the tenant, pass out-of-pocket costs net of allowances in tenant_upfront_costs).",
           ),
           other_concessions: NonNegMoney.default(0).describe(
             "Other cash concessions to the tenant at commencement (moving allowance, buyout), USD.",
@@ -295,7 +295,7 @@ export function compareProposals(
   t.step(
     "Method",
     tenant
-      ? "effective cost = level monthly payment with PV of (rent + tenant-paid operating expenses + additional costs + upfront − TI − concessions), × 12 ÷ area"
+      ? "effective cost = level monthly payment with PV of (rent + tenant-paid operating expenses + additional costs + upfront − concessions), × 12 ÷ area"
       : "discounted NER = level monthly payment with PV of (rent − landlord-borne operating expenses − TI − commissions − concessions), × 12 ÷ area",
   );
   t.step(
@@ -361,7 +361,7 @@ export function compareProposals(
     });
     const ti = p.ti_allowance_psf * rsf;
     const upfront = tenant
-      ? p.tenant_upfront_costs - ti - p.other_concessions
+      ? p.tenant_upfront_costs - p.other_concessions
       : -(ti + p.leasing_commissions + p.other_concessions);
     const upfrontPv = upfront * powInt(1 + r, -downtime);
     const level = (pv + upfrontPv) / annuity;
@@ -505,5 +505,5 @@ export function compareProposals(
     value.unit = unit;
     value.rate_unit = l.rate;
   }
-  return t.result("calc.compare_proposals", 2, value);
+  return t.result("calc.compare_proposals", 3, value);
 }

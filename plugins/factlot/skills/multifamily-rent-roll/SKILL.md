@@ -1,6 +1,6 @@
 ---
 name: multifamily-rent-roll
-description: Apartment rent roll analysis and concession math. Use when the user has a multifamily rent roll (units with status, market rent, lease rent, lease dates, concessions) and wants gross potential rent, vacancy, loss to lease, amortised concessions, effective rent per unit or per SF, physical and economic occupancy, a lease expiration schedule, or a floor-plan summary; or wants the effective monthly rent of one lease after weeks or months free. Calls FactLot calc_multifamily_rent_roll (calc.multifamily_rent_roll@1) instead of doing the math in-context.
+description: Apartment rent roll analysis and concession math. Use when the user has a multifamily rent roll (units with status, market rent, lease rent, lease dates, concessions) and wants gross potential rent, vacancy, loss to lease, amortised concessions, effective rent per unit or per SF, physical and economic occupancy, a lease expiration schedule, or a floor-plan summary; or wants the effective monthly rent of one lease after weeks or months free. Calls FactLot calc_multifamily_rent_roll (calc.multifamily_rent_roll@2) instead of doing the math in-context.
 ---
 
 # Multifamily rent roll
@@ -44,6 +44,6 @@ Returned: `concession_total` 1,800, `concession_monthly` 150, `effective_monthly
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite `calc.multifamily_rent_roll@1` from `provenance.formula`.
+- Cite `calc.multifamily_rent_roll@2` from `provenance.formula`.
 - Surface every entry in `warnings` (notice units counted as leased, month-to-month leases, economic occupancy before bad debt).
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/multifamily_rent_roll`.

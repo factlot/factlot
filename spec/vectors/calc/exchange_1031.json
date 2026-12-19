@@ -1,6 +1,6 @@
 {
   "calculator": "calc.exchange_1031",
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "transfer 2026-10-01: identify by 2026-11-15; the 2027-03-15 return due date comes before day 180 (2027-03-30); four candidates fail the three-property and 200% tests; cash boot only",
@@ -591,6 +591,56 @@
         "value.identification.late_identifications": [],
         "value.identification.late_receipts": ["Big"]
       }
+    },
+    {
+      "name": "Treas. Reg. §1.1031(k)-1(c)(1): property received on day 30 before the 45-day deadline counts as timely identified even without separate on-time written identification",
+      "input": {
+        "relinquished_transfer_date": "2026-09-15",
+        "relinquished": {
+          "sale_price": 1000000
+        },
+        "identified_properties": [
+          {
+            "name": "Early Close",
+            "fair_market_value": 1000000,
+            "received": true,
+            "received_date": "2026-10-15",
+            "identified_date": "2026-11-05"
+          }
+        ]
+      },
+      "expect": {
+        "value.deadlines.identification_deadline": "2026-10-30",
+        "value.deadlines.exchange_deadline": "2027-03-14",
+        "value.deadlines.exchange_deadline_basis": "180_days",
+        "value.identification.three_property_rule": true,
+        "value.identification.two_hundred_percent_rule": true,
+        "value.identification.ratio_to_relinquished": 1,
+        "value.identification.count": 1,
+        "value.identification.total_fair_market_value": 1000000,
+        "value.identification.received_share": 1,
+        "value.identification.rule_met": "three_property",
+        "value.identification.late_identifications": [],
+        "value.identification.late_receipts": []
+      }
+    },
+    {
+      "name": "received_date before relinquished_transfer_date is rejected (reverse exchange outside forward safe harbor)",
+      "input": {
+        "relinquished_transfer_date": "2026-09-15",
+        "relinquished": {
+          "sale_price": 1000000
+        },
+        "identified_properties": [
+          {
+            "name": "Reverse",
+            "fair_market_value": 1000000,
+            "received": true,
+            "received_date": "2026-09-01"
+          }
+        ]
+      },
+      "expect_error": true
     },
     {
       "name": "return due date before the transfer",

@@ -139,25 +139,8 @@
           >npx -y
           https://github.com/factlot/factlot/releases/download/v{{VERSION}}/factlot-mcp-standalone-{{VERSION}}.tgz</code
         >; the local server makes no network calls). This is release
-        v{{VERSION}}. Its next release brings what the hosted server already
-        runs: the tools <code>registry_lookup_batch</code>,
-        <code>registry_recorded_facts</code>,
-        <code>audit_expense_statement</code>,
-        <code>audit_expense_portfolio</code>, <code>estoppel_prepare</code>,
-        <code>rent_roll_certify</code>, <code>fact_package_send</code> and
-        <code>fact_package_status</code>, new inputs on existing tools (<code
-          >registry_search_address</code
-        >
-        <code>address</code>, <code>city</code>, <code>state</code>,
-        <code>postal_code</code> and <code>county_fips</code>;
-        <code>registry_coverage</code> <code>fields</code>;
-        <code>same_building_class</code>, <code>same_local_use_code</code> and
-        <code>local_use_codes</code> on the equity-candidate tools;
-        <code>address</code> and <code>label</code> on the subject and
-        comparables of <code>calc_tx_unequal_appraisal</code>;
-        <code>as_of</code> on the Texas deadline rules), and MCP resources and
-        prompts. <code>report_create</code>, the account tools and the
-        model-backed tools are hosted only. More options:
+        v{{VERSION}} (<code>report_create</code>, the account tools and the
+        model-backed tools are hosted only). More options:
         <a
           href="https://github.com/factlot/factlot/blob/main/docs/getting-started.md"
           >getting started</a
@@ -302,7 +285,8 @@
 </p>
 
 <h2 id="cre-mcp">
-  Live Layer 1 Public Registry &amp; 9-County Houston Underwriting MCP Server (12 Tools)
+  Live Layer 1 Public Registry &amp; 9-County Houston Underwriting MCP Server
+  (12 Tools)
 </h2>
 <p>
   Alongside the open-core calculators and 87-county Cloudflare pack on
@@ -313,12 +297,14 @@
   queries the national Layer 1 Public Registry (<strong>7,440,012</strong>
   commercial parcels across <strong>894</strong> counties in
   <strong>51</strong> jurisdictions; <strong>1,621,835</strong> natural-person
-  owners strictly withheld), the <strong>9-county Greater Houston MSA
-  backbone</strong> (126,479 commercial parcels, 16 submarkets, 133,493
-  storefront/pad-site aliases, clean <code>net_rentable_sf</code>, exact
-  Verified CAD Tax/SF, and <code>&lt; 0.12 FAR</code> IOS/covered-land pricing),
-  and the <strong>3-Badge Non-Disclosure Underwriting Stack</strong>
-  (<code>zero_silent_mixing: true</code>):
+  owners strictly withheld), the
+  <strong>9-county Greater Houston MSA backbone</strong> (126,479 commercial
+  parcels, 16 submarkets, 133,493 storefront/pad-site aliases, clean
+  <code>net_rentable_sf</code>, exact Verified CAD Tax/SF, and
+  <code>&lt; 0.12 FAR</code> IOS/covered-land pricing), and the
+  <strong>3-Badge Non-Disclosure Underwriting Stack</strong> (<code
+    >zero_silent_mixing: true</code
+  >):
 </p>
 <ul class="plain">
   <li>
@@ -330,10 +316,13 @@
     <code>cre_raw_source_row</code> (audit-grade archived source rows).
   </li>
   <li>
-    <strong>3-Badge Non-Disclosure Underwriting &amp; Calibration (3 tools):</strong>
-    <code>cre_find_sale_comps</code> (1,804 <code>VERIFIED_DISCLOSURE</code>
-    sale/valuation filings strictly separated from 13,605 Bayesian implied sale
-    comps under <code>calc.tx_sale_bayesian@2</code>),
+    <strong
+      >3-Badge Non-Disclosure Underwriting &amp; Calibration (3 tools):</strong
+    >
+    <code>cre_find_sale_comps</code> (1,804
+    <code>VERIFIED_DISCLOSURE</code> sale/valuation filings strictly separated
+    from 13,605 Bayesian implied sale comps under
+    <code>calc.tx_sale_bayesian@2</code>),
     <code>cre_find_lease_comps</code> (516 <code>VERIFIED_DISCLOSURE</code> GSA
     &amp; CMBS lease anchors separated from 2,468 implied lease comps under
     <code>calc.tx_lease_econ@1</code>), and
@@ -368,13 +357,13 @@
     href="https://glama.ai/mcp/connectors/io.github.9mp96ygnbk-alt/factlot"
     rel="noopener"
     >Glama</a
-  >, and installable locally via
-  <code>npx -y @factlot/mcp</code> with no API key required on the free tier.
-  For Cursor's 40-tool cap or fast underwriting workflows, connect a scoped
-  pack: <code>https://api.factlot.com/mcp?pack=core</code> (20 core CRE
-  calculators &amp; IDs) or
-  <code>https://api.factlot.com/mcp?pack=houston</code> (15 Houston CRE &amp;
-  Harris County HCAD tools). Pair FactLot with companion asking-rent MCP server
+  >, and installable locally via <code>npx -y @factlot/mcp</code> with no API
+  key required on the free tier. For Cursor's 40-tool cap or fast underwriting
+  workflows, connect a scoped pack:
+  <code>https://api.factlot.com/mcp?pack=core</code> (20 core CRE calculators
+  &amp; IDs) or <code>https://api.factlot.com/mcp?pack=houston</code> (15
+  Houston CRE &amp; Harris County HCAD tools). Pair FactLot with companion
+  asking-rent MCP server
   <a href="https://claude.ai/directory/factlease" rel="noopener">Fact Lease</a>
   (<code>https://factlease.com/mcp</code>,
   <code>com.factlease/factlease</code>) for live Greater Houston &amp; San

@@ -11,7 +11,7 @@ import {
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
-export const PercentageRentInput = z.object({
+export const PercentageRentInput = z.strictObject({
   gross_sales: NonNegMoney.describe(
     "Gross sales reported for the lease year (or partial year), USD.",
   ),
@@ -29,10 +29,10 @@ export const PercentageRentInput = z.object({
   breakpoint: z
     .discriminatedUnion("type", [
       z
-        .object({ type: z.literal("natural") })
+        .strictObject({ type: z.literal("natural") })
         .describe("Natural breakpoint = annual base rent ÷ rate."),
       z
-        .object({
+        .strictObject({
           type: z.literal("fixed"),
           amount: NonNegMoney.describe(
             "Annual sales breakpoint stated in the lease, USD.",
@@ -111,6 +111,10 @@ export function percentageRent(
     `${fmtMoney(pct)} − ${fmtMoney(input.percentage_rent_paid)} paid`,
     "USD",
   );
+  if (input.sales_exclusions > input.gross_sales)
+    t.warn(
+      "sales_exclusions exceed gross_sales; net_sales was floored at $0.00.",
+    );
   if (f < 1)
     t.warn(
       "Breakpoint prorated by period_fraction; confirm the lease prorates on that basis (days vs. months).",

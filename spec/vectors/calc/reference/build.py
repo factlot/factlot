@@ -71,6 +71,8 @@ amort_cases = [
     amort_case("quarterly amortizing, 5-year term on a 25-year schedule after 1 year interest-only",
                {"principal": 8000000, "rate_annual": 0.0675, "payment_frequency": "quarterly", "term_months": 60,
                 "amortization_months": 300, "interest_only_months": 12, "start_date": "2026-01-01"}, [3, 4, 19]),
+    amort_case("ultra-low nonzero rate (1e-9): cancellation-free annuity payment is 100,000.00",
+               {"principal": 1200000, "rate_annual": 1e-9, "term_months": 12, "amortization_months": 12}, [0, 11]),
 ]
 amort_cases[0]["expect"]["value.amortizing_payment"] = 5995.51  # also in published annuity tables
 amort_cases[1]["expect"]["value.interest_only_payment"] = 5000
@@ -84,7 +86,7 @@ amort_cases += [
     {"name": "interest-only months beyond the term", "input": {"principal": 1e6, "rate_annual": 0.05,
      "term_months": 12, "amortization_months": 0, "interest_only_months": 24}, "expect_error": True},
 ]
-write("amortization_schedule", amort_cases)
+write("amortization_schedule", amort_cases, version=2)
 
 # --- direct_cap -------------------------------------------------------------------------------
 
@@ -433,12 +435,24 @@ ex_cases += [
                                         "received_date": "2026-09-01"}] +
                                       [{"name": f"Small {i}", "fair_market_value": 20000, "received": True,
                                         "received_date": "2026-06-01"} for i in range(1, 6)]}),
+    ex_case("Treas. Reg. §1.1031(k)-1(c)(1): property received on day 30 before the 45-day deadline counts as timely "
+            "identified even without separate on-time written identification",
+            {"relinquished_transfer_date": "2026-09-15",
+             "relinquished": {"sale_price": 1000000},
+             "identified_properties": [{"name": "Early Close", "fair_market_value": 1000000, "received": True,
+                                        "received_date": "2026-10-15", "identified_date": "2026-11-05"}]},
+            {"value.identification.count": 1, "value.identification.rule_met": "three_property",
+             "value.identification.late_identifications": []}),
+    {"name": "received_date before relinquished_transfer_date is rejected (reverse exchange outside forward safe harbor)",
+     "input": {"relinquished_transfer_date": "2026-09-15", "relinquished": {"sale_price": 1000000},
+               "identified_properties": [{"name": "Reverse", "fair_market_value": 1000000, "received": True,
+                                          "received_date": "2026-09-01"}]}, "expect_error": True},
     {"name": "return due date before the transfer", "input": {"relinquished_transfer_date": "2026-10-01",
      "tax_return_due_date": "2026-04-15", "relinquished": {"sale_price": 1000000}}, "expect_error": True},
     {"name": "invalid date", "input": {"relinquished_transfer_date": "2026-02-30",
      "relinquished": {"sale_price": 1000000}}, "expect_error": True},
 ]
-write("exchange_1031", ex_cases, version=2)
+write("exchange_1031", ex_cases, version=3)
 
 # --- tx_unequal_appraisal -----------------------------------------------------------------------
 
@@ -584,6 +598,17 @@ tx_cases = [
                  {"value": 790000, "value_basis": "market",
                   "adjustments": [pct("condition", -0.025, "comp in better condition")]},
              ]}),
+    tx_case("high-value compound percentage adjustments apply unrounded Π(1 + p): 524,288,000 × 1.12345 × 0.92109 "
+            "= 543,530,905.31 (not 543,530,926.28 from 6-decimal pre-rounded factor 1.036702)",
+            {"tax_year": 2027,
+             "subject": {"id": "S", "county_fips": "201", "value": 560000000, "value_basis": "appraised"},
+             "adjustment_combine": "compound",
+             "comparables": [
+                 {"id": "A", "county_fips": "201", "value": 524288000, "value_basis": "appraised",
+                  "adjustments": [pct("location", 0.12345, "trophy corner"), pct("age", -0.07891, "newer tower")]},
+                 {"id": "B", "county_fips": "201", "value": 540000000, "value_basis": "appraised"},
+                 {"id": "C", "county_fips": "201", "value": 550000000, "value_basis": "appraised"},
+             ]}),
 ]
 tx_cases[2]["expect"]["value.comparables.0.citation"] = {
     "document_id": "fl:document:sha256-example", "locator": "account 0420150000034", "as_of": "2027-04-15"}
@@ -628,4 +653,4 @@ tx_cases += [
     tx_err("county FIPS is 3 digits, not the 5-digit state+county code", subject={**_subject, "county_fips": "48201"}),
     tx_err("tax year before the Tax Code took effect", tax_year=1981),
 ]
-write("tx_unequal_appraisal", tx_cases)
+write("tx_unequal_appraisal", tx_cases, version=2)

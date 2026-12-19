@@ -1,6 +1,6 @@
 ---
 name: cre-loan-sizing
-description: Size a commercial real estate loan. Use when the user asks how much debt a property can support, for maximum loan proceeds, or to test or compare LTV, DSCR, and debt yield constraints, find the binding constraint, or run interest-only versus amortizing sizing, stress-test proceeds under NOI, rate, and value shocks, or find the refinance gap against an existing loan; also for a loan's amortization schedule (partial interest-only, balloon at maturity, monthly or quarterly, 30/360 or actual/360). Calls the FactLot calc_debt_sizing (calc.debt_sizing@3) and calc_amortization_schedule (calc.amortization_schedule@1) tools instead of computing proceeds or schedules in-context.
+description: Size a commercial real estate loan. Use when the user asks how much debt a property can support, for maximum loan proceeds, or to test or compare LTV, DSCR, and debt yield constraints, find the binding constraint, or run interest-only versus amortizing sizing, stress-test proceeds under NOI, rate, and value shocks, or find the refinance gap against an existing loan; also for a loan's amortization schedule (partial interest-only, balloon at maturity, monthly or quarterly, 30/360 or actual/360). Calls the FactLot calc_debt_sizing (calc.debt_sizing@4) and calc_amortization_schedule (calc.amortization_schedule@2) tools instead of computing proceeds or schedules in-context.
 ---
 
 # CRE loan sizing
@@ -63,7 +63,7 @@ Worked example (vector "10-year loan, 2 years interest-only, then 30-year amorti
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite the formula ID from `provenance.formula` (`calc.debt_sizing@3`, `calc.amortization_schedule@1`) beside the figures.
+- Cite the formula ID from `provenance.formula` (`calc.debt_sizing@4`, `calc.amortization_schedule@2`) beside the figures.
 - Surface every entry in `warnings`.
 - On an input error (no constraint set, or `max_ltv` without `value`), fix the arguments or ask the user. Do not estimate instead.
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/debt_sizing`.

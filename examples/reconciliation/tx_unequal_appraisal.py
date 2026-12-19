@@ -31,7 +31,7 @@ CONVENTIONS = [
     "Normalization: with normalize_by set to an area, each comparable becomes value ÷ its area × the subject's same area, "
     "rounded to the cent. With none, the comparable's value is used whole.",
     "Percentage adjustments are decimals (0.05 = +5%). sum adds a comparable's percentages and applies 1 + total once; "
-    "compound multiplies (1 + each). The factor is rounded to 6 decimals, then normalized × factor is rounded to the cent.",
+    "compound multiplies (1 + each). Normalized × full-precision factor is rounded to the cent (percent_factor is reported to 6 decimals).",
     "USD amount adjustments, then $/SF adjustments × the subject's normalizing area, are added after the percentages; "
     "the adjusted value is rounded to the cent.",
     "The median is Excel's MEDIAN of the adjusted values: the middle value, or for an even count the mean of the two "
@@ -170,14 +170,14 @@ def grid_sheet(wb: Workbook, rec: Recon, sheet: str, title: str, args: dict, res
             pref.append(sh.put(r, col, pcts[i]["value"] if i < len(pcts) else 0, "in_num4"))
             col += 1
         if not pref:
-            ftxt = "=ROUND(1,6)"
+            raw_ftxt = "1"
         elif combine == "sum":
-            ftxt = f"=ROUND(1+SUM({_range(pref[0], pref[-1])}),6)"
+            raw_ftxt = f"1+SUM({_range(pref[0], pref[-1])})"
         else:
-            ftxt = "=ROUND(PRODUCT(" + ",".join(f"1+{p}" for p in pref) + "),6)"
-        factor = sh.put(r, col, ftxt, "num6")
+            raw_ftxt = "PRODUCT(" + ",".join(f"1+{p}" for p in pref) + ")"
+        factor = sh.put(r, col, f"=ROUND({raw_ftxt},6)", "num6")
         col += 1
-        after = sh.put(r, col, f"=ROUND({norm}*{factor},2)", "money")
+        after = sh.put(r, col, f"=ROUND({norm}*({raw_ftxt}),2)", "money")
         col += 1
         amts = [a for a in c.get("adjustments", []) if a["kind"] == "amount"]
         aref = []

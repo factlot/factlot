@@ -1,6 +1,6 @@
 {
   "calculator": "calc.amortization_schedule",
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "30-year fully amortizing at 6%, monthly, 30/360: payment 5,995.51 (standard annuity tables); the final payment trues up the cents",
@@ -205,6 +205,33 @@
         "value.schedule.19.principal": 7472882,
         "value.schedule.19.payment": 7598986.88,
         "value.schedule.19.date": "2031-01-01"
+      }
+    },
+    {
+      "name": "ultra-low nonzero rate (1e-9): cancellation-free annuity payment is 100,000.00",
+      "input": {
+        "principal": 1200000,
+        "rate_annual": 1e-9,
+        "term_months": 12,
+        "amortization_months": 12
+      },
+      "expect": {
+        "value.periods": 12,
+        "value.amortizing_payment": 100000,
+        "value.balloon_balance": 0,
+        "value.final_payment": 100000,
+        "value.total_interest": 0,
+        "value.total_principal": 1200000,
+        "value.total_payments": 1200000,
+        "value.schedule.0.interest": 0,
+        "value.schedule.0.principal": 100000,
+        "value.schedule.11.closing_balance": 0,
+        "value.schedule.0.opening_balance": 1200000,
+        "value.schedule.0.payment": 100000,
+        "value.schedule.11.opening_balance": 100000,
+        "value.schedule.11.interest": 0,
+        "value.schedule.11.principal": 100000,
+        "value.schedule.11.payment": 100000
       }
     },
     {

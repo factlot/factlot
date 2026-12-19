@@ -243,8 +243,14 @@ test("capex schedules foot: principal sums to cost and level payments are level"
           Math.round(y.closing_balance * 100),
         );
       if (method === "level_payment" && rate > 0)
-        for (const y of v.schedule.slice(0, -1))
-          assert.equal(y.amortization, v.annual_payment);
+        for (const y of v.schedule)
+          assert.ok(
+            Math.abs(
+              Math.round(y.amortization * 100) -
+                Math.round(v.annual_payment * 100),
+            ) <= 1,
+            `year ${y.year} amortization ${y.amortization} vs ${v.annual_payment}`,
+          );
       assert.equal(v.total_unrecovered, 0);
     }
 });

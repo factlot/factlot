@@ -25,7 +25,7 @@ const cashFlows = (max: number) =>
       `Periodic cash flows at t = 0, 1, 2, …; negative for outflows (e.g. purchase price at t = 0). At most ${max}.`,
     );
 
-export const NpvInput = z.object({
+export const NpvInput = z.strictObject({
   /** Cash flows at t = 0, 1, 2, ... periods. */
   cash_flows: cashFlows(MAX_NPV_CASH_FLOWS),
   rate: z
@@ -46,20 +46,26 @@ export function npvAt(flows: number[], r: number): number {
 export function npv(raw: NpvInput): CalcResult<{ npv: number }> {
   const input = parseInput(NpvInput, raw);
   const t = new Trace();
+  const rawVal = npvAt(input.cash_flows, input.rate);
+  if (!Number.isFinite(rawVal))
+    throw new CalcInputError(
+      "cash flows overflow floating-point range at this discount rate",
+    );
   const v = t.step(
     "NPV",
-    round(npvAt(input.cash_flows, input.rate), 2),
+    round(rawVal, 2),
     `Σ CF_t ÷ (1 + ${fmtNum(input.rate)})^t`,
   );
   return t.result("calc.npv", 1, { npv: v });
 }
 
-export const IrrInput = z.object({
+export const IrrInput = z.strictObject({
   cash_flows: cashFlows(MAX_IRR_CASH_FLOWS),
   periods_per_year: z
     .number()
     .int()
     .positive()
+    .max(366)
     .default(1)
     .describe(
       "Cash-flow periods per year, used only to annualize the result: 1 for annual flows, 4 for quarterly, 12 for monthly.",
@@ -117,17 +123,38 @@ export function irr(
     throw new CalcInputError(
       "no IRR found between -99.99% and 1000% per period",
     );
+  let signChanges = 0;
+  let prevSign = 0;
+  for (const c of flows) {
+    const s = Math.sign(c);
+    if (s !== 0) {
+      if (prevSign !== 0 && s !== prevSign) signChanges++;
+      prevSign = s;
+    }
+  }
   const periodic = unique.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
   if (unique.length > 1) {
     t.warn(
       `Multiple IRRs exist (${unique.map((r) => fmtPct(r, 4)).join(", ")}); returned the one nearest 0%.`,
     );
+  } else if (signChanges > 1) {
+    t.warn(
+      `Cash flows change sign ${signChanges} times (non-conventional series); only one IRR was found between -99.99% and 1000% per period, though additional roots may exist outside that range.`,
+    );
   }
   const annual = powInt(1 + periodic, input.periods_per_year) - 1;
+  if (!Number.isFinite(annual))
+    throw new CalcInputError("annualized IRR overflows floating-point range");
   t.step(
     "Periodic IRR",
     round(periodic, 8),
     "r such that Σ CF_t ÷ (1 + r)^t = 0",
+  );
+  t.step(
+    "NPV at periodic IRR",
+    round(npvAt(flows, periodic), 2),
+    "Σ CF_t ÷ (1 + r)^t at solved periodic IRR",
+    "USD",
   );
   t.step(
     "Annualized IRR",

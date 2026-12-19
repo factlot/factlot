@@ -1,21 +1,26 @@
 <h2>What it computes</h2>
 <p>
   Amortizes allowable capital expenditures (roof replacements, HVAC chillers,
-  parking-lot repaving, energy-saving retrofits) over their useful life with
-  optional interest on the unamortized balance, and allocates annual recoverable
-  amounts across commercial tenants by pro-rata share.
+  parking-lot repaving, energy-saving retrofits) over their useful life or a
+  lease-specified recovery period—using either straight-line principal with
+  declining-balance interest or level annual payments, plus optional
+  demonstrated cost-savings caps—and allocates annual recoverable amounts across
+  commercial tenants by pro-rata share.
 </p>
 
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>cost</code>, <code>amortization_years</code>, and
-    <code>interest_rate_annual</code>: capital project cost, useful-life
-    recovery period, and contractual carrying rate.
+    <code>cost</code>, <code>amortization_years</code>,
+    <code>method</code> (<code>straight_line</code> or
+    <code>level_payment</code>), <code>interest_rate_annual</code>, and optional
+    <code>cost_savings_cap</code>: capital project cost, recovery period,
+    amortization method, carrying rate, and annual savings limit.
   </li>
   <li>
-    <code>tenants</code>: suite names and pro-rata shares to produce per-tenant
-    annual billing schedules with lease clause citations.
+    <code>tenants</code> and <code>clauses</code>: suite names, pro-rata shares,
+    optional <code>remaining_lease_years</code> cutoff, and lease clause
+    citations echoed in the audit assumptions.
   </li>
 </ul>
 

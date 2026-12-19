@@ -1,6 +1,6 @@
 {
   "calculator": "calc.critical_dates",
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "expiration 2031-06-30, one 60-month renewal on 12 months' notice: the deadline 2030-06-30 is a Sunday, flagged and not moved; the term ends 2036-06-30",
@@ -598,6 +598,44 @@
         }
       },
       "expect_error": true
+    },
+    {
+      "name": "pre-commencement notice deadline emits warning and conventions list states calendar-month and anchored renewal rules",
+      "input": {
+        "commencement_date": "2027-01-01",
+        "expiration_date": "2027-06-30",
+        "renewal_option": {
+          "count": 1,
+          "term_months": 12,
+          "notice_months": 9
+        }
+      },
+      "expect": {
+        "value.business_day_roll": "none",
+        "value.holidays": "us_federal",
+        "value.renewal_terms.0.notice_deadline": "2026-09-30",
+        "value.conventions.2": "A renewal term starts the day after the expiration in effect and ends the day before (first renewal start + k × term_months), anchored to the first renewal start date so month-end dates do not drift across successive options; each later option's notice counts back from the end of the term before it.",
+        "warnings": [
+          "Renewal option 1: last day to give notice (2026-09-30) is before commencement_date 2027-01-01."
+        ]
+      }
+    },
+    {
+      "name": "successive 1-month renewal options from January 31 anchor to first renewal start so month-ends do not drift (2028-02-29 then 2028-03-31)",
+      "input": {
+        "expiration_date": "2028-01-31",
+        "renewal_option": {
+          "count": 2,
+          "term_months": 1,
+          "notice_days": 10
+        }
+      },
+      "expect": {
+        "value.renewal_terms.0.term_start": "2028-02-01",
+        "value.renewal_terms.0.term_end": "2028-02-29",
+        "value.renewal_terms.1.term_start": "2028-03-01",
+        "value.renewal_terms.1.term_end": "2028-03-31"
+      }
     }
   ]
 }

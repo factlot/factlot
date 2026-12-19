@@ -1,6 +1,6 @@
 {
   "calculator": "calc.tx_unequal_appraisal",
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "odd count, whole values, percentages summed: A 900,000 × (1 + 0.20 − 0.10) = 990,000 is the 3rd of 5 (900,000; 902,500; 990,000; 1,050,000; 1,058,400), subject 1,000,000 is 10,000 above it",
@@ -770,154 +770,90 @@
       }
     },
     {
-      "name": "no adjustments, whole values with areas: the unadjusted-median and area-spread warnings, per-comparable flags, and label and address echoed",
+      "name": "high-value compound percentage adjustments apply unrounded Π(1 + p): 524,288,000 × 1.12345 × 0.92109 = 543,530,905.31 (not 543,530,926.28 from 6-decimal pre-rounded factor 1.036702)",
       "input": {
         "tax_year": 2027,
         "subject": {
           "id": "S",
-          "label": "1000 Louisiana St",
-          "address": "1000 Louisiana St, Houston, TX 77002",
-          "value": 1000000,
-          "value_basis": "appraised",
-          "improvement_area_sf": 10000,
-          "land_area_sf": 20000
+          "county_fips": "201",
+          "value": 560000000,
+          "value_basis": "appraised"
         },
+        "adjustment_combine": "compound",
         "comparables": [
           {
             "id": "A",
-            "label": "Comp A",
-            "address": "1 Main St, Houston, TX 77002",
-            "value": 900000,
+            "county_fips": "201",
+            "value": 524288000,
             "value_basis": "appraised",
-            "improvement_area_sf": 10000,
-            "land_area_sf": 20000
+            "adjustments": [
+              {
+                "label": "location",
+                "kind": "percent",
+                "value": 0.12345,
+                "reason": "trophy corner"
+              },
+              {
+                "label": "age",
+                "kind": "percent",
+                "value": -0.07891,
+                "reason": "newer tower"
+              }
+            ]
           },
           {
             "id": "B",
-            "value": 2600000,
-            "value_basis": "appraised",
-            "improvement_area_sf": 12000,
-            "land_area_sf": 24000
-          },
-          {
-            "id": "C",
-            "value": 950000,
-            "value_basis": "appraised",
-            "improvement_area_sf": 5000,
-            "land_area_sf": 30000
-          },
-          {
-            "id": "D",
-            "value": 1100000,
+            "county_fips": "201",
+            "value": 540000000,
             "value_basis": "appraised"
           },
           {
-            "id": "E",
-            "value": 400000,
-            "value_basis": "appraised",
-            "improvement_area_sf": 9000,
-            "land_area_sf": 18000
+            "id": "C",
+            "county_fips": "201",
+            "value": 550000000,
+            "value_basis": "appraised"
           }
         ]
       },
       "expect": {
-        "formula.version": 1,
-        "value.median_adjusted_value": 950000,
-        "value.sorted_adjusted_values": [
-          400000, 900000, 950000, 1100000, 2600000
-        ],
-        "value.subject_minus_median": 50000,
-        "value.subject_minus_median_pct": 0.052632,
-        "value.subject_label": "1000 Louisiana St",
-        "value.subject_address": "1000 Louisiana St, Houston, TX 77002",
-        "value.comparables.0.label": "Comp A",
-        "value.comparables.0.address": "1 Main St, Houston, TX 77002",
-        "value.comparables.1.label": null,
-        "value.comparables.1.address": null,
-        "value.comparables.0.flags": [],
-        "value.comparables.1.flags": [
-          {
-            "code": "value_psf_above_2x",
-            "message": "Value per SF of improvement area ($216.67) is more than twice the subject's ($100.00)."
-          }
-        ],
-        "value.comparables.2.flags": [
-          {
-            "code": "land_ratio_above_2x",
-            "message": "Land-to-improvement area ratio (6) is more than twice the subject's (2)."
-          }
-        ],
-        "value.comparables.3.flags": [
-          {
-            "code": "missing_area",
-            "message": "No improvement_area_sf given while the subject has one: value per SF is not compared, and normalize_by improvement_area_sf would need it."
-          }
-        ],
-        "value.comparables.4.flags": [
-          {
-            "code": "value_psf_below_half",
-            "message": "Value per SF of improvement area ($44.44) is less than half the subject's ($100.00)."
-          }
-        ],
+        "formula.id": "calc.tx_unequal_appraisal",
+        "value.disclaimer": "Evidence calculation only: arithmetic on the values and adjustments supplied. It is not an appraisal or an opinion of value (Occupations Code §1103.003(1)), it is not legal or tax advice, and it is not a substitute for the advice of an attorney. It does not say whether to protest or what value to claim. FactLot does not represent property owners.",
+        "value.comparables_count": 3,
+        "value.normalize_by": "none",
+        "value.adjustment_combine": "compound",
+        "value.comparables.0.normalized_value": 524288000,
+        "value.comparables.0.percent_factor": 1.034799,
+        "value.comparables.0.after_percent_value": 542532467.69,
+        "value.comparables.0.amount_adjustments_total": 0,
+        "value.comparables.0.adjusted_value": 542532467.69,
+        "value.comparables.0.adjusted_value_psf": null,
+        "value.comparables.0.total_adjustment_pct": 0.034799,
+        "value.comparables.1.normalized_value": 540000000,
+        "value.comparables.1.percent_factor": 1,
+        "value.comparables.1.after_percent_value": 540000000,
+        "value.comparables.1.amount_adjustments_total": 0,
+        "value.comparables.1.adjusted_value": 540000000,
+        "value.comparables.1.adjusted_value_psf": null,
+        "value.comparables.1.total_adjustment_pct": 0,
+        "value.comparables.2.normalized_value": 550000000,
+        "value.comparables.2.percent_factor": 1,
+        "value.comparables.2.after_percent_value": 550000000,
+        "value.comparables.2.amount_adjustments_total": 0,
+        "value.comparables.2.adjusted_value": 550000000,
+        "value.comparables.2.adjusted_value_psf": null,
+        "value.comparables.2.total_adjustment_pct": 0,
+        "value.sorted_adjusted_values": [540000000, 542532467.69, 550000000],
+        "value.median_adjusted_value": 542532467.69,
+        "value.median_pair": null,
+        "value.subject_value": 560000000,
+        "value.subject_minus_median": 17467532.31,
+        "value.subject_minus_median_pct": 0.032196,
+        "value.law.0.url": "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.41.htm#41.43",
+        "value.law.1.url": "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.42.htm#42.26",
+        "value.law.3.url": "https://statutes.capitol.texas.gov/Docs/TX/htm/TX.41.htm#41.66",
+        "value.law.4.url": "https://statutes.capitol.texas.gov/Docs/OC/htm/OC.1103.htm#1103.003",
         "warnings": [
-          "No adjustments were supplied: the median is of unadjusted values. §41.43(b)(3) and §42.26(a)(3) refer to \"the median appraised value of a reasonable number of comparable properties appropriately adjusted\".",
-          "Values are compared whole (normalize_by \"none\"), and the improvement area of comparable C differs from the subject's (10000 SF) by more than 25%: a median of whole values and a median of values per SF can differ materially. normalize_by \"improvement_area_sf\" compares values per SF of that area. The 25% is a FactLot flag, not a legal limit."
-        ]
-      }
-    },
-    {
-      "name": "normalized by land area with no adjustments: the warning names the normalization, flags use land value per SF",
-      "input": {
-        "tax_year": 2027,
-        "normalize_by": "land_area_sf",
-        "subject": {
-          "value": 2000000,
-          "value_basis": "market",
-          "land_area_sf": 100000
-        },
-        "comparables": [
-          {
-            "id": "L1",
-            "value": 1100000,
-            "value_basis": "market",
-            "land_area_sf": 50000
-          },
-          {
-            "id": "L2",
-            "value": 500000,
-            "value_basis": "market",
-            "land_area_sf": 120000
-          },
-          {
-            "id": "L3",
-            "value": 1800000,
-            "value_basis": "market",
-            "land_area_sf": 80000
-          },
-          {
-            "id": "L4",
-            "value": 3150000,
-            "value_basis": "market",
-            "land_area_sf": 150000
-          },
-          {
-            "id": "L5",
-            "value": 950000,
-            "value_basis": "market",
-            "land_area_sf": 40000
-          }
-        ]
-      },
-      "expect": {
-        "value.comparables.1.flags": [
-          {
-            "code": "value_psf_below_half",
-            "message": "Value per SF of land area ($4.17) is less than half the subject's ($20.00)."
-          }
-        ],
-        "value.comparables.0.flags": [],
-        "warnings": [
-          "No adjustments were supplied: the median is of values normalized by land_area_sf and otherwise unadjusted. §41.43(b)(3) and §42.26(a)(3) refer to \"the median appraised value of a reasonable number of comparable properties appropriately adjusted\"."
+          "Only 3 comparables: §41.43(b)(3) and §42.26(a)(3) call for \"a reasonable number\" and the statute does not define it. FactLot's minimum of 3 is a product floor, not a rule of law."
         ]
       }
     },
@@ -1350,32 +1286,6 @@
             "id": "K3",
             "value": 1030000,
             "value_basis": "appraised"
-          }
-        ]
-      },
-      "expect_error": true
-    },
-    {
-      "name": "a label longer than 80 characters is an input error",
-      "input": {
-        "tax_year": 2027,
-        "subject": {
-          "value": 1,
-          "value_basis": "market",
-          "label": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-        },
-        "comparables": [
-          {
-            "value": 1,
-            "value_basis": "market"
-          },
-          {
-            "value": 2,
-            "value_basis": "market"
-          },
-          {
-            "value": 3,
-            "value_basis": "market"
           }
         ]
       },

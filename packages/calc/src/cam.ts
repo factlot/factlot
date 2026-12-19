@@ -34,7 +34,7 @@ export const CapMethod = z.enum([
   "year_over_year",
 ]);
 
-export const CamReconciliationInput = z.object({
+export const CamReconciliationInput = z.strictObject({
   year: z
     .number()
     .int()
@@ -46,7 +46,7 @@ export const CamReconciliationInput = z.object({
   ),
   expenses: z
     .array(
-      z.object({
+      z.strictObject({
         category: z
           .string()
           .min(1)
@@ -87,7 +87,7 @@ export const CamReconciliationInput = z.object({
     .max(1000)
     .describe("Building operating expense lines for the year."),
   gross_up: z
-    .object({
+    .strictObject({
       actual_occupancy: Share.describe(
         "Average occupancy for the year, e.g. 0.82.",
       ),
@@ -102,12 +102,12 @@ export const CamReconciliationInput = z.object({
   structure: z
     .discriminatedUnion("type", [
       z
-        .object({ type: z.literal("net") })
+        .strictObject({ type: z.literal("net") })
         .describe(
           "Tenant pays its full share of recoverable expenses (NNN / net).",
         ),
       z
-        .object({
+        .strictObject({
           type: z.literal("base_year"),
           base_year_expenses: NonNegMoney.describe(
             "Total building recoverable expenses in the base year, already grossed up, USD.",
@@ -117,7 +117,7 @@ export const CamReconciliationInput = z.object({
           "Tenant pays its share of the excess over base-year expenses.",
         ),
       z
-        .object({
+        .strictObject({
           type: z.literal("expense_stop"),
           stop_amount: NonNegMoney.describe(
             "Building-level expense stop, USD per year.",
@@ -130,7 +130,7 @@ export const CamReconciliationInput = z.object({
     .default({ type: "net" })
     .describe("Expense structure from the lease. Default: net."),
   cap: z
-    .object({
+    .strictObject({
       method: CapMethod.describe(
         "compounding_from_base: reference × (1+rate)^years (often called cumulative, compounding). simple_from_base: reference × (1 + rate × years) (cumulative, non-compounding). year_over_year: prior year's capped amount × (1+rate) (non-cumulative). Map the lease language to one of these explicitly.",
       ),
@@ -152,7 +152,7 @@ export const CamReconciliationInput = z.object({
       "Cap on the tenant's share of controllable expenses. Omit if the lease has no cap.",
     ),
   admin_fee: z
-    .object({
+    .strictObject({
       rate: Rate.refine((r) => r >= 0, "admin fee rate must be ≥ 0").describe(
         "Administrative or management fee as a decimal of the fee base, e.g. 0.15 for 15%. The base is the tenant's share of recoverable lines with admin_fee_applies (after gross-up).",
       ),
@@ -174,7 +174,7 @@ export const CamReconciliationInput = z.object({
       "Administrative fee the lease adds to the tenant's share. Omit if the lease has none.",
     ),
   occupancy: z
-    .object({
+    .strictObject({
       move_in_date: IsoDate.optional().describe(
         "Date the tenant's share starts within the reconciliation period, YYYY-MM-DD (inclusive). Defaults to period_start_date.",
       ),
@@ -234,12 +234,17 @@ export function occupancyFraction(
   };
   const periodDays = daysBetween(start, end) + 1;
   if (periodDays < 1)
-    bad("period_end_date", "must be on or after period_start_date");
+    bad(
+      o.period_end_date !== undefined ? "period_end_date" : "period_start_date",
+      o.period_end_date !== undefined
+        ? "must be on or after period_start_date"
+        : `must not be after ${end} when period_end_date is omitted`,
+    );
   if (periodDays > 366)
     bad("period_end_date", "the period is longer than 366 days");
-  if (daysBetween(start, from) < 0)
+  if (daysBetween(start, from) < 0 || daysBetween(from, end) < 0)
     bad("move_in_date", "must be within the reconciliation period");
-  if (daysBetween(to, end) < 0)
+  if (daysBetween(to, end) < 0 || daysBetween(start, to) < 0)
     bad("move_out_date", "must be within the reconciliation period");
   const occupiedDays = daysBetween(from, to) + 1;
   if (occupiedDays < 1)

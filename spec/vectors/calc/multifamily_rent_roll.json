@@ -1,6 +1,6 @@
 {
   "calculator": "calc.multifamily_rent_roll",
-  "version": 1,
+  "version": 2,
   "notes": "Expected values computed independently with Python decimal (40 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 4 dp for ratios and terms, 6 dp for shares), in a scratch script outside the repository; FactLot was not run to produce them. Lease term from dates: whole months from lease_start to the day after lease_end plus the remaining days ÷ the days in that lease month; weeks free valued at lease_rent × 12 ÷ 52 per week.",
   "cases": [
     {
@@ -539,6 +539,66 @@
           "lease_start": "2026-05-01",
           "lease_end": "2026-04-30"
         }
+      },
+      "expect_error": true
+    },
+    {
+      "name": "single lease: leap-day anniversary 2028-02-29 to 2029-02-28 is an exact 12-month term (not 12.0357)",
+      "input": {
+        "lease": {
+          "lease_rent": 1800,
+          "lease_start": "2028-02-29",
+          "lease_end": "2029-02-28",
+          "concession": {
+            "type": "months_free",
+            "months": 1
+          }
+        }
+      },
+      "expect": {
+        "value.term_months": 12,
+        "value.concession_total": 1800,
+        "value.concession_monthly": 150,
+        "value.effective_monthly_rent": 1650,
+        "value.effective_annual_rent": 19800
+      }
+    },
+    {
+      "name": "single lease: month-end 31st to 30-day month-end (2026-07-31 to 2027-06-30) is an exact 11-month term (not 11.0323)",
+      "input": {
+        "lease": {
+          "lease_rent": 2200,
+          "lease_start": "2026-07-31",
+          "lease_end": "2027-06-30",
+          "concession": {
+            "type": "months_free",
+            "months": 1
+          }
+        }
+      },
+      "expect": {
+        "value.term_months": 11,
+        "value.concession_total": 2200,
+        "value.concession_monthly": 200,
+        "value.effective_monthly_rent": 2000,
+        "value.effective_annual_rent": 24000
+      }
+    },
+    {
+      "name": "occupied unit with lease_end before lease_start is an input error even when lease_term_months is provided",
+      "input": {
+        "as_of": "2026-11-01",
+        "units": [
+          {
+            "unit_id": "101",
+            "status": "occupied",
+            "market_rent": 1600,
+            "lease_rent": 1550,
+            "lease_start": "2027-01-01",
+            "lease_end": "2026-06-01",
+            "lease_term_months": 12
+          }
+        ]
       },
       "expect_error": true
     }

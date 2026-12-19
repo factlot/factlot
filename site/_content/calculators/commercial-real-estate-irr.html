@@ -22,7 +22,9 @@
 <ul>
   <li>
     Cash-flow series with multiple sign changes can admit more than one
-    mathematical root; FactLot flags non-standard sign changes in its warnings
-    output.
+    mathematical root; FactLot scans periodic rates from
+    <code>-99.99%</code> to <code>1000%</code>, lists every root found in
+    <code>roots</code> (returning the one nearest 0%), and warns on multiple
+    roots or non-conventional sign changes.
   </li>
 </ul>

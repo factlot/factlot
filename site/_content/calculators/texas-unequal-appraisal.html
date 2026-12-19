@@ -15,10 +15,14 @@
   <code
     >Equalized Target Value = Subject Improvement SF &times; Median Adjusted
     Comparable Appraised Value per SF</code
-  >. This interactive browser calculator normalizes comparable values by
-  improvement area when provided, applies explicit percentage or dollar
-  adjustments, and returns the exact median, dollar gap, percentage reduction,
-  and a printable 1-page audit trail with versioned formula ID.
+  >. When <code>normalize_by</code> is set to
+  <code>improvement_area_sf</code> (the interactive browser default; API calls
+  default to <code>none</code> unless specified) or <code>land_area_sf</code>,
+  the calculator normalizes each comparable to the subject's area, applies
+  explicit percentage, dollar, or $/SF adjustments, and returns the exact
+  median, dollar gap (<code>subject_minus_median</code>), percentage gap
+  relative to the median (<code>subject_minus_median_pct</code>), and a
+  printable 1-page audit trail with versioned formula ID.
 </p>
 
 <h2>Step-by-step Houston (HCAD) commercial unequal-appraisal workflow</h2>
@@ -163,8 +167,11 @@
     footage) of the subject parcel.
   </li>
   <li>
-    <code>comparables</code>: the comparable parcels with their appraised values
-    and explicit percentage or dollar adjustments.
+    <code>comparables</code> and <code>normalize_by</code>: the comparable
+    parcels with their appraised or market values, optional normalizing area
+    (<code>none</code>, <code>improvement_area_sf</code>, or
+    <code>land_area_sf</code>), and explicit percentage, dollar, or $/SF
+    adjustments (each with a <code>reason</code>).
   </li>
   <li>
     <code>adjustment_combine</code>: whether percentage adjustments are summed
@@ -177,7 +184,7 @@
 <ul>
   <li>
     The calculator performs deterministic arithmetic on the comparables and
-    adjustments you supply; it emits a warning when fewer than five comparables
+    adjustments you supply; it emits a warning when fewer than three comparables
     are provided.
   </li>
   <li>

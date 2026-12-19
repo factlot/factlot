@@ -24,7 +24,7 @@ import type { LikelyCause } from "./reconcile_dcf.ts";
 
 const Label = z.string().min(1).max(200);
 
-const OtherCamTenant = z.object({
+const OtherCamTenant = z.strictObject({
   tenant: Label.describe(
     "Tenant as the other system names it; matched to cam.tenants[].name exactly, else ignoring case and punctuation.",
   ),
@@ -75,12 +75,12 @@ const OtherCamTenant = z.object({
 });
 
 export const ReconcileCamInput = z
-  .object({
+  .strictObject({
     cam: CamReconciliationBatchInput.describe(
       "The FactLot CAM input for one expense pool, exactly as calc_cam_reconciliation_batch takes it (the same pool, shares and lease terms you entered in the other system).",
     ),
     other: z
-      .object({
+      .strictObject({
         system: Label.default("other system").describe(
           'Name of the system or file the results come from, echoed in the result, e.g. "Yardi CAM recon export" (free text).',
         ),
@@ -239,7 +239,7 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
     "USD",
   );
 
-  // --- match rows to FactLot tenants: exact name, else one name that reads the same
+  // --- match rows to FactLot tenants: Pass 1 reserves exact name matches; Pass 2 matches normalized names
   const names = cam.tenants.map((x) => x.name);
   const byNorm = new Map<string, number[]>();
   names.forEach((nm, i) => {
@@ -247,21 +247,31 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
     byNorm.set(k, [...(byNorm.get(k) ?? []), i]);
   });
   const taken = new Set<number>();
+  const exactByRow = new Map<number, number>();
+  input.other.tenants.forEach((row, rIdx) => {
+    const i = names.indexOf(row.tenant);
+    if (i >= 0 && !taken.has(i)) {
+      taken.add(i);
+      exactByRow.set(rIdx, i);
+    }
+  });
   const pairs: { i: number; row: OtherRow }[] = [];
   const unmatched: string[] = [];
-  for (const row of input.other.tenants) {
-    let i = names.indexOf(row.tenant);
-    if (i < 0) {
-      const hits = byNorm.get(normalizeLabel(row.tenant)) ?? [];
-      i = hits.length === 1 ? (hits[0] as number) : -1;
+  input.other.tenants.forEach((row, rIdx) => {
+    const exact = exactByRow.get(rIdx);
+    if (exact !== undefined) {
+      pairs.push({ i: exact, row });
+      return;
     }
+    const hits = byNorm.get(normalizeLabel(row.tenant)) ?? [];
+    const i = hits.length === 1 ? (hits[0] as number) : -1;
     if (i < 0 || taken.has(i)) {
       unmatched.push(row.tenant);
-      continue;
+      return;
     }
     taken.add(i);
     pairs.push({ i, row });
-  }
+  });
   const missing = names.filter((_, i) => !taken.has(i));
   t.step(
     "Tenants matched",
@@ -570,7 +580,7 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
     "Likely causes are hypotheses drawn from FactLot's own documented CAM conventions, not findings about the other system: confirm each in that system's setup and the lease before relying on it. FactLot does not claim parity with Yardi or any other system.",
   );
 
-  return t.result("calc.reconcile_cam", 1, {
+  return t.result("calc.reconcile_cam", 2, {
     system,
     pool,
     year: cam.year,

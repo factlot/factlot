@@ -3,8 +3,11 @@
   A multi-year commercial real estate discounted cash flow (DCF) pro forma
   projects annual net operating income (NOI), rollover assumptions, downtime,
   tenant improvements, leasing commissions, reserves, and terminal reversion
-  value to return present value, net present value (NPV), and internal rate of
-  return (IRR) with a complete year-by-year audit trail.
+  value to return unlevered present value (<code>value</code>)—plus net present
+  value (<code>npv</code>), unlevered internal rate of return
+  (<code>unlevered_irr</code>), and going-in cap rate when
+  <code>purchase_price</code> is supplied—with a complete year-by-year audit
+  trail.
 </p>
 
 <h2>Houston &amp; Texas underwriting context</h2>
@@ -20,15 +23,21 @@
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>leases</code> and rollover assumptions: renewal probability, market
-    rent, downtime months, TI, and leasing commissions.
+    <code>hold_years</code>, <code>leases</code>, and
+    <code>market_leasing</code>: per-suite rents, remaining months, recovery
+    type (<code>nnn</code>, <code>gross</code>, or <code>base_year</code>), and
+    blended rollover assumptions (renewal probability, downtime, free rent, TI,
+    and leasing commissions).
   </li>
   <li>
-    <code>discount_rate</code> and <code>exit_cap_rate</code>: unlevered return
-    target and terminal capitalization rate.
+    <code>discount_rate</code>, <code>exit_cap_rate</code>, and optional
+    <code>purchase_price</code>: unlevered discount rate, terminal
+    capitalization rate, and acquisition price for NPV and IRR.
   </li>
   <li>
-    <code>expense_structure</code>: NNN recoveries, base-year stops, management
-    fees, and capital reserves.
+    <code>operating_expenses_psf_annual</code>,
+    <code>management_fee_rate</code>, <code>general_vacancy_rate</code>, and
+    <code>capital_reserve_psf_annual</code>: operating expense, vacancy, and
+    capital reserve assumptions.
   </li>
 </ul>

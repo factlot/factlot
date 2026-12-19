@@ -1,6 +1,6 @@
 {
   "calculator": "calc.hotel_metrics",
-  "version": 1,
+  "version": 2,
   "notes": "Expected values computed independently with Python decimal (40 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 4 dp for ratios), in a scratch script outside the repository; FactLot was not run to produce them. Labels follow USALI 11th edition: Total Departmental Profit, Gross Operating Profit, Management Fees, Income Before Non-Operating Income and Expenses, EBITDA, Replacement Reserve, EBITDA Less Replacement Reserve (NOI).",
   "cases": [
     {
@@ -185,6 +185,29 @@
         "room_revenue": 0
       },
       "expect_error": true
+    },
+    {
+      "name": "zero total revenue during closure with fixed expenses: gop_margin and noi_margin are null (undefined), not 0",
+      "input": {
+        "nights": 30,
+        "rooms": 100,
+        "rooms_sold": 0,
+        "room_revenue": 0,
+        "fb_revenue": 0,
+        "other_revenue": 0,
+        "undistributed_expenses": 45000,
+        "non_operating_expenses": 15000
+      },
+      "expect": {
+        "value.rooms_available": 3000,
+        "value.occupancy": 0,
+        "value.adr": null,
+        "value.total_revenue": 0,
+        "value.gop": -45000,
+        "value.gop_margin": null,
+        "value.noi": -60000,
+        "value.noi_margin": null
+      }
     }
   ]
 }

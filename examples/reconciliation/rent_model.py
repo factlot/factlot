@@ -32,7 +32,7 @@ INPUT_ROWS = [
     ("esc_every", "Months between bumps", "in_int", ""),
     ("free", "Free rent (first n months)", "in_int", "FactLot abated_months = 1..n."),
     ("round", "Round each step's rate to cents (1 = yes)", "in_int", ""),
-    ("ti", "TI allowance ($/SF, once at commencement)", "in_money", ""),
+    ("ti", "TI allowance ($/SF, once at commencement)", "in_money", "Landlord cost; used by net effective rent and the landlord view."),
     ("lc", "Leasing commissions (USD)", "in_money", "Landlord cost; used by net effective rent and the landlord view."),
     ("other", "Other concessions (USD)", "in_money", ""),
     ("opex_type", "Operating-expense structure", "in_text", "none | gross | nnn | base_year | expense_stop"),
@@ -41,7 +41,7 @@ INPUT_ROWS = [
     ("base", "Base-year expenses ($/SF/yr)", "in_money", "base_year type"),
     ("stop", "Expense stop ($/SF/yr)", "in_money", "expense_stop type"),
     ("add", "Additional tenant costs ($/SF/yr)", "in_money", "e.g. parking; tenant view only"),
-    ("upfront", "Tenant upfront costs (USD)", "in_money", "Tenant view only"),
+    ("upfront", "Tenant upfront costs (USD)", "in_money", "Tenant view only (out-of-pocket net of allowances)."),
     ("downtime", "Landlord downtime before commencement (months)", "in_int", "Structural (landlord view); regenerate to change it."),
 ]
 
@@ -154,7 +154,7 @@ def proposal_sheet(wb: Workbook, sheet_name: str, title: str, I: dict, disc: str
     rows = [
         (7, "Tenant view: PV of monthly flows", f"=SUM({rng('N')})", "money"),
         (8, "Tenant view: sum of discount factors", f"=SUM({rng('M')})", "num8"),
-        (9, "Tenant view: one-time items (upfront - TI - concessions)", f"={I['upfront']}-{I['ti']}*{I['area']}-{I['other']}", "money"),
+        (9, "Tenant view: one-time items (upfront - concessions)", f"={I['upfront']}-{I['other']}", "money"),
         (10, "Tenant view: level monthly amount", "=(B7+B9)/B8", "num6"),
         (11, "Tenant view: effective occupancy cost $/SF/yr", f"=ROUND(B10*12/{I['area']},4)", "num4"),
         (12, "Tenant view: total net cost, undiscounted", f"=ROUND(SUM({rng('L')})+B9,2)", "money"),

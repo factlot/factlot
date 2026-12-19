@@ -1109,16 +1109,16 @@ function gridSheet(
       pref.push(
         sh.put(row, col++, i < pcts.length ? pcts[i]!.value : 0, "in_pct2"),
       );
-    const ftxt = !pref.length
-      ? "=ROUND(1,6)"
+    const rawFtxt = !pref.length
+      ? "1"
       : v.adjustment_combine === "sum"
-        ? `=ROUND(1+SUM(${range(pref[0]!, pref[pref.length - 1]!)}),6)`
-        : `=ROUND(PRODUCT(${pref.map((p) => `1+${p}`).join(",")}),6)`;
-    const factor = sh.put(row, col++, fx(ftxt), "num6");
+        ? `(1+SUM(${range(pref[0]!, pref[pref.length - 1]!)}))`
+        : `PRODUCT(${pref.map((p) => `1+${p}`).join(",")})`;
+    const factor = sh.put(row, col++, fx(`=ROUND(${rawFtxt},6)`), "num6");
     const after = sh.put(
       row,
       col++,
-      fx(`=ROUND(${norm}*${factor},2)`),
+      fx(`=ROUND(${norm}*${rawFtxt},2)`),
       "money",
     );
     let expr = after;

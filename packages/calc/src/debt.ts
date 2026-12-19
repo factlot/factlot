@@ -3,18 +3,18 @@ import { z } from "zod";
 import {
   CalcInputError,
   Trace,
+  annuityRate,
   fmtMoney,
   fmtNum,
   fmtPct,
   parseInput,
-  powInt,
   reduceNoise,
   round,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
 export const DebtSizingInput = z
-  .object({
+  .strictObject({
     noi: z
       .number()
       .finite()
@@ -48,7 +48,9 @@ export const DebtSizingInput = z
       .describe("Maximum loan-to-value, e.g. 0.65."),
     min_dscr: z
       .number()
+      .finite()
       .gt(0)
+      .max(10)
       .optional()
       .describe("Minimum debt service coverage ratio, e.g. 1.25."),
     min_debt_yield: z
@@ -73,7 +75,7 @@ export const DebtSizingInput = z
         "Balance of the loan being refinanced, USD. Adds a refinance result (shortfall or excess proceeds against the max loan) and a shortfall per stress scenario.",
       ),
     stress: z
-      .object({
+      .strictObject({
         noi_shocks: z
           .array(z.number().finite().gt(-1).lt(10))
           .min(1)
@@ -185,7 +187,7 @@ export interface DebtSizing {
   /** Annual debt service ÷ loan amount. */
   annual_constant: number;
   annual_debt_service: number;
-  resulting: { ltv: number | null; dscr: number; debt_yield: number };
+  resulting: { ltv: number | null; dscr: number | null; debt_yield: number };
   /** Present only when existing_loan_balance is given. */
   refinance?: Refinance;
   /** Present only when stress is given. */
@@ -200,7 +202,7 @@ export function annualConstant(
   if (amortizationYears === 0) return rateAnnual;
   const n = amortizationYears * 12;
   const r = rateAnnual / 12;
-  return r === 0 ? 12 / n : (12 * r) / (1 - powInt(1 + r, -n));
+  return 12 * annuityRate(r, n);
 }
 
 interface Sized {
@@ -210,6 +212,7 @@ interface Sized {
   minLoan: number;
   /** minLoan rounded down to the increment, after reducing binary noise. */
   loan: number;
+  dscrSkipped: boolean;
 }
 
 /** The constraint loans and the rounded max loan for one set of NOI, value, and rate. */
@@ -223,10 +226,24 @@ function size(
   const loans: Partial<Record<Constraint, number>> = {};
   if (input.max_ltv !== undefined && value !== undefined)
     loans.ltv = value * input.max_ltv;
-  if (input.min_dscr !== undefined) loans.dscr = noi / input.min_dscr / k;
+  let dscrSkipped = false;
+  if (input.min_dscr !== undefined) {
+    if (k > 0) loans.dscr = noi / input.min_dscr / k;
+    else dscrSkipped = true;
+  }
   if (input.min_debt_yield !== undefined)
     loans.debt_yield = noi / input.min_debt_yield;
   const entries = Object.entries(loans) as [Constraint, number][];
+  if (entries.length === 0) {
+    return {
+      k,
+      loans,
+      binding: "dscr",
+      minLoan: Infinity,
+      loan: Infinity,
+      dscrSkipped,
+    };
+  }
   const [binding, minLoan] = entries.reduce((a, b) => (b[1] < a[1] ? b : a));
   // Floor after reducing to 15 significant digits, so binary noise such as
   // 0.57 × 10,000,000 = 5699999.999999999 does not cost a whole increment.
@@ -235,7 +252,7 @@ function size(
       ? Math.floor(reduceNoise(minLoan / input.round_down_to)) *
         input.round_down_to
       : minLoan;
-  return { k, loans, binding, minLoan, loan };
+  return { k, loans, binding, minLoan, loan, dscrSkipped };
 }
 
 /** Maximum loan under LTV, DSCR, and debt-yield tests, and which test binds. */
@@ -276,6 +293,21 @@ export function debtSizing(raw: DebtSizingInput): CalcResult<DebtSizing> {
 
   const entries = Object.entries(loans) as [Constraint, number][];
   const { binding, minLoan } = base;
+  if (!Number.isFinite(minLoan))
+    throw new CalcInputError(
+      "invalid input: min_dscr: min_dscr alone cannot size a 0% interest-only loan (debt service is $0); add max_ltv or min_debt_yield",
+      [
+        {
+          path: "min_dscr",
+          message:
+            "unbounded at 0% interest-only without max_ltv or min_debt_yield",
+        },
+      ],
+    );
+  if (base.dscrSkipped)
+    t.warn(
+      "rate_annual is 0 with interest-only amortization, so debt service is $0 and min_dscr does not constrain the loan; resulting.dscr is null.",
+    );
   if (minLoan <= 0)
     throw new CalcInputError("constraints produce a non-positive loan");
   const loan = t.step(
@@ -301,7 +333,7 @@ export function debtSizing(raw: DebtSizingInput): CalcResult<DebtSizing> {
     annual_debt_service: ds,
     resulting: {
       ltv: input.value !== undefined ? round(loan / input.value, 4) : null,
-      dscr: round(input.noi / ds, 4),
+      dscr: ds > 0 ? round(input.noi / ds, 4) : null,
       debt_yield: round(input.noi / loan, 4),
     },
   };
@@ -341,7 +373,7 @@ export function debtSizing(raw: DebtSizingInput): CalcResult<DebtSizing> {
               ? undefined
               : input.value * (st.value_moves_with_noi ? 1 + dn : 1) * (1 + dv);
           const sz = size(input, noi, v, rate);
-          if (Object.values(sz.loans).some((x) => !Number.isFinite(x)))
+          if (!Number.isFinite(sz.minLoan))
             throw new CalcInputError(
               `stress scenario at rate ${rate} gives an unbounded DSCR loan (a 0% interest-only rate); use rate_shocks that keep the rate above 0`,
             );
@@ -393,5 +425,5 @@ export function debtSizing(raw: DebtSizingInput): CalcResult<DebtSizing> {
       );
   }
 
-  return t.result("calc.debt_sizing", 3, value);
+  return t.result("calc.debt_sizing", 4, value);
 }

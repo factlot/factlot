@@ -182,7 +182,7 @@ DOC = {
     "loan_by_constraint": { "ltv": 9750000, "dscr": 11119440.96 },
     "resulting": { "ltv": 0.65, "dscr": 1.4256, "debt_yield": 0.1026 }
   },
-  "provenance": { "method": "computed", "formula": "calc.debt_sizing@3" }
+  "provenance": { "method": "computed", "formula": "calc.debt_sizing@4" }
 }
 ```
 
@@ -250,7 +250,7 @@ asyncio.run(main())
 
 ```text
 42 tools
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 verified ['lease.security_deposit']
 needs_review [('lease.expiration_date', 'value "2033-06-30" not found in quote')]
 ```
@@ -296,7 +296,7 @@ asyncio.run(main())
 
 ```text
 ['calc_debt_sizing', 'calc_irr', 'doc_verify_facts']
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 ```
 
 The test script also invokes `doc_verify_facts` and `calc_rent_schedule` through the SDK's own
@@ -349,7 +349,7 @@ print("needs_review", [(r["predicate"], r["reason"]) for r in doc["needs_review"
 
 ```text
 ['calc_debt_sizing', 'doc_verify_facts']
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 verified ['lease.security_deposit']
 needs_review [('lease.expiration_date', 'value "2033-06-30" not found in quote')]
 ```
@@ -409,7 +409,7 @@ with MCPServerAdapter(params, "calc_debt_sizing", "doc_verify_facts", connect_ti
 
 ```text
 ['calc_debt_sizing', 'doc_verify_facts']
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 verified ['lease.security_deposit']
 ```
 
@@ -447,7 +447,7 @@ asyncio.run(main())
 
 ```text
 42 tools
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 summary {'candidates': 2, 'verified': 1, 'needs_review': 1, 'rejected': 0}
 ```
 
@@ -566,7 +566,7 @@ try {
 
 ```text
 42 tools
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 summary { candidates: 2, verified: 1, needs_review: 1, rejected: 0 }
 ```
 
@@ -610,7 +610,7 @@ try {
 
 ```text
 42 tools
-max_loan 9750000 calc.debt_sizing@3
+max_loan 9750000 calc.debt_sizing@4
 summary { candidates: 2, verified: 1, needs_review: 1, rejected: 0 }
 ```
 

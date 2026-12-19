@@ -21,11 +21,31 @@
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>renew</code> and <code>relocate</code>: area, base rent, escalation
-    structure, free rent, TI allowance, and operating expenses.
+    <code>horizon_months</code>, <code>discount_rate_annual</code>, and optional
+    <code>current_rent_monthly</code>: shared analysis term, corporate hurdle
+    rate, and existing monthly rent for double-rent overlap periods.
   </li>
   <li>
-    <code>moving_costs</code> and <code>discount_rate</code>: relocation capex
-    and corporate hurdle rate.
+    <code>renew</code>: base-rent <code>schedule</code>, <code>ti_cost</code>,
+    <code>ti_allowance</code>, and <code>renewal_fee</code>.
+  </li>
+  <li>
+    <code>relocate</code>: new-premises <code>schedule</code>,
+    <code>buildout_cost</code>, <code>ti_allowance</code>,
+    <code>moving_cost</code>, <code>downtime_months</code>,
+    <code>downtime_cost_monthly</code>, <code>overlap_months</code>,
+    <code>termination_cost</code>, and <code>disruption_cost</code>.
+  </li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+  <li>
+    Compares base-rent schedules and one-time renewal/relocation costs; to
+    include recurring operating-expense differentials across buildings, pair
+    with
+    <a href="/calculators/lease-proposal-comparison/"
+      >lease proposal comparison</a
+    >.
   </li>
 </ul>

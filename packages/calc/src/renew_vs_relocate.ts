@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  CalcInputError,
   NonNegMoney,
   Trace,
   fmtMoney,
@@ -20,7 +21,7 @@ export const CaseScheduleInput = RentScheduleInput.omit({
   unit: true,
 });
 
-export const RenewVsRelocateInput = z.object({
+export const RenewVsRelocateInput = z.strictObject({
   horizon_months: z
     .number()
     .int()
@@ -42,7 +43,7 @@ export const RenewVsRelocateInput = z.object({
     "Total monthly rent under the existing lease, USD per month for the whole premises (not $/SF). Prices the double-rent overlap in the relocate case.",
   ),
   renew: z
-    .object({
+    .strictObject({
       schedule: CaseScheduleInput.describe(
         "Renewal rent terms: commencement date, area, starting $/SF/yr, escalation, and abated (free) months. The term is horizon_months.",
       ),
@@ -58,7 +59,7 @@ export const RenewVsRelocateInput = z.object({
     })
     .describe("Stay and renew the existing lease."),
   relocate: z
-    .object({
+    .strictObject({
       schedule: CaseScheduleInput.describe(
         "New-premises rent terms: commencement date, area, starting $/SF/yr, escalation, and abated (free) months. The term is horizon_months.",
       ),
@@ -193,6 +194,12 @@ export function renewVsRelocate(
         if (esc.type === "fixed_psf") intercept += unit * esc.amount * k;
       }
     });
+    if (
+      !Number.isFinite(pv) ||
+      !Number.isFinite(annuity) ||
+      !Number.isFinite(total)
+    )
+      throw new CalcInputError("cash flows overflow floating-point range");
     return { months, pv, annuity, total, oneTime, slope, intercept };
   };
 

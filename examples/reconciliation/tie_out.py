@@ -406,9 +406,9 @@ def build() -> tuple[dict[str, bytes], dict[str, dict]]:
             _assert(res, expect, stem)
             cam_vectors.append({"name": f"SYNTHETIC {stem}: {what}", "input": inp, "expect": expect})
     vectors = {
-        "reconcile_dcf.json": {"calculator": "calc.reconcile_dcf", "version": 1, "notes": DCF_NOTES,
+        "reconcile_dcf.json": {"calculator": "calc.reconcile_dcf", "version": 2, "notes": DCF_NOTES,
                                "cases": dcf_vectors + EXTRA_DCF},
-        "reconcile_cam.json": {"calculator": "calc.reconcile_cam", "version": 1, "notes": CAM_NOTES,
+        "reconcile_cam.json": {"calculator": "calc.reconcile_cam", "version": 2, "notes": CAM_NOTES,
                                "cases": cam_vectors + EXTRA_CAM},
     }
     return files, vectors
@@ -522,7 +522,14 @@ def _small_cases() -> list[dict]:
          {"lines": lines(), "value": trailing["value"], "gross_sale_price": trailing["exit"]["gross_sale_price"]},
          {"value.totals.0.likely_causes.0.cause": "exit_noi_basis", "value.totals.1.likely_causes.0.cause": "exit_noi_basis"},
          {}),
-        ("lines agree, IRR differs", {"lines": lines(), "unlevered_irr": round_(r["unlevered_irr"] + 0.004, 6)},
+        ("lines agree, IRR differs by exactly the default 0.0001 tolerance",
+         {"lines": lines(), "unlevered_irr": round_(r["unlevered_irr"] + 0.0001, 8)},
+         {"value.totals.0.within_tolerance": True, "value.totals.0.difference": -0.0001, "value.all_within_tolerance": True}, {}),
+        ("lines agree, IRR exceeds 0.0001 tolerance by 0.0000004 (not hidden by 6-decimal rounding)",
+         {"lines": lines(), "unlevered_irr": round_(r["unlevered_irr"] + 0.0001004, 8)},
+         {"value.totals.0.within_tolerance": False, "value.totals.0.likely_causes.0.cause": "irr_convention",
+          "value.totals.0.difference": -0.0001004, "value.all_within_tolerance": False}, {}),
+        ("lines agree, IRR differs", {"lines": lines(), "unlevered_irr": round_(r["unlevered_irr"] + 0.004, 8)},
          {"value.totals.0.likely_causes.0.cause": "irr_convention", "value.totals.0.difference": -0.004}, {}),
         ("potential base rent at full occupancy with a turnover vacancy line, an ignored line, an unmapped line",
          {"lines": [{"label": "Potential Base Rent", "values": [c["potential_base_rent"] + 1000 for c in cf]},
@@ -581,6 +588,33 @@ def _small_cam() -> list[dict]:
     for name, inp, expect in cases:
         _assert(run("calc_reconcile_cam", inp)["value"], expect, name)
         out.append({"name": f"SYNTHETIC small: {name}", "input": inp, "expect": expect})
+    # Two distinct FactLot tenants ("Suite 100" and "suite-100") whose labels normalize identically:
+    # exact-name pass matches each without collision.
+    cam_two = {
+        "year": 2026,
+        "expenses": [{"category": "CAM", "amount": 100000}],
+        "tenants": [
+            {"name": "Suite 100", "pro_rata_share": 0.1},
+            {"name": "suite-100", "pro_rata_share": 0.2},
+        ],
+    }
+    inp_two = {
+        "cam": cam_two,
+        "other": {
+            "tenants": [
+                {"tenant": "Suite 100", "billed_amount": 10000},
+                {"tenant": "suite-100", "billed_amount": 20000},
+            ]
+        },
+    }
+    expect_two = {
+        "value.all_within_tolerance": True,
+        "value.tenants_compared": 2,
+        "value.tenants_within_tolerance": 2,
+    }
+    _assert(run("calc_reconcile_cam", inp_two)["value"], expect_two, "two tenants differing only in punctuation")
+    out.append({"name": "SYNTHETIC small: two distinct tenants whose names normalize identically match by exact name",
+                "input": inp_two, "expect": expect_two})
     out += [
         {"name": "the same tenant twice", "input": {"cam": CAM, "other": {"tenants": [
             {"tenant": "Suite 100", "billed_amount": 1}, {"tenant": "Suite 100", "billed_amount": 2}]}}, "expect_error": True},

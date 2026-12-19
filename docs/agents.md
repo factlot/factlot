@@ -12,7 +12,7 @@ an identifier. This page covers which tool to call, when, and how to report the 
    expenditure recovery, and the Texas unequal-appraisal arithmetic.
    Models drift on compounding, caps, and amortization. The calculators don't.
 2. **Cite the method.** Report the formula ID (`provenance.formula`, for example
-   `calc.debt_sizing@3`; `formula` holds the same as `{id, version}`) and point to `steps`.
+   `calc.debt_sizing@4`; `formula` holds the same as `{id, version}`) and point to `steps`.
    A human can check every intermediate value without redoing the work.
 3. **Surface warnings.** `warnings` lists assumptions that need a human, such as the order of a
    CAM cap versus the base year, or a prorated breakpoint. A field left to a default that changes
@@ -118,9 +118,9 @@ One MCP request may make at most 500 registry service calls (an item counts 2).
 
 ## MCP resources and prompts
 
-The hosted MCP server at `https://api.factlot.com/mcp` offers read-only resources and prompts
-besides the tools; the local stdio server gains them in its next release (release v0.5.0 has
-neither). Reading them needs no key and uses no registry lookup.
+The hosted MCP server at `https://api.factlot.com/mcp` and the local stdio server (from release
+v0.6.0) offer read-only resources and prompts besides the tools. Reading them needs no key and uses
+no registry lookup.
 
 | Resource                                                    | What it holds                                                                                                                                                                    |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -220,8 +220,9 @@ spreadsheet or another model before relying on a figure:
 - **`calc_amortization_schedule`**: the level payment is rounded to the cent and computed on a 30/360
   basis even when interest accrues actual/360 or actual/365; the final payment repays the whole
   balance, so the schedule closes at 0.00. `balloon_balance` is the principal repaid at maturity
-  beyond the regular payment's principal (a few cents, possibly negative, for a fully amortizing
-  loan).
+  beyond the regular payment's principal (for a fully amortizing 30/360 schedule, a cent-rounding
+  residual of up to a few dollars over 30 years, possibly negative; under `actual/360`, the five
+  extra days a year accumulate into a larger residual).
 - **`calc_equity_waterfall`**: contributions are split `lp_share` / 1 − `lp_share`; pref and return of
   capital go pro rata to capital, then the optional catch-up, then IRR tiers measured on the LP's cash
   flows (each hurdle balance compounds at (1 + hurdle)^(1/periods_per_year) − 1 and falls with every
@@ -232,9 +233,12 @@ spreadsheet or another model before relying on a figure:
   (IRC §1031(a)(3)), ends the exchange period at `tax_return_due_date` when that is earlier, applies
   the three-property, 200%, and 95% tests of Treas. Reg. §1.1031(k)-1(c)(4), and nets boot: cash
   boot is cash taken plus exchange funds not reinvested; mortgage boot is debt relieved less new debt
-  and cash added. A property identified after the 45-day deadline is left out of the count, value,
-  and tests (and listed under `late_identifications`); one received after the exchange deadline does
-  not count toward the 95% exception. It does not move deadlines for weekends, holidays, or disaster relief.
+  and cash added. A property actually received on or before the 45-day deadline (`received: true`
+  with `received_date` within the identification period) is deemed timely identified (Treas. Reg.
+  §1.1031(k)-1(c)(1)); one identified after the 45-day deadline and not received within it is left
+  out of the count, value, and tests (and listed under `late_identifications`); one received after
+  the exchange deadline does not count toward the 95% exception. It does not move deadlines for
+  weekends, holidays, or disaster relief.
 
 ## Texas property tax
 
@@ -488,7 +492,7 @@ plugin follow this sequence.
 
 ### Unequal-appraisal arithmetic
 
-`calc_tx_unequal_appraisal` (`calc.tx_unequal_appraisal@1`) does the arithmetic of Tex. Tax Code
+`calc_tx_unequal_appraisal` (`calc.tx_unequal_appraisal@2`) does the arithmetic of Tex. Tax Code
 §41.43(b)(3) and §42.26(a)(3): the subject's value against "the median appraised value of a
 reasonable number of comparable properties appropriately adjusted". The tool never picks
 comparables or invents an adjustment, and each adjustment needs a `reason` in the user's words.
@@ -515,8 +519,9 @@ Conventions:
 - **Sum or compound** (`adjustment_combine`). `sum` (the default) adds a comparable's percentages
   and applies the total once: +10% and −10% leave the value unchanged. `compound` multiplies
   (1 + each): 1.10 × 0.90 = 0.99.
-- **Rounding.** Normalized, after-percentage and adjusted values are rounded to the cent at each
-  step and the percentage factor to six decimals, the same in every SDK.
+- **Rounding.** Normalized, after-percentage (normalized × full-precision percentage factor) and
+  adjusted values are rounded to the cent at each step, and the reported `percent_factor` to six
+  decimals, the same in every SDK.
 - **The median.** Adjusted values are sorted ascending. For an odd count the median is the middle
   value; for an even count it is the mean of the two middle values (to the cent), and both are
   returned in `median_pair`. Report `median_adjusted_value` only as the comparison figure the

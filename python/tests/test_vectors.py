@@ -53,6 +53,26 @@ class CalcVectors(unittest.TestCase):
         names = {json.loads(f.read_text("utf-8"))["calculator"].removeprefix("calc.") for f in (SPEC / "calc").glob("*.json")}
         self.assertEqual(names, set(CALCULATORS))
 
+    def test_every_calculator_and_rule_rejects_unknown_fields_and_null(self):
+        from factlot.rules import RULES
+
+        for f in sorted((SPEC / "calc").glob("*.json")):
+            spec = json.loads(f.read_text("utf-8"))
+            name = spec["calculator"].removeprefix("calc.")
+            fn, _, _ = CALCULATORS[name]
+            valid = next(c["input"] for c in spec["cases"] if not c.get("expect_error"))
+            with self.subTest(calculator=name):
+                with self.assertRaises(CalcInputError):
+                    fn({**valid, "__unknown_audit_field__": 1})
+                with self.assertRaises(CalcInputError):
+                    fn(None)
+        for rname, (rfn, _, _) in RULES.items():
+            with self.subTest(rule=rname):
+                with self.assertRaises(CalcInputError):
+                    rfn({"tax_year": 2026, "items": [{"id": "1", "tax_year": 2026}], "__unknown_audit_field__": 1})
+                with self.assertRaises(CalcInputError):
+                    rfn(None)
+
 
 FNS = {
     "parcel": lambda i: ids.parcel_id(i["state_fips"], i["county_fips"], i["apn"]).as_dict(),

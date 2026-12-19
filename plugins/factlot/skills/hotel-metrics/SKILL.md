@@ -1,6 +1,6 @@
 ---
 name: hotel-metrics
-description: Hotel operating metrics and profit ladder. Use when the user gives hotel rooms, nights, rooms sold, and revenue or expense totals and wants occupancy, ADR, RevPAR, TRevPAR, GOP and margin, GOPPAR, management fees, EBITDA, FF&E reserve, or NOI, USALI style. Calls FactLot calc_hotel_metrics (calc.hotel_metrics@1) instead of computing them in-context.
+description: Hotel operating metrics and profit ladder. Use when the user gives hotel rooms, nights, rooms sold, and revenue or expense totals and wants occupancy, ADR, RevPAR, TRevPAR, GOP and margin, GOPPAR, management fees, EBITDA, FF&E reserve, or NOI, USALI style. Calls FactLot calc_hotel_metrics (calc.hotel_metrics@2) instead of computing them in-context.
 ---
 
 # Hotel metrics
@@ -52,7 +52,7 @@ Returned: `rooms_available` 54,550; `occupancy` 0.7149; `adr` 180; `revpar` 128.
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite the formula ID from `provenance.formula` (`calc.hotel_metrics@1`) and note that labels follow USALI.
+- Cite the formula ID from `provenance.formula` (`calc.hotel_metrics@2`) and note that labels follow USALI.
 - Surface every entry in `warnings`.
 - Input errors such as rooms sold above rooms available, or out-of-order nights consuming the whole inventory, mean the user's figures are inconsistent. Report that; do not adjust them.
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/hotel_metrics`.

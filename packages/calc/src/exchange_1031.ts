@@ -16,7 +16,7 @@ export const NOT_TAX_ADVICE =
   "Not tax advice. FactLot does arithmetic on the dates and amounts given: the 45- and 180-day counts of IRC §1031(a)(3), the identification limits of Treas. Reg. §1.1031(k)-1(c)(4), and the usual boot and debt-replacement netting. It does not decide whether an exchange qualifies; confirm with a qualified intermediary and a tax adviser.";
 
 export const Exchange1031Input = z
-  .object({
+  .strictObject({
     relinquished_transfer_date: IsoDate.describe(
       "Date the relinquished property was transferred (closed), YYYY-MM-DD. With several relinquished properties, the earliest transfer starts both periods.",
     ),
@@ -27,7 +27,7 @@ export const Exchange1031Input = z
       "Date to count the days remaining from, YYYY-MM-DD. Optional.",
     ),
     relinquished: z
-      .object({
+      .strictObject({
         sale_price: z
           .number()
           .finite()
@@ -50,7 +50,7 @@ export const Exchange1031Input = z
       "Cash the taxpayer took from the sale proceeds instead of leaving them with the qualified intermediary, USD.",
     ),
     replacement: z
-      .object({
+      .strictObject({
         purchase_price: NonNegMoney.describe(
           "Total price of the replacement property or properties acquired, USD.",
         ),
@@ -67,7 +67,7 @@ export const Exchange1031Input = z
       ),
     identified_properties: z
       .array(
-        z.object({
+        z.strictObject({
           name: z
             .string()
             .min(1)
@@ -106,6 +106,14 @@ export const Exchange1031Input = z
         path: ["tax_return_due_date"],
         message: "must not be before relinquished_transfer_date",
       });
+    v.identified_properties.forEach((p, i) => {
+      if (p.received_date !== undefined && p.received_date < start)
+        ctx.addIssue({
+          code: "custom",
+          path: ["identified_properties", i, "received_date"],
+          message: "must not be before relinquished_transfer_date",
+        });
+    });
   });
 export type Exchange1031Input = z.input<typeof Exchange1031Input>;
 
@@ -197,11 +205,19 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
   let identification: Exchange1031["identification"] = null;
   const props = input.identified_properties;
   if (props.length > 0) {
-    // An identification delivered after the 45-day deadline is not an identification
-    // (IRC §1031(a)(3)(A)): it is left out of the count, the value, every
-    // test, and the received share, and is only listed under late_identifications.
+    // Under Treas. Reg. §1.1031(k)-1(c)(1), replacement property actually received before the end
+    // of the 45-day identification period is treated as timely identified without separate notice.
+    // Any other identification delivered after the 45-day deadline is not an identification
+    // (IRC §1031(a)(3)(A)): it is left out of the count, the value, every test, and the received
+    // share, and is only listed under late_identifications.
+    const receivedInIdPeriod = (x: (typeof props)[number]): boolean =>
+      x.received &&
+      x.received_date !== undefined &&
+      x.received_date <= idDeadline;
     const isLate = (x: (typeof props)[number]): boolean =>
-      x.identified_date !== undefined && x.identified_date > idDeadline;
+      !receivedInIdPeriod(x) &&
+      x.identified_date !== undefined &&
+      x.identified_date > idDeadline;
     const onTime = props.filter((x) => !isLate(x));
     const late = props.filter(isLate).map((x) => x.name);
     // Property received after the exchange deadline was identified, but is not received
@@ -258,13 +274,16 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
       late_identifications: late,
       late_receipts: lateReceipts,
     };
+    const anyReceivedInIdPeriod = onTime.some(receivedInIdPeriod);
     if (!any)
       t.warn(
         "Every identification was delivered after the 45-day deadline, so the taxpayer is treated as having identified no replacement property.",
       );
     else if (rule === null)
       t.warn(
-        "The identification meets none of the three-property, 200%, or 95% tests: Treas. Reg. §1.1031(k)-1(c)(4)(ii)(A) treats the taxpayer as having identified no replacement property.",
+        anyReceivedInIdPeriod
+          ? "The identification meets none of the three-property, 200%, or 95% tests: Treas. Reg. §1.1031(k)-1(c)(4)(ii) treats no other property as identified, except property actually received within the 45-day identification period under §1.1031(k)-1(c)(4)(ii)(A)."
+          : "The identification meets none of the three-property, 200%, or 95% tests: Treas. Reg. §1.1031(k)-1(c)(4)(ii) treats the taxpayer as having identified no replacement property.",
       );
     if (late.length > 0)
       t.warn(
@@ -383,9 +402,12 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
       t.warn(
         `${fmtMoney(mortgageBoot)} of mortgage boot: replace the relieved debt with new debt or added cash to avoid it.`,
       );
-    if (tradeDown > 0 && totalBoot === 0)
+    if (
+      round(realized - rep.purchase_price - rep.acquisition_costs, 2) > 0 &&
+      totalBoot === 0
+    )
       t.warn(
-        "The replacement price is below the amount realized but no boot results; check the debt and cash figures.",
+        "The replacement price plus acquisition costs is below the amount realized but no boot results; check the debt and cash figures.",
       );
     if (needed < 0)
       t.warn(
@@ -406,7 +428,7 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
   );
   t.warn(NOT_TAX_ADVICE);
 
-  return t.result("calc.exchange_1031", 2, {
+  return t.result("calc.exchange_1031", 3, {
     disclaimer: NOT_TAX_ADVICE,
     deadlines: {
       transfer_date: start,

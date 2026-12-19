@@ -355,7 +355,7 @@ describe("POST /v1/reports and downloads", () => {
       new Date(T0 + REPORT_TTL_SECONDS * 1000).toISOString(),
     );
     assert.equal(body.content_type, "application/pdf");
-    assert.equal(body.source, "calc_debt_sizing@3");
+    assert.equal(body.source, "calc_debt_sizing@4");
     assert.equal(body.check, "computed");
     assert.equal(body.result_mismatch, undefined);
     assert.deepEqual(

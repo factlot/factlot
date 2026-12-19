@@ -32,7 +32,7 @@ From a shell: `claude plugin marketplace add factlot/factlot` then `claude plugi
 
 The two Texas skills, `tx-property-tax-protest` and `tx-unequal-appraisal-arithmetic`: FactLot is software. It is not a property tax consultant under Texas Occupations Code chapter 1152, does not prepare, file or advise on protests, and does not represent owners before an appraisal review board. If you provide property tax services to others for compensation, your own registration obligations apply.
 
-Every skill follows the same rules: never compute the figures in-context, report the tool's value as returned, cite the formula ID (for example `calc.debt_sizing@3`), and surface every warning. The MCP server also exposes the ID tools (`id_parcel`, `id_entity`, `id_space`, `id_document`, `id_parse`), `fact_validate`, `search`, `fetch`, and `schema_get`.
+Every skill follows the same rules: never compute the figures in-context, report the tool's value as returned, cite the formula ID (for example `calc.debt_sizing@4`), and surface every warning. The MCP server also exposes the ID tools (`id_parcel`, `id_entity`, `id_space`, `id_document`, `id_parse`), `fact_validate`, `search`, `fetch`, and `schema_get`.
 
 ## How it connects
 
@@ -47,7 +47,7 @@ In plain terms, here is every action the hosted MCP server (`https://api.factlot
 - **Read-only tools (all other tools):** Every calculator (`calc_*`), parcel/entity registry lookup (`registry_*`), ID helper (`id_*`), Texas deadline rule (`rules_*`), lease verification (`doc_*`), lease comp search (`lease_comp_*`), audit/estoppel/rent-roll preparation (`audit_*`, `estoppel_prepare`, `rent_roll_certify`), usage readout (`account_status`, `account_usage`), and reference tool (`search`, `fetch`, `schema_get`) is strictly read-only.
 - **No delete, publish, pay, or access-change tools:** No tool on the FactLot MCP server deletes records, publishes public content without your action, charges money or initiates payments, or modifies account permissions, credentials, or API access.
 
-- **Data leaves your machine.** Each tool call sends its arguments (rents, NOI, loan terms, and so on) to `api.factlot.com`. If that is a problem, run the local server instead: `claude mcp add --scope user factlot -- npx -y https://github.com/factlot/factlot/releases/download/v0.5.0/factlot-mcp-standalone-0.5.0.tgz` (Node 22.6 or newer, no network calls), and disable the plugin's hosted server in `/mcp`.
+- **Data leaves your machine.** Each tool call sends its arguments (rents, NOI, loan terms, and so on) to `api.factlot.com`. If that is a problem, run the local server instead: `claude mcp add --scope user factlot -- npx -y https://github.com/factlot/factlot/releases/download/v0.6.0/factlot-mcp-standalone-0.6.0.tgz` (Node 22.6 or newer, no network calls), and disable the plugin's hosted server in `/mcp`.
 - **No MCP?** The same calculators are plain REST: `POST https://api.factlot.com/v1/calc/<name>`. `GET https://api.factlot.com/v1/tools` lists them with their input schemas.
 
 ## Using a paid key

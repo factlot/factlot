@@ -3,10 +3,10 @@ import { z } from "zod";
 import {
   IsoDate,
   Trace,
+  annuityRate,
   fmtMoney,
   fmtPct,
   parseInput,
-  powInt,
   round,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
@@ -17,7 +17,7 @@ export const MAX_LOAN_MONTHS = 600;
 const DAY_COUNTS = ["30/360", "actual/360", "actual/365"] as const;
 
 export const AmortizationScheduleInput = z
-  .object({
+  .strictObject({
     principal: z
       .number()
       .finite()
@@ -175,12 +175,7 @@ export function amortizationSchedule(
   if (!ioToMaturity) {
     pmt = t.step(
       "Amortizing payment",
-      round(
-        r === 0
-          ? input.principal / nAmort
-          : (input.principal * r) / (1 - powInt(1 + r, -nAmort)),
-        2,
-      ),
+      round(input.principal * annuityRate(r, nAmort), 2),
       r === 0
         ? `${fmtMoney(input.principal)} ÷ ${nAmort} periods (0% rate)`
         : `P × r ÷ (1 − (1 + r)^−n), P = ${fmtMoney(input.principal)}, r = ${round(r, 10)}, n = ${nAmort} periods (${input.amortization_months} months), rounded to the cent`,
@@ -305,7 +300,7 @@ export function amortizationSchedule(
       `start_date falls on day ${input.start_date.slice(8)}: payment dates are clamped to month end in shorter months, which changes the actual-day periods; confirm the note's payment date.`,
     );
 
-  return t.result("calc.amortization_schedule", 1, {
+  return t.result("calc.amortization_schedule", 2, {
     periods: n,
     periods_per_year: p,
     periodic_rate: round(r, 10),

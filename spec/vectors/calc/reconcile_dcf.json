@@ -1,6 +1,6 @@
 {
   "calculator": "calc.reconcile_dcf",
-  "version": 1,
+  "version": 2,
   "notes": "SYNTHETIC. No ARGUS or other export was available; every 'other system' here was built by examples/reconciliation/tie_out.py from FactLot's own output with one convention changed on purpose, and says nothing about how any product computes. The expected causes are the planted ones, stated in the builder; the year-3 differences of the rounded-downtime case are computed by hand there (0.45 of one month of Suite 100's rollover rent and recoveries). The remaining cases are small hand-built patterns on a two-lease property.",
   "cases": [
     {
@@ -2213,6 +2213,277 @@
       }
     },
     {
+      "name": "SYNTHETIC small: lines agree, IRR differs by exactly the default 0.0001 tolerance",
+      "input": {
+        "dcf": {
+          "hold_years": 5,
+          "leases": [
+            {
+              "name": "Suite A",
+              "area_sf": 10000,
+              "rent_psf_annual": 30,
+              "months_remaining": 24,
+              "market_rent_psf_annual": 32
+            },
+            {
+              "name": "Suite B",
+              "area_sf": 20000,
+              "rent_psf_annual": 28,
+              "months_remaining": 70,
+              "market_rent_psf_annual": 30,
+              "escalation_rate": 0.03
+            }
+          ],
+          "market_leasing": {
+            "renewal_probability": 0.55,
+            "lease_term_months": 60,
+            "downtime_months": 1,
+            "free_rent_months_new": 3,
+            "free_rent_months_renewal": 1,
+            "ti_psf_new": 40,
+            "ti_psf_renewal": 10,
+            "lc_rate_new": 0.06,
+            "lc_rate_renewal": 0.03
+          },
+          "operating_expenses_psf_annual": 9,
+          "expense_growth_rate": 0.03,
+          "market_rent_growth_rate": 0.03,
+          "general_vacancy_rate": 0.05,
+          "management_fee_rate": 0.03,
+          "capital_reserve_psf_annual": 0.25,
+          "selling_cost_rate": 0.02,
+          "exit_cap_rate": 0.07,
+          "discount_rate": 0.08,
+          "purchase_price": 9000000
+        },
+        "other": {
+          "lines": [
+            {
+              "label": "potential_base_rent",
+              "values": [
+                860000.0, 876800.0, 920861.2, 951415.12, 969772.93, 970326.31
+              ]
+            },
+            {
+              "label": "free_rent",
+              "values": [0.0, 0.0, -41021.47, 0.0, 0.0, -84047.37]
+            },
+            {
+              "label": "expense_recoveries",
+              "values": [
+                270000.0, 278100.0, 282862.46, 295036.29, 303887.38, 305178.9
+              ]
+            },
+            {
+              "label": "gross_revenue",
+              "values": [
+                1130000.0, 1154900.0, 1162702.19, 1246451.41, 1273660.31,
+                1191457.84
+              ]
+            },
+            {
+              "label": "general_vacancy",
+              "values": [
+                -56500.0, -57745.0, -58135.11, -62322.57, -63683.02, -59572.89
+              ]
+            },
+            {
+              "label": "credit_loss",
+              "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            },
+            {
+              "label": "effective_gross_revenue",
+              "values": [
+                1073500.0, 1097155.0, 1104567.08, 1184128.84, 1209977.29,
+                1131884.95
+              ]
+            },
+            {
+              "label": "operating_expenses",
+              "values": [
+                -270000.0, -278100.0, -286443.0, -295036.29, -303887.38,
+                -313004.0
+              ]
+            },
+            {
+              "label": "management_fee",
+              "values": [
+                -32205.0, -32914.65, -33137.01, -35523.87, -36299.32, -33956.55
+              ]
+            },
+            {
+              "label": "net_operating_income",
+              "values": [
+                771295.0, 786140.35, 784987.07, 853568.68, 869790.59, 784924.4
+              ]
+            },
+            {
+              "label": "tenant_improvements",
+              "values": [0.0, 0.0, -249311.5, 0.0, 0.0, -544858.81]
+            },
+            {
+              "label": "leasing_commissions",
+              "values": [0.0, 0.0, -71500.42, 0.0, 0.0, -146494.57]
+            },
+            {
+              "label": "capital_reserves",
+              "values": [
+                -7500.0, -7725.0, -7956.75, -8195.45, -8441.32, -8694.56
+              ]
+            },
+            {
+              "label": "cash_flow_before_debt",
+              "values": [
+                763795.0, 778415.35, 456218.4, 845373.23, 861349.27, 84876.46
+              ]
+            }
+          ],
+          "unlevered_irr": 0.1169013
+        }
+      },
+      "expect": {
+        "value.totals.0.within_tolerance": true,
+        "value.totals.0.difference": -0.0001,
+        "value.all_within_tolerance": true
+      }
+    },
+    {
+      "name": "SYNTHETIC small: lines agree, IRR exceeds 0.0001 tolerance by 0.0000004 (not hidden by 6-decimal rounding)",
+      "input": {
+        "dcf": {
+          "hold_years": 5,
+          "leases": [
+            {
+              "name": "Suite A",
+              "area_sf": 10000,
+              "rent_psf_annual": 30,
+              "months_remaining": 24,
+              "market_rent_psf_annual": 32
+            },
+            {
+              "name": "Suite B",
+              "area_sf": 20000,
+              "rent_psf_annual": 28,
+              "months_remaining": 70,
+              "market_rent_psf_annual": 30,
+              "escalation_rate": 0.03
+            }
+          ],
+          "market_leasing": {
+            "renewal_probability": 0.55,
+            "lease_term_months": 60,
+            "downtime_months": 1,
+            "free_rent_months_new": 3,
+            "free_rent_months_renewal": 1,
+            "ti_psf_new": 40,
+            "ti_psf_renewal": 10,
+            "lc_rate_new": 0.06,
+            "lc_rate_renewal": 0.03
+          },
+          "operating_expenses_psf_annual": 9,
+          "expense_growth_rate": 0.03,
+          "market_rent_growth_rate": 0.03,
+          "general_vacancy_rate": 0.05,
+          "management_fee_rate": 0.03,
+          "capital_reserve_psf_annual": 0.25,
+          "selling_cost_rate": 0.02,
+          "exit_cap_rate": 0.07,
+          "discount_rate": 0.08,
+          "purchase_price": 9000000
+        },
+        "other": {
+          "lines": [
+            {
+              "label": "potential_base_rent",
+              "values": [
+                860000.0, 876800.0, 920861.2, 951415.12, 969772.93, 970326.31
+              ]
+            },
+            {
+              "label": "free_rent",
+              "values": [0.0, 0.0, -41021.47, 0.0, 0.0, -84047.37]
+            },
+            {
+              "label": "expense_recoveries",
+              "values": [
+                270000.0, 278100.0, 282862.46, 295036.29, 303887.38, 305178.9
+              ]
+            },
+            {
+              "label": "gross_revenue",
+              "values": [
+                1130000.0, 1154900.0, 1162702.19, 1246451.41, 1273660.31,
+                1191457.84
+              ]
+            },
+            {
+              "label": "general_vacancy",
+              "values": [
+                -56500.0, -57745.0, -58135.11, -62322.57, -63683.02, -59572.89
+              ]
+            },
+            {
+              "label": "credit_loss",
+              "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            },
+            {
+              "label": "effective_gross_revenue",
+              "values": [
+                1073500.0, 1097155.0, 1104567.08, 1184128.84, 1209977.29,
+                1131884.95
+              ]
+            },
+            {
+              "label": "operating_expenses",
+              "values": [
+                -270000.0, -278100.0, -286443.0, -295036.29, -303887.38,
+                -313004.0
+              ]
+            },
+            {
+              "label": "management_fee",
+              "values": [
+                -32205.0, -32914.65, -33137.01, -35523.87, -36299.32, -33956.55
+              ]
+            },
+            {
+              "label": "net_operating_income",
+              "values": [
+                771295.0, 786140.35, 784987.07, 853568.68, 869790.59, 784924.4
+              ]
+            },
+            {
+              "label": "tenant_improvements",
+              "values": [0.0, 0.0, -249311.5, 0.0, 0.0, -544858.81]
+            },
+            {
+              "label": "leasing_commissions",
+              "values": [0.0, 0.0, -71500.42, 0.0, 0.0, -146494.57]
+            },
+            {
+              "label": "capital_reserves",
+              "values": [
+                -7500.0, -7725.0, -7956.75, -8195.45, -8441.32, -8694.56
+              ]
+            },
+            {
+              "label": "cash_flow_before_debt",
+              "values": [
+                763795.0, 778415.35, 456218.4, 845373.23, 861349.27, 84876.46
+              ]
+            }
+          ],
+          "unlevered_irr": 0.1169017
+        }
+      },
+      "expect": {
+        "value.totals.0.within_tolerance": false,
+        "value.totals.0.likely_causes.0.cause": "irr_convention",
+        "value.totals.0.difference": -0.0001004,
+        "value.all_within_tolerance": false
+      }
+    },
+    {
       "name": "SYNTHETIC small: lines agree, IRR differs",
       "input": {
         "dcf": {
@@ -2338,7 +2609,7 @@
               ]
             }
           ],
-          "unlevered_irr": 0.120801
+          "unlevered_irr": 0.1208013
         }
       },
       "expect": {

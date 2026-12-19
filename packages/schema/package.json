@@ -1,6 +1,6 @@
 {
   "name": "@factlot/schema",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Open commercial real estate (CRE) fact, provenance, rights, and entity data model for Houston HCAD and US property AI agents.",
   "license": "MIT",
   "author": "FactLot <robert@factlot.com> (https://factlot.com)",

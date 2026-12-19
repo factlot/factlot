@@ -4,28 +4,39 @@
   defer capital gains taxes by exchanging like-kind investment property within
   strict statutory deadlines. This calculator computes exact 45-day
   identification and 180-day closing deadlines (capped by the tax return due
-  date when earlier), checks the three-property and 200% identification rules,
-  and quantifies cash boot and mortgage boot.
+  date when earlier), checks the three-property, 200%, and 95% identification
+  rules (including replacement property deemed timely identified when actually
+  received within the 45-day window), and quantifies cash boot and mortgage
+  boot.
 </p>
 
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>transfer_date</code> and optional <code>tax_return_due_date</code>:
-    establishes the exact day-45 and day-180 statutory cutoffs.
+    <code>relinquished_transfer_date</code> and optional
+    <code>tax_return_due_date</code>: establishes the exact day-45 and day-180
+    statutory calendar-day cutoffs.
   </li>
   <li>
-    <code>relinquished</code>: sale price, debt paid off, and transaction costs.
+    <code>relinquished</code> and optional <code>cash_received_at_sale</code>:
+    sale price, selling expenses, debt relieved, adjusted basis, and any cash
+    taken at closing.
   </li>
   <li>
-    <code>candidates</code> / <code>replacement</code>: identified replacement
-    properties, acquisition prices, and new debt to test boot and identification
-    rules.
+    <code>identified_properties</code> and <code>replacement</code>: identified
+    replacement properties (with optional identification and receipt dates),
+    purchase price, acquisition costs, and new debt to test boot and
+    identification rules.
   </li>
 </ul>
 
 <h2>Limits</h2>
 <ul>
+  <li>
+    Statutory 45- and 180-day deadlines are straight calendar-day counts and do
+    not shift for weekends, legal holidays, or IRS disaster-relief postponements
+    (IRC &sect;7503).
+  </li>
   <li>
     FactLot is software and does not provide tax or legal advice; verify
     qualified intermediary (QI) elections and state conformity with a CPA or tax

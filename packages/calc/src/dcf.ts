@@ -73,7 +73,7 @@ const leasingFields = {
 };
 
 const MarketLeasing = z
-  .object({
+  .strictObject({
     renewal_probability: leasingFields.renewal_probability,
     lease_term_months: leasingFields.lease_term_months,
     downtime_months: leasingFields.downtime_months,
@@ -93,7 +93,7 @@ const MarketLeasing = z
   );
 
 const LeasingOverride = z
-  .object({
+  .strictObject({
     renewal_probability: leasingFields.renewal_probability.optional(),
     lease_term_months: leasingFields.lease_term_months.optional(),
     downtime_months: leasingFields.downtime_months.optional(),
@@ -112,7 +112,7 @@ const LeasingOverride = z
     "Per-lease overrides of market_leasing (any subset of its fields).",
   );
 
-const DcfLease = z.object({
+const DcfLease = z.strictObject({
   name: z
     .string()
     .min(1)
@@ -155,7 +155,7 @@ const DcfLease = z.object({
 });
 
 export const DcfProFormaInput = z
-  .object({
+  .strictObject({
     hold_years: z
       .number()
       .int()

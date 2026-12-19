@@ -29,7 +29,7 @@ curl -s https://api.factlot.com/v1/calc/debt_sizing -H 'content-type: applicatio
 
 The answer is a $9,750,000 maximum loan, bound by loan-to-value (the coverage test alone would
 allow $10.5 million), with every intermediate step, its formula, and the versioned formula ID
-`calc.debt_sizing@3` so an agent can cite exactly how the number was made.
+`calc.debt_sizing@4` so an agent can cite exactly how the number was made.
 
 Check what your agent read from a lease the same way: it extracts each term with the exact quote
 and page, and `doc_verify_facts` confirms the quote is on that page and states the value, then
@@ -55,14 +55,14 @@ government-tenant leases, not market comps for every use. Search them from any a
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude Code plugin             | `/plugin marketplace add factlot/factlot`, then `/plugin install factlot@factlot`: twelve CRE skills (loan sizing, lease economics, CAM, ASC 842, returns and more) wired to the hosted tools ([plugin](plugins/factlot/README.md)) |
 | Claude Code                    | `claude mcp add --transport http factlot https://api.factlot.com/mcp`                                                                                                                                                               |
-| Claude (web and Desktop)       | Customize, then Connectors, then + Add, then Add custom connector: `https://api.factlot.com/mcp`. Or open [`factlot-0.5.0.mcpb`](https://github.com/factlot/factlot/releases/download/v0.5.0/factlot-0.5.0.mcpb)                    |
+| Claude (web and Desktop)       | Customize, then Connectors, then + Add, then Add custom connector: `https://api.factlot.com/mcp`. Or open [`factlot-0.6.0.mcpb`](https://github.com/factlot/factlot/releases/download/v0.6.0/factlot-0.6.0.mcpb)                    |
 | ChatGPT                        | Developer mode app with `https://api.factlot.com/mcp`, or a Custom GPT Action importing `https://api.factlot.com/openapi-3.0.json`                                                                                                  |
 | Cursor, VS Code, other clients | Remote MCP URL `https://api.factlot.com/mcp` ([guides](connectors/README.md))                                                                                                                                                       |
 | Any MCP client, run locally    | `npx -y @factlot/mcp` (Node.js 22.6+, published on npm, no network calls)                                                                                                                                                           |
-| Python agents                  | `pip install "git+https://github.com/factlot/factlot.git@v0.5.0#subdirectory=python"`                                                                                                                                               |
-| Self-hosted REST and MCP       | `docker run -p 8787:8787 ghcr.io/factlot/factlot:0.5.0`                                                                                                                                                                             |
+| Python agents                  | `pip install "git+https://github.com/factlot/factlot.git@v0.6.0#subdirectory=python"`                                                                                                                                               |
+| Self-hosted REST and MCP       | `docker run -p 8787:8787 ghcr.io/factlot/factlot:0.6.0`                                                                                                                                                                             |
 
-The hosted endpoint is free with no key at 60 requests a minute. The local package, the Desktop extension, the Python install and the Docker image above are release v0.5.0. Their next release brings what the hosted server already runs: the tools `registry_lookup_batch`, `registry_recorded_facts`, `audit_expense_statement`, `estoppel_prepare`, `rent_roll_certify`, `fact_package_send` and `fact_package_status`, new inputs on existing tools (`registry_search_address` `address`, `city`, `state`, `postal_code` and `county_fips`; `registry_coverage` `fields`; `same_building_class`, `same_local_use_code` and `local_use_codes` on the equity-candidate tools; `address` and `label` on the subject and comparables of `calc_tx_unequal_appraisal`; `as_of` on the Texas deadline rules), and MCP resources and prompts. `report_create`, the account tools and the model-backed tools are hosted only. It is listed in the
+The hosted endpoint is free with no key at 60 requests a minute. The local package, the Desktop extension, the Python install and the Docker image above are release v0.6.0 (`report_create`, the account tools and the model-backed tools are hosted only). It is listed in the
 [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.factlot/factlot)
 as `com.factlot/factlot`. Runnable examples for REST, Python and agent SDKs are in
 [`examples/`](examples/).
@@ -167,14 +167,14 @@ Be clear about scope before adopting it:
 - **Hosted, but not yet on npm or PyPI.** The hosted endpoint at `https://api.factlot.com` serves
   the calculators, IDs, fact tools, reports and registry lookups for the regions above (free at 60
   requests a minute); registry regions not hosted need a self-hosted copy with a registry file. To run it yourself, install from the
-  [v0.5.0 release](https://github.com/factlot/factlot/releases/tag/v0.5.0), from git, from
+  [v0.6.0 release](https://github.com/factlot/factlot/releases/tag/v0.6.0), from git, from
   source, or with Docker ([getting started](docs/getting-started.md)).
 
 ## Connect FactLot to any AI platform
 
 | Platform                                      | How to connect                                                                                                                                                                                                                                  |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Claude**                                    | Add a custom connector with `https://api.factlot.com/mcp`, install the one-click Desktop extension (`factlot-0.5.0.mcpb`), use Claude Code, or call it from the Claude API                                                                      |
+| **Claude**                                    | Add a custom connector with `https://api.factlot.com/mcp`, install the one-click Desktop extension (`factlot-0.6.0.mcpb`), use Claude Code, or call it from the Claude API                                                                      |
 | **ChatGPT and OpenAI**                        | Create a ChatGPT app in developer mode (`search`/`fetch` make deep research work), import `/openapi-3.0.json` (the curated subset of at most 30 operations) as a Custom GPT Action, use the Responses API's remote MCP, or use function calling |
 | **Google Gemini**                             | Use Gemini API function declarations, Gemini CLI over MCP, or Vertex AI                                                                                                                                                                         |
 | **Microsoft Copilot**                         | Add an MCP tool in Copilot Studio, use the Power Platform connector, or build a Microsoft 365 API plugin                                                                                                                                        |
@@ -202,10 +202,10 @@ npm install && npm run build
 claude mcp add factlot -- node "$PWD/packages/mcp/dist/bin.js"
 
 # Remote connector (Streamable HTTP MCP at /mcp, REST at /v1, OpenAPI)
-docker run --rm -p 8787:8787 ghcr.io/factlot/factlot:0.5.0
+docker run --rm -p 8787:8787 ghcr.io/factlot/factlot:0.6.0
 ```
 
-Claude Desktop users can install `factlot-0.5.0.mcpb` from the
+Claude Desktop users can install `factlot-0.6.0.mcpb` from the
 [release](https://github.com/factlot/factlot/releases). For any other MCP client, use the
 same command in its config:
 
@@ -249,7 +249,7 @@ The server provides these tools:
   `registry_coverage`, `registry_lookup_batch` (up to 50 parcels by URN,
   account number or address), `registry_tx_equity_candidates`,
   `registry_tx_equity_candidates_batch`
-- **MCP resources and prompts** (hosted server; the local server gains them in its next release after v0.5.0;
+- **MCP resources and prompts** (hosted and local servers;
   no key, no registry lookup): `factlot://coverage`,
   `factlot://sources`, `factlot://markets`, `factlot://schemas/tools`, `factlot://schemas/fact`,
   `factlot://spec/id`, `factlot://plans`; prompts `property_owner`, `owner_portfolio`,
@@ -259,7 +259,7 @@ The server provides these tools:
 ## Quick start: Python agents
 
 ```bash
-pip install "git+https://github.com/factlot/factlot.git@v0.5.0#subdirectory=python"
+pip install "git+https://github.com/factlot/factlot.git@v0.6.0#subdirectory=python"
 ```
 
 ```python
@@ -293,7 +293,7 @@ const loan = debtSizing({
 loan.value.max_loan; // 9750000
 loan.value.binding_constraint; // "ltv"
 loan.steps; // every intermediate value, with formulas
-loan.formula; // { id: "calc.debt_sizing", version: 3 }
+loan.formula; // { id: "calc.debt_sizing", version: 4 }
 
 parcelId({ stateFips: "06", countyFips: "037", apn: "5432-001-012" });
 // { kind: "parcel", urn: "fl:parcel:us-06037:5432001012", short: "flp_..." }

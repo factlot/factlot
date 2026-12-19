@@ -534,14 +534,9 @@ export function txUnequalAppraisal(
           ? "no percentage adjustments"
           : pcts.map((a) => `(1 + ${a.label} ${fmtNum(a.value)})`).join(" × ");
     }
-    const factor = t.step(
-      `${name}: percentage factor`,
-      round(rawFactor, 6),
-      factorText,
-    );
-    if (factor <= 0)
+    if (rawFactor <= 0)
       throw new CalcInputError(
-        `${name}: the percentage adjustments total -100% or less (factor ${fmtNum(factor)})`,
+        `${name}: the percentage adjustments total -100% or less (factor ${fmtNum(rawFactor)})`,
         [
           {
             path: `comparables.${i}.adjustments`,
@@ -549,10 +544,15 @@ export function txUnequalAppraisal(
           },
         ],
       );
+    const factor = t.step(
+      `${name}: percentage factor`,
+      round(rawFactor, 6),
+      factorText,
+    );
     const afterPercent = t.step(
       `${name}: after percentages`,
-      round(normalized * factor, 2),
-      `${fmtMoney(normalized)} × ${fmtNum(factor)}`,
+      round(normalized * rawFactor, 2),
+      `${fmtMoney(normalized)} × ${fmtNum(rawFactor)}`,
       "USD",
     );
 
@@ -733,7 +733,7 @@ export function txUnequalAppraisal(
     }
   }
 
-  return t.result("calc.tx_unequal_appraisal", 1, {
+  return t.result("calc.tx_unequal_appraisal", 2, {
     disclaimer: TX_EVIDENCE_NOTICE,
     tax_year: input.tax_year,
     normalize_by: by,

@@ -66,6 +66,22 @@
       "expect": {
         "value.percentage_rent": 0
       }
+    },
+    {
+      "name": "sales_exclusions exceeding gross_sales floors net_sales at 0 and emits a warning",
+      "input": {
+        "gross_sales": 100000,
+        "sales_exclusions": 150000,
+        "rate": 0.06,
+        "base_rent_annual": 240000
+      },
+      "expect": {
+        "value.net_sales": 0,
+        "value.percentage_rent": 0,
+        "warnings": [
+          "sales_exclusions exceed gross_sales; net_sales was floored at $0.00."
+        ]
+      }
     }
   ]
 }

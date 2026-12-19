@@ -53,7 +53,7 @@ Returned: `prepayment_premium` 564,512.77, `total_payoff` 10,564,512.77, `effect
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite the formula ID from `provenance.formula` (`calc.irr@2`, `calc.npv@1`, `calc.prepayment_and_defeasance@1`).
+- Cite the formula ID from `provenance.formula` (`calc.irr@2`, `calc.npv@1`, `calc.prepayment_and_defeasance@2`).
 - Surface every entry in `warnings`.
 - For prepayment, state the convention and basis you used; the note, not the tool, decides them.
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/<tool name without the calc_ prefix>`.

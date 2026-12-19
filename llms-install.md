@@ -22,7 +22,7 @@ remote or HTTP MCP server; for example, Cursor's `.cursor/mcp.json`:
 ## Option 2: local stdio server (Node.js 22.6 or newer)
 
 The npm package (`@factlot/mcp`) runs as a local stdio server with no network calls.
-It is release v0.5.0. Its next release brings what the hosted server already runs: the tools `registry_lookup_batch`, `registry_recorded_facts`, `audit_expense_statement`, `audit_expense_portfolio`, `estoppel_prepare`, `rent_roll_certify`, `fact_package_send` and `fact_package_status`, new inputs on existing tools (`registry_search_address` `address`, `city`, `state`, `postal_code` and `county_fips`; `registry_coverage` `fields`; `same_building_class`, `same_local_use_code` and `local_use_codes` on the equity-candidate tools; `address` and `label` on the subject and comparables of `calc_tx_unequal_appraisal`; `as_of` on the Texas deadline rules), and MCP resources and prompts. `report_create`, the account tools and the model-backed tools are hosted only.
+It is release v0.6.0 (`report_create`, the account tools and the model-backed tools are hosted only).
 
 ```json
 {
@@ -35,7 +35,7 @@ It is release v0.5.0. Its next release brings what the hosted server already run
 }
 ```
 
-(Offline standalone release tarball fallback: `https://github.com/factlot/factlot/releases/download/v0.5.0/factlot-mcp-standalone-0.5.0.tgz`.)
+(Offline standalone release tarball fallback: `https://github.com/factlot/factlot/releases/download/v0.6.0/factlot-mcp-standalone-0.6.0.tgz`.)
 
 ## Check that it works
 

@@ -13,7 +13,7 @@ const single = CamReconciliationInput.shape;
 
 const Categories = z.array(z.string().min(1).max(200)).max(1000).default([]);
 
-export const CamBatchTenant = z.object({
+export const CamBatchTenant = z.strictObject({
   name: z
     .string()
     .min(1)
@@ -34,7 +34,7 @@ export const CamBatchTenant = z.object({
 });
 
 export const CamReconciliationBatchInput = z
-  .object({
+  .strictObject({
     year: single.year,
     expenses: single.expenses.describe(
       "The building's operating expense pool for the year, entered once for every tenant: category, amount, controllable, recoverable, variable, admin_fee_applies.",

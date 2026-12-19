@@ -72,7 +72,7 @@ Example (vector "natural breakpoint"): `{"gross_sales": 5000000, "rate": 0.06, "
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite the formula ID from `provenance.formula` (`calc.cam_reconciliation@2`, `calc.cam_reconciliation_batch@1`, `calc.capex_recovery@1`, `calc.percentage_rent@1`).
+- Cite the formula ID from `provenance.formula` (`calc.cam_reconciliation@2`, `calc.cam_reconciliation_batch@1`, `calc.capex_recovery@2`, `calc.percentage_rent@1`).
 - Surface every entry in `warnings`.
 - Do not guess lease terms (cap method, gross-up target, exclusions, admin fee order). Ask, or quote the clause the user provided.
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/cam_reconciliation` or `/v1/calc/percentage_rent`.

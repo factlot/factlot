@@ -144,7 +144,7 @@ const AS_OF_TEXT =
   "Date the status is measured from, YYYY-MM-DD. Default: the current date in US Central time (America/Chicago), when the call is answered; pass it to fix the date (for a report, or for El Paso and Hudspeth counties, which keep Mountain time).";
 const AsOf = IsoDate.optional().describe(AS_OF_TEXT);
 
-export const TxProtestDeadlineInput = z.object({
+export const TxProtestDeadlineInput = z.strictObject({
   tax_year: z
     .number()
     .int()
@@ -366,7 +366,7 @@ export const TX_PROTEST_DEADLINE_BATCH_MAX_ITEMS = 200;
 const TAX_YEAR_ISSUE = "expected an integer from 2000 to 2100";
 const DATE_ISSUE = "expected a valid YYYY-MM-DD date";
 
-export const TxProtestDeadlineBatchItem = z.object({
+export const TxProtestDeadlineBatchItem = z.strictObject({
   id: z
     .string()
     .min(1)
@@ -392,7 +392,7 @@ export const TxProtestDeadlineBatchItem = z.object({
 });
 
 export const TxProtestDeadlineBatchInput = z
-  .object({
+  .strictObject({
     items: z
       .array(TxProtestDeadlineBatchItem)
       .min(1)

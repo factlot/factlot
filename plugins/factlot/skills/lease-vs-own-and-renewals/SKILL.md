@@ -63,7 +63,7 @@ Returned: `cheaper` "renew"; renew NPV 380,000, relocate NPV 389,000.12, `differ
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite the formula ID from `provenance.formula` (`calc.lease_vs_own@2`, `calc.renew_vs_relocate@2`, `calc.walt@1`).
+- Cite the formula ID from `provenance.formula` (`calc.lease_vs_own@3`, `calc.renew_vs_relocate@2`, `calc.walt@1`).
 - Surface every entry in `warnings` (for example negative equity or a negative break-even rent).
 - State the discount rate, horizon, and tax treatment next to any verdict; the answer is only as good as those inputs.
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/<tool name without the calc_ prefix>`.

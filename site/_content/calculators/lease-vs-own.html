@@ -19,12 +19,21 @@
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>lease</code>: rent schedule, escalations, NNN expenses, and upfront
-    tenant costs.
+    <code>horizon_years</code> and <code>discount_rate_annual</code>: shared
+    analysis horizon and the occupier's weighted cost of capital.
   </li>
   <li>
-    <code>own</code>: purchase price, loan-to-value, interest rate, amortization
-    period, exit cap rate or residual value, and selling costs.
+    <code>lease</code>: <code>rent</code> (year-by-year schedule or escalating
+    base rent), <code>free_rent_months</code>,
+    <code>operating_expenses_annual</code>,
+    <code>expense_growth_rate_annual</code>, and <code>upfront_costs</code>.
   </li>
-  <li><code>discount_rate</code>: the occupier's weighted cost of capital.</li>
+  <li>
+    <code>own</code>: <code>purchase_price</code>, <code>closing_costs</code>,
+    <code>loan</code> (dollar loan <code>amount</code>,
+    <code>rate_annual</code>, and <code>amortization_years</code>), operating
+    expenses, taxes, insurance, capital reserves, <code>residual</code> (stated
+    <code>value</code> or <code>exit_cap</code>),
+    <code>selling_costs_rate</code>, and optional <code>tax</code>.
+  </li>
 </ul>

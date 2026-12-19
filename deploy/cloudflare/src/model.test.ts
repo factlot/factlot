@@ -1314,7 +1314,7 @@ describe("report_narrative", () => {
     );
     assert.equal(
       b.label,
-      "Drafted by a model; figures verified by FactLot against calc_tx_unequal_appraisal@1",
+      "Drafted by a model; figures verified by FactLot against calc_tx_unequal_appraisal@2",
     );
   });
 

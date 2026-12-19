@@ -480,7 +480,7 @@ async function apiChecks(harness: Harness): Promise<void> {
       [301],
       "https://factlease.com/houston/zip/77002",
     ],
-    ["/markets/houston/zip/77999", [301], "https://factlot.com/texas/harris/"],
+    ["/markets/houston/zip/77999", [301], "https://factlot.com/houston/"],
     ["/questions/office-rent-in-el-paso", [301], "https://factlot.com/texas/"],
   ] as const) {
     const res = await get(`https://factlot.com${from}`, { redirect: "manual" });

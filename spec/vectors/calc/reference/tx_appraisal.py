@@ -6,8 +6,8 @@ FactLot code, and imports nothing from FactLot. Exact decimal arithmetic (Python
 digits), rounding half away from zero on the exact value:
 
 - normalized = value, or value ÷ comparable area × subject area, to the cent;
-- percentage factor = 1 + Σp (sum) or Π(1 + p) (compound), to 6 decimals;
-- after percentages = normalized × factor, to the cent;
+- percentage factor = 1 + Σp (sum) or Π(1 + p) (compound), reported to 6 decimals;
+- after percentages = normalized × unrounded factor, to the cent;
 - adjusted = after percentages + Σ amounts + Σ $/SF × subject area, to the cent;
 - median of the adjusted values (even count: mean of the two middle values, to the cent);
 - subject − median to the cent, and that ÷ median to 6 decimals.
@@ -49,13 +49,13 @@ def unequal(inp: dict) -> dict:
         adj = c.get("adjustments", [])
         ps = [dec(a["value"]) for a in adj if a["kind"] == "percent"]
         if combine == "sum":
-            factor = q(1 + sum(ps, D(0)), 6)
+            raw_factor = 1 + sum(ps, D(0))
         else:
-            f = D(1)
+            raw_factor = D(1)
             for p in ps:
-                f *= 1 + p
-            factor = q(f, 6)
-        after = q(norm * factor, 2)
+                raw_factor *= 1 + p
+        factor = q(raw_factor, 6)
+        after = q(norm * raw_factor, 2)
         amounts = sum((dec(a["value"]) for a in adj if a["kind"] == "amount"), D(0))
         psf = sum((dec(a["value"]) for a in adj if a["kind"] == "psf"), D(0))
         adjusted = q(after + amounts + psf * sa, 2)

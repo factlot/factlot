@@ -1621,7 +1621,7 @@ describe("router", () => {
     const get = (u: string, init?: RequestInit) =>
       handle(new Request(u, init), env({ ASSETS: assets }), api);
     for (const [from, to] of [
-      ["https://factlot.com/markets/houston/zip/77999", "/texas/harris/"],
+      ["https://factlot.com/markets/houston/zip/77999", "/houston/"],
       ["https://factlot.com/markets/phoenix?x=1", "/coverage/"],
       ["https://factlot.com/questions/office-rent-in-el-paso", "/texas/"],
       ["https://factlot.com/buildings/fl:building:us-48201:abc", "/coverage/"],

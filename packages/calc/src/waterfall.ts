@@ -15,7 +15,7 @@ import { irr } from "./finance.ts";
 export const MAX_WATERFALL_PERIODS = 600;
 
 export const EquityWaterfallInput = z
-  .object({
+  .strictObject({
     cash_flows: z
       .array(z.number().finite())
       .min(2)
@@ -41,7 +41,7 @@ export const EquityWaterfallInput = z
         "Share of every contribution funded by the LP, e.g. 0.9; the GP co-invests the rest (1 for no GP capital). Capital, pref, and the non-promote part of every split are shared in this ratio.",
       ),
     pref: z
-      .object({
+      .strictObject({
         rate_annual: z
           .number()
           .finite()
@@ -66,7 +66,7 @@ export const EquityWaterfallInput = z
         "Which comes first from each distribution: accrued pref, then return of capital (the usual order), or capital first.",
       ),
     catch_up: z
-      .object({
+      .strictObject({
         gp_share: z
           .number()
           .finite()
@@ -90,7 +90,7 @@ export const EquityWaterfallInput = z
       ),
     tiers: z
       .array(
-        z.object({
+        z.strictObject({
           until_irr: z
             .number()
             .finite()
@@ -201,6 +201,7 @@ function irrOrNull(
     return r.value.irr_annual;
   } catch (e) {
     if (!(e instanceof CalcInputError)) throw e;
+    t.warn(`${who}: ${e.message}; reported as null.`);
     return null;
   }
 }
@@ -280,6 +281,8 @@ export function equityWaterfall(
   const lpNet: number[] = [];
   const gpNet: number[] = [];
 
+  let distBeforeContrib = false;
+
   input.cash_flows.forEach((cf, k) => {
     if (k > 0) {
       if (pref)
@@ -309,6 +312,7 @@ export function equityWaterfall(
       for (let i = 0; i < balances.length; i++)
         balances[i] = (balances[i] as number) + x * s;
     } else if (cf > 0) {
+      if (lpContribSum === 0 && gpContribSum === 0) distBeforeContrib = true;
       let d = cf;
       const payPref = (): void => {
         if (!pref || d <= 0) return;
@@ -453,6 +457,10 @@ export function equityWaterfall(
 
   const unreturned = round(capital, 2);
   const unpaidPref = round(unpaid, 2);
+  if (distBeforeContrib)
+    t.warn(
+      "Positive cash flow distributed before any capital contribution; treated as profit split under the waterfall terms.",
+    );
   if (unreturned > 0)
     t.warn(
       `${fmtMoney(unreturned)} of contributed capital is not returned by the last period.`,

@@ -8,6 +8,7 @@ import {
   fmtPct,
   parseInput,
   powInt,
+  remainingBalanceFactor,
   round,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
@@ -26,7 +27,7 @@ const GrowthRate = z
 
 export const LeaseRentInput = z.discriminatedUnion("type", [
   z
-    .object({
+    .strictObject({
       type: z.literal("schedule"),
       annual_rent: z
         .array(NonNegMoney)
@@ -38,7 +39,7 @@ export const LeaseRentInput = z.discriminatedUnion("type", [
     })
     .describe("Explicit rent per year."),
   z
-    .object({
+    .strictObject({
       type: z.literal("escalating"),
       base_rent_annual: NonNegMoney.describe("Year-1 rent, USD per year."),
       escalation_rate_annual: z
@@ -55,7 +56,7 @@ export const LeaseRentInput = z.discriminatedUnion("type", [
 ]);
 
 export const LeaseVsOwnInput = z
-  .object({
+  .strictObject({
     horizon_years: z
       .number()
       .int()
@@ -73,7 +74,7 @@ export const LeaseVsOwnInput = z
         "Annual discount rate as a decimal, e.g. 0.08, applied to both cases' year-end cash flows (year 0 = closing / move-in).",
       ),
     lease: z
-      .object({
+      .strictObject({
         rent: LeaseRentInput.describe(
           "Annual rent, as an explicit schedule or base rent with escalation.",
         ),
@@ -95,13 +96,13 @@ export const LeaseVsOwnInput = z
       })
       .describe("The lease alternative."),
     own: z
-      .object({
+      .strictObject({
         purchase_price: NonNegMoney.describe("Purchase price, USD."),
         closing_costs: NonNegMoney.default(0).describe(
           "Acquisition closing costs, USD (added to the purchase price for cash and for depreciable basis).",
         ),
         loan: z
-          .object({
+          .strictObject({
             amount: NonNegMoney.describe("Loan principal at closing, USD."),
             rate_annual: z
               .number()
@@ -136,7 +137,7 @@ export const LeaseVsOwnInput = z
         residual: z
           .discriminatedUnion("type", [
             z
-              .object({
+              .strictObject({
                 type: z.literal("value"),
                 amount: NonNegMoney.describe(
                   "Expected gross sale price at the end of the horizon, USD.",
@@ -144,7 +145,7 @@ export const LeaseVsOwnInput = z
               })
               .describe("A stated residual value."),
             z
-              .object({
+              .strictObject({
                 type: z.literal("exit_cap"),
                 cap_rate: z
                   .number()
@@ -171,7 +172,7 @@ export const LeaseVsOwnInput = z
             "Brokerage and closing costs on sale as a share of the sale price, e.g. 0.03.",
           ),
         tax: z
-          .object({
+          .strictObject({
             marginal_tax_rate: z
               .number()
               .finite()
@@ -299,9 +300,7 @@ function loanBalance(
   const N = amortizationYears * 12;
   if (n >= N) return 0;
   const r = rateAnnual / 12;
-  if (r === 0) return amount * (1 - n / N);
-  const pN = powInt(1 + r, N);
-  return (amount * (pN - powInt(1 + r, n))) / (pN - 1);
+  return amount * remainingBalanceFactor(r, N, n);
 }
 
 /**
@@ -578,7 +577,7 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
       "The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.",
     );
 
-  return t.result("calc.lease_vs_own", 2, {
+  return t.result("calc.lease_vs_own", 3, {
     horizon_years: H,
     after_tax: tax !== undefined,
     lease: { npv: leaseNpv, total_cost: totalLease },

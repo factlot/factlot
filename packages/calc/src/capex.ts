@@ -6,10 +6,11 @@ import {
   Rate,
   Share,
   Trace,
+  annuityRate,
   fmtMoney,
   fmtPct,
   parseInput,
-  powInt,
+  remainingBalanceFactor,
   round,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
@@ -24,7 +25,7 @@ const Clause = z
   );
 
 export const CapexRecoveryInput = z
-  .object({
+  .strictObject({
     cost: z
       .number()
       .finite()
@@ -70,7 +71,7 @@ export const CapexRecoveryInput = z
         "Calendar or lease year of the first recovery year, e.g. 2026; labels the schedule rows. Omit to number years 1, 2, 3.",
       ),
     cost_savings_cap: z
-      .object({
+      .strictObject({
         annual_savings: NonNegMoney.optional().describe(
           "Demonstrated operating-cost savings per year, USD, the same every year. Give this or savings_by_year.",
         ),
@@ -95,7 +96,7 @@ export const CapexRecoveryInput = z
       ),
     tenants: z
       .array(
-        z.object({
+        z.strictObject({
           name: z
             .string()
             .min(1)
@@ -104,6 +105,16 @@ export const CapexRecoveryInput = z
           pro_rata_share: Share.describe(
             "Tenant's pro rata share of the recoverable amount, 0 < share ≤ 1.",
           ),
+          remaining_lease_years: z
+            .number()
+            .int()
+            .min(0)
+            .max(100)
+            .optional()
+            .describe(
+              "Remaining years on this tenant's lease from the first recovery year (0 = already expired; 3 = recovers years 1..3 and $0 thereafter). Omit when the lease runs through the full amortization period.",
+            ),
+          clause: Clause,
         }),
       )
       .min(1)
@@ -113,7 +124,7 @@ export const CapexRecoveryInput = z
         "Tenants to allocate the annual recoverable amount to by pro rata share. Shares may sum to less than 1 (the landlord bears the rest), not more. Omit for the building-level schedule only.",
       ),
     clauses: z
-      .object({
+      .strictObject({
         cost: Clause,
         amortization_period: Clause,
         interest: Clause,
@@ -183,9 +194,11 @@ export interface CapexRecoveryYear {
 export interface CapexTenantRecovery {
   name: string;
   pro_rata_share: number;
-  /** Recoverable × share for each schedule year, rounded to cents. */
+  /** Recoverable × share for each schedule year, rounded to cents (0 after remaining_lease_years). */
   by_year: number[];
   total: number;
+  remaining_lease_years?: number;
+  clause?: string;
 }
 
 export interface CapexAssumption {
@@ -246,16 +259,17 @@ export function capexRecovery(
       ? "straight-line: principal = cost ÷ years each year; interest = rate × unamortized balance at the start of the year"
       : "level payment: payment = cost × r ÷ (1 − (1 + r)^−years); interest = rate × balance at the start of the year; principal = payment − interest",
   );
+  const rawPayment = level ? cost * annuityRate(r, n) : cost / n;
   const payment = level
     ? t.step(
         "Level annual payment",
-        round((cost * r) / (1 - powInt(1 + r, -n)), 2),
+        round(rawPayment, 2),
         `${fmtMoney(cost)} × ${r} ÷ (1 − (1 + ${r})^−${n})`,
         "USD",
       )
     : t.step(
         "Annual principal",
-        round(cost / n, 2),
+        round(rawPayment, 2),
         `${fmtMoney(cost)} ÷ ${n} years${input.method === "level_payment" ? " (no interest, so level payment equals straight-line)" : ""}`,
         "USD",
       );
@@ -264,14 +278,26 @@ export function capexRecovery(
   const schedule: CapexRecoveryYear[] = [];
   let balance = cost;
   let carry = 0;
+  let prevCumPayment = 0;
   for (let k = 1; k <= n; k++) {
     const opening = balance;
-    const interest = round(opening * r, 2);
-    const principal =
-      k === n
-        ? opening
-        : Math.min(level ? round(payment - interest, 2) : payment, opening);
-    const amortization = round(principal + interest, 2);
+    let principal: number;
+    let interest: number;
+    let amortization: number;
+    if (level) {
+      const closing = round(cost * remainingBalanceFactor(r, n, k), 2);
+      principal = round(opening - closing, 2);
+      const cumPayment = round(k * rawPayment, 2);
+      amortization = round(cumPayment - prevCumPayment, 2);
+      prevCumPayment = cumPayment;
+      interest = round(amortization - principal, 2);
+      balance = closing;
+    } else {
+      interest = round(opening * r, 2);
+      principal = k === n ? opening : Math.min(payment, opening);
+      amortization = round(principal + interest, 2);
+      balance = round(opening - principal, 2);
+    }
     const savings =
       cap === undefined
         ? null
@@ -281,7 +307,6 @@ export function capexRecovery(
       savings === null ? eligible : round(Math.min(eligible, savings), 2);
     const excess = round(eligible - recoverable, 2);
     carry = cap?.carry_forward && k < n ? excess : 0;
-    balance = round(opening - principal, 2);
     schedule.push({
       year_index: k,
       year: input.first_year === undefined ? null : input.first_year + k - 1,
@@ -335,7 +360,10 @@ export function capexRecovery(
 
   const tenants: CapexTenantRecovery[] = (input.tenants ?? []).map((x) => {
     const byYear = schedule.map((y) =>
-      round(y.recoverable * x.pro_rata_share, 2),
+      x.remaining_lease_years !== undefined &&
+      y.year_index > x.remaining_lease_years
+        ? 0
+        : round(y.recoverable * x.pro_rata_share, 2),
     );
     const sumT = round(
       byYear.reduce((a, v) => a + v, 0),
@@ -344,15 +372,19 @@ export function capexRecovery(
     t.step(
       `Tenant ${x.name}`,
       sumT,
-      `recoverable each year × ${x.pro_rata_share}, rounded to cents`,
+      `recoverable each year × ${x.pro_rata_share}${x.remaining_lease_years !== undefined ? ` (years 1..${x.remaining_lease_years})` : ""}, rounded to cents`,
       "USD",
     );
-    return {
+    const row: CapexTenantRecovery = {
       name: x.name,
       pro_rata_share: x.pro_rata_share,
       by_year: byYear,
       total: sumT,
     };
+    if (x.remaining_lease_years !== undefined)
+      row.remaining_lease_years = x.remaining_lease_years;
+    if (x.clause !== undefined) row.clause = x.clause;
+    return row;
   });
   if (input.tenants && round(shareSum, 9) < 1)
     t.step(
@@ -402,12 +434,16 @@ export function capexRecovery(
   t.warn(
     "Recovery assumes the lease passes this capital expenditure through; many leases allow only capital items that cut operating costs or are required by law, and only their annual amortized portion. Confirm the clause.",
   );
+  const allTenantsCited =
+    input.tenants !== undefined &&
+    input.tenants.every((x) => x.clause !== undefined);
   const uncited = assumptions
     .filter(
       (a) =>
         a.clause === null &&
         (a.assumption !== "cost_savings_cap" || cap !== undefined) &&
-        (a.assumption !== "pro_rata_share" || input.tenants !== undefined),
+        (a.assumption !== "pro_rata_share" ||
+          (input.tenants !== undefined && !allTenantsCited)),
     )
     .map((a) => a.assumption);
   if (uncited.length)
@@ -427,7 +463,7 @@ export function capexRecovery(
       `The cost-savings cap disallows ${fmtMoney(unrecovered)} of the amortized cost${cap?.carry_forward ? " (carried forward but not recovered by the end of the period)" : ""}; savings must be demonstrated as the lease requires.`,
     );
 
-  return t.result("calc.capex_recovery", 1, {
+  return t.result("calc.capex_recovery", 2, {
     method: input.method,
     annual_payment: payment,
     schedule,

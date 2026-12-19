@@ -99,6 +99,58 @@ def nth_root(c: float, n: int) -> float:
     return x
 
 
+def geom_sum(r: float, m: int) -> float:
+    """Σ (1 + r)^j for j = 0 .. m − 1, without catastrophic cancellation when |m * r| < 1e-3 (``geomSum`` in TS)."""
+    if not isinstance(m, int) or isinstance(m, bool) or m < 0:
+        raise CalcInputError(f"geom_sum requires integer m >= 0, got {m}")
+    if m == 0:
+        return 0.0
+    if r == 0:
+        return float(m)
+    if abs(m * r) < 1e-3:
+        return (
+            m
+            * (
+                1
+                + ((m - 1) / 2)
+                * r
+                * (
+                    1
+                    + ((m - 2) / 3)
+                    * r
+                    * (1 + ((m - 3) / 4) * r * (1 + ((m - 4) / 5) * r * (1 + ((m - 5) / 6) * r)))
+                )
+            )
+        )
+    return (pow_int(1 + r, m) - 1) / r
+
+
+def annuity_rate(r: float, n: int) -> float:
+    """Level payment per dollar of principal for integer n >= 1 at periodic rate r >= 0 (``annuityRate`` in TS)."""
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise CalcInputError(f"annuity_rate requires integer n >= 1, got {n}")
+    if r == 0:
+        return 1 / n
+    if abs(n * r) < 1e-3:
+        return pow_int(1 + r, n) / geom_sum(r, n)
+    return r / (1 - pow_int(1 + r, -n))
+
+
+def remaining_balance_factor(r: float, n: int, k: int) -> float:
+    """Fraction of principal remaining after k level payments out of n (``remainingBalanceFactor`` in TS)."""
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1 or not isinstance(k, int) or isinstance(k, bool):
+        raise CalcInputError(f"remaining_balance_factor requires integers n >= 1 and k, got {n}, {k}")
+    if k <= 0:
+        return 1.0
+    if k >= n:
+        return 0.0
+    if r == 0:
+        return (n - k) / n
+    if abs(n * r) < 1e-3:
+        return (pow_int(1 + r, k) * geom_sum(r, n - k)) / geom_sum(r, n)
+    return (1 - pow_int(1 + r, -(n - k))) / (1 - pow_int(1 + r, -n))
+
+
 def sign(x: float) -> int:
     return (x > 0) - (x < 0)
 
@@ -188,6 +240,16 @@ def obj(value: Any, path: str = "") -> dict[str, Any]:
     if not isinstance(value, dict):
         fail(path, "expected object")
     return value
+
+
+def strict(d: dict[str, Any], allowed: tuple[str, ...], path: str = "") -> None:
+    """Reject unknown keys and explicit nulls, matching TypeScript ``z.strictObject``."""
+    for k, v in d.items():
+        p = f"{path}.{k}" if path else str(k)
+        if k not in allowed:
+            fail(path, f'unrecognized key "{k}"')
+        if v is None:
+            fail(p, "expected a value, got null")
 
 
 def _join(path: str, key: str | int) -> str:

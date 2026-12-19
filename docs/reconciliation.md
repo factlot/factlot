@@ -4,8 +4,8 @@ Two tools put FactLot's numbers next to another system's and say where they diff
 
 | Tool                 | Formula                | Compares                                                                                                                                       |
 | -------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `calc_reconcile_dcf` | `calc.reconcile_dcf@1` | `calc_dcf_pro_forma` (`calc.dcf_pro_forma@2`) with the other system's annual cash-flow lines, and optionally its value, unlevered IRR and sale |
-| `calc_reconcile_cam` | `calc.reconcile_cam@1` | `calc_cam_reconciliation_batch` with the other system's per-tenant CAM results for one expense pool                                            |
+| `calc_reconcile_dcf` | `calc.reconcile_dcf@2` | `calc_dcf_pro_forma` (`calc.dcf_pro_forma@2`) with the other system's annual cash-flow lines, and optionally its value, unlevered IRR and sale |
+| `calc_reconcile_cam` | `calc.reconcile_cam@2` | `calc_cam_reconciliation_batch` with the other system's per-tenant CAM results for one expense pool                                            |
 
 Each returns, per line and year (or per tenant and line), FactLot's amount, the other amount, the
 difference and whether it is within your tolerance, plus a `likely_cause` for each difference drawn

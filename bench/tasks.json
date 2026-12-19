@@ -488,12 +488,12 @@
         },
         "tower_a_cost_psf": {
           "type": "number",
-          "value": 25.2203,
+          "value": 34.8885,
           "tolerance": 0.005
         },
         "park_b_cost_psf": {
           "type": "number",
-          "value": 30.558,
+          "value": 41.7058,
           "tolerance": 0.005
         }
       },

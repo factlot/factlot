@@ -1,6 +1,6 @@
 {
   "calculator": "calc.debt_sizing",
-  "version": 3,
+  "version": 4,
   "cases": [
     {
       "name": "LTV binds",
@@ -293,6 +293,49 @@
         "stress": {}
       },
       "expect_error": true
+    },
+    {
+      "name": "0% interest-only with LTV and DSCR constraints: DSCR does not restrict a zero-debt-service loan, LTV binds cleanly",
+      "input": {
+        "noi": 1000000,
+        "value": 10000000,
+        "rate_annual": 0,
+        "amortization_years": 0,
+        "max_ltv": 0.65,
+        "min_dscr": 1.25
+      },
+      "expect": {
+        "value.max_loan": 6500000,
+        "value.binding_constraint": "ltv",
+        "value.annual_constant": 0,
+        "value.annual_debt_service": 0,
+        "value.resulting.ltv": 0.65,
+        "value.resulting.dscr": null
+      }
+    },
+    {
+      "name": "0% interest-only with min_dscr alone cannot size finite proceeds and is an input error",
+      "input": {
+        "noi": 1000000,
+        "rate_annual": 0,
+        "amortization_years": 0,
+        "min_dscr": 1.25
+      },
+      "expect_error": true
+    },
+    {
+      "name": "ultra-low nonzero rate (1e-9, 24-year amortization): cancellation-free annual constant sizes proceeds to the dollar",
+      "input": {
+        "noi": 1200000,
+        "rate_annual": 1e-9,
+        "amortization_years": 24,
+        "min_dscr": 1.2
+      },
+      "expect": {
+        "value.binding_constraint": "dscr",
+        "value.max_loan": 23999999,
+        "value.loan_by_constraint.dscr": 23999999.71
+      }
     }
   ]
 }

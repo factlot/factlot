@@ -35,6 +35,20 @@
       "tolerance": 1e-8
     },
     {
+      "name": "non-conventional series with a single real root (hand check: -68 + 25/1.25 - 25/1.25^2 + 125/1.25^3 = 0) warns of multiple sign changes",
+      "input": {
+        "cash_flows": [-68, 25, -25, 125]
+      },
+      "expect": {
+        "value.irr_periodic": 0.25,
+        "value.roots": [0.25],
+        "warnings": [
+          "Cash flows change sign 3 times (non-conventional series); only one IRR was found between -99.99% and 1000% per period, though additional roots may exist outside that range."
+        ]
+      },
+      "tolerance": 1e-8
+    },
+    {
       "name": "no sign change is an input error",
       "input": {
         "cash_flows": [100, 10]

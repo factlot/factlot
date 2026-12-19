@@ -102,8 +102,14 @@
           fmtPct(v.subject_minus_median_pct) +
           ")",
       ]);
-      if (v.comparables_count) {
-        kpis.push(["Comparables Analyzed", String(v.comparables_count)]);
+      var compCount =
+        v.comparable_count != null
+          ? v.comparable_count
+          : Array.isArray(v.comparables)
+            ? v.comparables.length
+            : v.comparables_count;
+      if (compCount) {
+        kpis.push(["Comparables Analyzed", String(compCount)]);
       }
     } else if (slug === "net-effective-rent") {
       kpis.push([
@@ -143,72 +149,65 @@
           ]);
       }
     } else if (slug === "cam-reconciliation") {
-      if (v.tenant_share_due != null)
-        kpis.push(["Tenant Share Due", fmtMoney(v.tenant_share_due)]);
+      if (v.tenant_charge != null)
+        kpis.push(["Tenant CAM Charge", fmtMoney(v.tenant_charge)]);
       if (v.balance_due != null)
         kpis.push(["Balance Due / (Credit)", fmtMoney(v.balance_due)]);
-      if (v.recoverable_total != null)
-        kpis.push(["Recoverable Pool", fmtMoney(v.recoverable_total)]);
-      if (v.controllable_capped != null)
-        kpis.push(["Capped Controllable", fmtMoney(v.controllable_capped)]);
+      if (v.recoverable_expenses != null)
+        kpis.push(["Recoverable Pool", fmtMoney(v.recoverable_expenses)]);
+      if (v.cap_limit != null)
+        kpis.push(["Controllable Cap Limit", fmtMoney(v.cap_limit)]);
+      else if (v.grossed_up_expenses != null)
+        kpis.push(["Grossed-Up Pool", fmtMoney(v.grossed_up_expenses)]);
     } else if (slug === "1031-exchange") {
-      if (v.deadlines && v.deadlines.identification_deadline)
-        kpis.push(["45-Day ID Deadline", v.deadlines.identification_deadline]);
-      if (v.deadlines && v.deadlines.exchange_deadline)
-        kpis.push(["180-Day Close Deadline", v.deadlines.exchange_deadline]);
-      if (v.boot && v.boot.total_boot != null)
-        kpis.push(["Total Taxable Boot", fmtMoney(v.boot.total_boot)]);
-      if (v.boot && v.boot.deferred_gain != null)
-        kpis.push(["Deferred Gain", fmtMoney(v.boot.deferred_gain)]);
+      if (v.identification_deadline)
+        kpis.push(["45-Day ID Deadline", v.identification_deadline]);
+      if (v.exchange_period_end)
+        kpis.push(["180-Day Close Deadline", v.exchange_period_end]);
+      if (v.total_boot != null)
+        kpis.push(["Total Taxable Boot", fmtMoney(v.total_boot)]);
+      if (v.deferred_gain != null)
+        kpis.push(["Deferred Gain", fmtMoney(v.deferred_gain)]);
     } else if (slug === "walt") {
       if (v.walt_years != null)
         kpis.push(["WALT (Years)", v.walt_years.toFixed(2) + " yrs"]);
-      if (v.area_weighted_years != null)
+      if (v.total_weight != null)
         kpis.push([
-          "Area-Weighted WALT",
-          v.area_weighted_years.toFixed(2) + " yrs",
+          "Total Weight",
+          v.total_weight.toLocaleString("en-US", { maximumFractionDigits: 2 }),
         ]);
-      if (v.rent_weighted_years != null)
-        kpis.push([
-          "Rent-Weighted WALT",
-          v.rent_weighted_years.toFixed(2) + " yrs",
-        ]);
-      if (v.active_leases != null)
-        kpis.push(["Active Leases", String(v.active_leases)]);
+      if (v.expired_count != null)
+        kpis.push(["Expired Leases", String(v.expired_count)]);
     } else if (slug === "dcf-pro-forma") {
-      if (v.npv != null) kpis.push(["Indicated Value (NPV)", fmtMoney(v.npv)]);
-      if (v.irr != null) kpis.push(["Unlevered IRR", fmtPct(v.irr)]);
-      if (v.reversion_net != null)
-        kpis.push(["Net Reversion", fmtMoney(v.reversion_net)]);
-      if (v.going_in_cap_rate != null)
+      if (v.value != null)
+        kpis.push(["Indicated Present Value", fmtMoney(v.value)]);
+      if (v.npv != null) kpis.push(["Net Present Value", fmtMoney(v.npv)]);
+      if (v.unlevered_irr != null)
+        kpis.push(["Unlevered IRR", fmtPct(v.unlevered_irr)]);
+      if (v.exit && v.exit.net_sale_proceeds != null)
+        kpis.push(["Net Reversion", fmtMoney(v.exit.net_sale_proceeds)]);
+      else if (v.going_in_cap_rate != null)
         kpis.push(["Going-In Cap Rate", fmtPct(v.going_in_cap_rate)]);
     } else if (slug === "equity-waterfall") {
-      if (v.lp && v.lp.total_distributions != null)
-        kpis.push(["LP Distributions", fmtMoney(v.lp.total_distributions)]);
-      if (v.gp && v.gp.total_distributions != null)
-        kpis.push(["GP Distributions", fmtMoney(v.gp.total_distributions)]);
-      if (v.lp && v.lp.equity_multiple != null)
-        kpis.push([
-          "LP Equity Multiple",
-          v.lp.equity_multiple.toFixed(2) + "x",
-        ]);
-      if (v.gp && v.gp.equity_multiple != null)
-        kpis.push([
-          "GP Equity Multiple",
-          v.gp.equity_multiple.toFixed(2) + "x",
-        ]);
+      if (v.lp && v.lp.distributions != null)
+        kpis.push(["LP Distributions", fmtMoney(v.lp.distributions)]);
+      if (v.gp && v.gp.distributions != null)
+        kpis.push(["GP Distributions", fmtMoney(v.gp.distributions)]);
+      if (v.lp && v.lp.multiple != null)
+        kpis.push(["LP Equity Multiple", v.lp.multiple.toFixed(2) + "x"]);
+      if (v.lp && v.lp.irr_annual != null)
+        kpis.push(["LP Annual IRR", fmtPct(v.lp.irr_annual)]);
+      else if (v.gp && v.gp.multiple != null)
+        kpis.push(["GP Equity Multiple", v.gp.multiple.toFixed(2) + "x"]);
     } else if (slug === "renew-vs-relocate") {
-      if (v.recommendation)
-        kpis.push([
-          "Lower-Cost Option",
-          String(v.recommendation).toUpperCase(),
-        ]);
-      if (v.renew_npv != null)
-        kpis.push(["Renew NPV Cost", fmtMoney(v.renew_npv)]);
-      if (v.relocate_npv != null)
-        kpis.push(["Relocate NPV Cost", fmtMoney(v.relocate_npv)]);
-      if (v.npv_savings != null)
-        kpis.push(["NPV Advantage", fmtMoney(Math.abs(v.npv_savings))]);
+      if (v.cheaper)
+        kpis.push(["Lower-Cost Option", String(v.cheaper).toUpperCase()]);
+      if (v.renew && v.renew.npv != null)
+        kpis.push(["Renew NPV Cost", fmtMoney(v.renew.npv)]);
+      if (v.relocate && v.relocate.npv != null)
+        kpis.push(["Relocate NPV Cost", fmtMoney(v.relocate.npv)]);
+      if (v.difference_npv != null)
+        kpis.push(["NPV Advantage", fmtMoney(Math.abs(v.difference_npv))]);
     } else if (slug === "texas-protest-deadline") {
       kpis.push(["Statutory Filing Deadline", String(v.deadline || "—")]);
       kpis.push([
@@ -557,7 +556,7 @@
       '<label>Subject Improvement Area (SF)<input type="number" data-field="subject_sf" value="' +
       esc(initSf) +
       '" step="100" /></label>' +
-      '<label>Normalize Comparables By<select data-field="normalize_by"><option value="improvement_area" selected>Value per SF ($/SF)</option><option value="none">Whole Value ($)</option></select></label>' +
+      '<label>Normalize Comparables By<select data-field="normalize_by"><option value="improvement_area_sf" selected>Value per SF ($/SF)</option><option value="none">Whole Value ($)</option></select></label>' +
       "</div>" +
       '<div class="fl-comp-wrap"><h3>Comparable Properties (Edit values, SF, or % adjustments)</h3>' +
       '<div class="tablewrap"><table class="fl-comp-table"><thead><tr><th>Comparable</th><th>Appraised Value ($)</th><th>Area (SF)</th><th>Adj (%)</th><th>Reason</th></tr></thead><tbody data-comps></tbody></table></div>' +
@@ -649,7 +648,7 @@
       return {
         tax_year: 2026,
         subject: subject,
-        normalize_by: strVal("normalize_by", "improvement_area"),
+        normalize_by: strVal("normalize_by", "improvement_area_sf"),
         adjustment_combine: "sum",
         comparables: comps,
       };
@@ -852,8 +851,8 @@
       return {
         noi: numVal("noi", 1250000),
         cap_rate: numVal("cap", 6.25) / 100,
-        capital_reserve: numVal("reserves", 0),
-        lease_up_deduction: numVal("deduct", 0),
+        capex_reserve_annual: numVal("reserves", 0),
+        lease_up_costs: numVal("deduct", 0),
       };
     }
 

@@ -282,7 +282,7 @@ arguments; for a wrong `format` it lists the formats the kind offers.
   "content_type": "application/pdf",
   "kind": "debt_sizing",
   "format": "pdf",
-  "source": "calc_debt_sizing@3",
+  "source": "calc_debt_sizing@4",
   "check": "computed",
   "generated_at": "2026-11-07T12:00:00.000Z",
   "billed": true,

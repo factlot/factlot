@@ -13,6 +13,7 @@ from typing import Any
 from ._core import (
     CalcInputError,
     Trace,
+    annuity_rate,
     array,
     boolean,
     enum,
@@ -28,6 +29,7 @@ from ._core import (
     pow_int,
     reduce_noise,
     round_,
+    strict,
     string,
 )
 from .dates import add_days, add_months, days_between
@@ -53,6 +55,8 @@ _DAY_COUNTS = ("30/360", "actual/360", "actual/365")
 
 def amortization_schedule(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("principal", "rate_annual", "payment_frequency", "term_months", "amortization_months",
+               "interest_only_months", "day_count", "start_date"))
     principal = number(d, "principal", gt=0)
     rate = number(d, "rate_annual", ge=0, lt=1)
     freq = enum(d, "payment_frequency", ("monthly", "quarterly"), default="monthly")
@@ -87,7 +91,7 @@ def amortization_schedule(raw: Any) -> Result:
     if not io_to_maturity:
         pmt = t.step(
             "Amortizing payment",
-            round_(principal / n_amort if r == 0 else (principal * r) / (1 - pow_int(1 + r, -n_amort)), 2),
+            round_(principal * annuity_rate(r, n_amort), 2),
             f"{fmt_money(principal)} ÷ {n_amort} periods (0% rate)" if r == 0
             else f"P × r ÷ (1 − (1 + r)^−n), P = {fmt_money(principal)}, r = {js_number_str(round_(r, 10))}, "
                  f"n = {n_amort} periods ({amort} months), rounded to the cent",
@@ -170,7 +174,7 @@ def amortization_schedule(raw: Any) -> Result:
         t.warn(f"start_date falls on day {start[8:]}: payment dates are clamped to month end in shorter months, "
                "which changes the actual-day periods; confirm the note's payment date.")
 
-    return t.result("calc.amortization_schedule", 1, {
+    return t.result("calc.amortization_schedule", 2, {
         "periods": n,
         "periods_per_year": p,
         "periodic_rate": round_(r, 10),
@@ -191,6 +195,8 @@ def amortization_schedule(raw: Any) -> Result:
 
 def direct_cap(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("noi", "noi_basis", "cap_rate", "price", "capex_reserve_annual", "lease_up_costs",
+               "free_rent_burn_off", "other_adjustments", "area_sf", "round_value_to"))
     noi = number(d, "noi", gt=0)
     basis = enum(d, "noi_basis", ("trailing_12", "forward_12", "stabilized"), default=None)
     cap = number(d, "cap_rate", optional=True, gt=0, lt=1)
@@ -202,6 +208,7 @@ def direct_cap(raw: Any) -> Result:
     for i, a in enumerate(array(d, "other_adjustments", default=[], max_len=20)):
         p = join("other_adjustments", i)
         a = obj(a, p)
+        strict(a, ("label", "amount"), p)
         adjustments.append({"label": string(a, "label", p, min_len=1, max_len=200), "amount": number(a, "amount", p)})
     area = number(d, "area_sf", optional=True, gt=0)
     round_to = number(d, "round_value_to", optional=True, gt=0)
@@ -288,6 +295,9 @@ _RECOVERY = ("nnn", "gross", "base_year")
 
 def _leasing_fields(d: dict[str, Any], path: str, market: bool) -> dict[str, Any]:
     """Parse market_leasing (with its defaults) or a lease's leasing override (all optional)."""
+    strict(d, ("renewal_probability", "lease_term_months", "downtime_months", "renewal_rent_pct_of_market",
+               "rent_escalation_rate", "free_rent_months_new", "free_rent_months_renewal", "ti_psf_new",
+               "ti_psf_renewal", "lc_rate_new", "lc_rate_renewal", "recovery"), path)
     def opt(default: Any) -> dict[str, Any]:
         return {"default": default} if market else {"optional": True}
 
@@ -313,6 +323,9 @@ def _leasing_fields(d: dict[str, Any], path: str, market: bool) -> dict[str, Any
 
 def _dcf_lease(raw: Any, path: str) -> dict[str, Any]:
     d = obj(raw, path)
+    strict(d, ("name", "area_sf", "rent_psf_annual", "months_remaining", "escalation_rate", "next_escalation_month",
+               "free_rent_months_remaining", "recovery", "base_year_opex_psf_annual", "market_rent_psf_annual",
+               "leasing"), path)
     lease = {
         "name": string(d, "name", path, min_len=1, max_len=200),
         "area_sf": number(d, "area_sf", path, gt=0),
@@ -339,6 +352,10 @@ def _year_of(m: int) -> int:
 
 def dcf_pro_forma(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("hold_years", "leases", "market_leasing", "market_rent_growth_rate", "operating_expenses_psf_annual",
+               "non_recoverable_expenses_annual", "expense_growth_rate", "management_fee_rate",
+               "general_vacancy_rate", "credit_loss_rate", "capital_reserve_psf_annual", "exit_cap_rate",
+               "exit_noi_basis", "selling_cost_rate", "discount_rate", "timing", "purchase_price"))
     hold = number(d, "hold_years", integer=True, ge=1, le=MAX_HOLD_YEARS)
     leases = [_dcf_lease(x, join("leases", i))
               for i, x in enumerate(array(d, "leases", min_len=1, max_len=MAX_DCF_LEASES))]
@@ -673,7 +690,8 @@ def _periodic(rate: float, p: int) -> float:
 def _irr_or_none(flows: list[float], p: int, t: Trace, who: str) -> float | None:
     try:
         res = _irr_annual(flows, p)
-    except CalcInputError:
+    except CalcInputError as e:
+        t.warn(f"{who}: {e}; reported as null.")
         return None
     for w in res["warnings"]:
         t.warn(f"{who}: {w}")
@@ -682,6 +700,8 @@ def _irr_or_none(flows: list[float], p: int, t: Trace, who: str) -> float | None
 
 def equity_waterfall(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("cash_flows", "periods_per_year", "lp_share", "pref", "distribution_order", "catch_up", "tiers",
+               "residual_promote"))
     flows_raw = array(d, "cash_flows", min_len=2, max_len=MAX_WATERFALL_PERIODS)
     flows = [number({"v": v}, "v", join("cash_flows", i)) for i, v in enumerate(flows_raw)]
     p = number(d, "periods_per_year", default=1, integer=True, ge=1, le=12)
@@ -689,18 +709,21 @@ def equity_waterfall(raw: Any) -> Result:
     pref = None
     if d.get("pref") is not None:
         pd = obj(d["pref"], "pref")
+        strict(pd, ("rate_annual", "compounding"), "pref")
         pref = {"rate_annual": number(pd, "rate_annual", "pref", gt=0, lt=1),
                 "compounding": enum(pd, "compounding", ("compound", "simple"), "pref", default="compound")}
     order = enum(d, "distribution_order", ("pref_then_capital", "capital_then_pref"), default="pref_then_capital")
     cu = None
     if d.get("catch_up") is not None:
         cd = obj(d["catch_up"], "catch_up")
+        strict(cd, ("gp_share", "target_promote"), "catch_up")
         cu = {"gp_share": number(cd, "gp_share", "catch_up", gt=0, le=1),
               "target_promote": number(cd, "target_promote", "catch_up", gt=0, lt=1)}
     tiers = []
     for i, x in enumerate(array(d, "tiers", default=[], max_len=10)):
         tp = join("tiers", i)
         x = obj(x, tp)
+        strict(x, ("until_irr", "promote"), tp)
         tiers.append({"until_irr": number(x, "until_irr", tp, gt=0, lt=10),
                       "promote": number(x, "promote", tp, ge=0, lt=1)})
     residual = number(d, "residual_promote", default=0, ge=0, lt=1)
@@ -749,6 +772,7 @@ def equity_waterfall(raw: Any) -> Result:
     sums = {"lp_c": 0.0, "gp_c": 0.0, "lp_d": 0.0, "gp_d": 0.0, "promote": 0.0}
     lp_net: list[float] = []
     gp_net: list[float] = []
+    dist_before_contrib = False
 
     for k, cf in enumerate(flows):
         if k > 0:
@@ -774,6 +798,8 @@ def equity_waterfall(raw: Any) -> Result:
             for i in range(len(balances)):
                 balances[i] = balances[i] + x * s
         elif cf > 0:
+            if sums["lp_c"] == 0 and sums["gp_c"] == 0:
+                dist_before_contrib = True
             rem = [cf]
 
             def pay_pref() -> None:
@@ -899,6 +925,9 @@ def equity_waterfall(raw: Any) -> Result:
 
     unreturned = round_(state["capital"], 2)
     unpaid_pref = round_(state["unpaid"], 2)
+    if dist_before_contrib:
+        t.warn("Positive cash flow distributed before any capital contribution; treated as profit split under the "
+               "waterfall terms.")
     if unreturned > 0:
         t.warn(f"{fmt_money(unreturned)} of contributed capital is not returned by the last period.")
     if unpaid_pref > 0:
@@ -945,12 +974,15 @@ NOT_TAX_ADVICE = (
 
 def exchange_1031(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("relinquished_transfer_date", "tax_return_due_date", "as_of", "relinquished", "cash_received_at_sale",
+               "replacement", "identified_properties"))
     start = iso_date(d, "relinquished_transfer_date")
     due = _opt_date(d, "tax_return_due_date")
     as_of = _opt_date(d, "as_of")
     if d.get("relinquished") is None:
         fail("relinquished", "required")
     rd = obj(d["relinquished"], "relinquished")
+    strict(rd, ("sale_price", "selling_expenses", "debt_relieved", "adjusted_basis"), "relinquished")
     rel = {
         "sale_price": number(rd, "sale_price", "relinquished", gt=0),
         "selling_expenses": number(rd, "selling_expenses", "relinquished", default=0, ge=0),
@@ -961,6 +993,7 @@ def exchange_1031(raw: Any) -> Result:
     rep = None
     if d.get("replacement") is not None:
         pd = obj(d["replacement"], "replacement")
+        strict(pd, ("purchase_price", "acquisition_costs", "new_debt"), "replacement")
         rep = {
             "purchase_price": number(pd, "purchase_price", "replacement", ge=0),
             "acquisition_costs": number(pd, "acquisition_costs", "replacement", default=0, ge=0),
@@ -970,6 +1003,7 @@ def exchange_1031(raw: Any) -> Result:
     for i, x in enumerate(array(d, "identified_properties", default=[], max_len=100)):
         pp = join("identified_properties", i)
         x = obj(x, pp)
+        strict(x, ("name", "fair_market_value", "identified_date", "received", "received_date"), pp)
         props.append({
             "name": string(x, "name", pp, min_len=1, max_len=200),
             "fair_market_value": number(x, "fair_market_value", pp, gt=0),
@@ -979,6 +1013,9 @@ def exchange_1031(raw: Any) -> Result:
         })
     if due is not None and due < start:
         fail("tax_return_due_date", "must not be before relinquished_transfer_date")
+    for i, p in enumerate(props):
+        if p["received_date"] is not None and p["received_date"] < start:
+            fail(f"identified_properties.{i}.received_date", "must not be before relinquished_transfer_date")
 
     t = Trace()
     id_deadline = t.step("Identification deadline", add_days(start, 45), f"IRC §1031(a)(3)(A): {start} + 45 days")
@@ -997,11 +1034,13 @@ def exchange_1031(raw: Any) -> Result:
 
     identification = None
     if props:
-        # An identification delivered after the 45-day deadline is not an identification
-        # (IRC §1031(a)(3)(A)): it is left out of the count, the value, every test, and the
-        # received share, and is only listed under late_identifications.
+        # Under Treas. Reg. §1.1031(k)-1(c)(1), replacement property actually received before the end
+        # of the 45-day identification period is treated as timely identified without separate notice.
+        def received_in_id_period(x: dict) -> bool:
+            return x["received"] and x["received_date"] is not None and x["received_date"] <= id_deadline
+
         def is_late(x: dict) -> bool:
-            return x["identified_date"] is not None and x["identified_date"] > id_deadline
+            return not received_in_id_period(x) and x["identified_date"] is not None and x["identified_date"] > id_deadline
 
         # Property received after the exchange deadline was identified, but is not received in
         # time: it counts toward the identified value, not toward the 95% received value.
@@ -1043,12 +1082,17 @@ def exchange_1031(raw: Any) -> Result:
             "late_identifications": late,
             "late_receipts": late_receipts,
         }
+        any_received_in_id_period = any(received_in_id_period(x) for x in on_time)
         if not any_on_time:
             t.warn("Every identification was delivered after the 45-day deadline, so the taxpayer is treated as "
                    "having identified no replacement property.")
         elif rule is None:
             t.warn("The identification meets none of the three-property, 200%, or 95% tests: Treas. Reg. "
-                   "§1.1031(k)-1(c)(4)(ii)(A) treats the taxpayer as having identified no replacement property.")
+                   "§1.1031(k)-1(c)(4)(ii) treats no other property as identified, except property actually received "
+                   "within the 45-day identification period under §1.1031(k)-1(c)(4)(ii)(A)."
+                   if any_received_in_id_period else
+                   "The identification meets none of the three-property, 200%, or 95% tests: Treas. Reg. "
+                   "§1.1031(k)-1(c)(4)(ii) treats the taxpayer as having identified no replacement property.")
         if late:
             t.warn(f"Identified after the {id_deadline} deadline: {', '.join(late)}. A late identification does not "
                    f"count{': it is left out of the count, the total value, and the tests' if any_on_time else ''}.")
@@ -1115,9 +1159,9 @@ def exchange_1031(raw: Any) -> Result:
         if mortgage_boot > 0:
             t.warn(f"{fmt_money(mortgage_boot)} of mortgage boot: replace the relieved debt with new debt or added cash "
                    "to avoid it.")
-        if trade_down > 0 and total_boot == 0:
-            t.warn("The replacement price is below the amount realized but no boot results; check the debt and cash "
-                   "figures.")
+        if round_(realized - rep["purchase_price"] - rep["acquisition_costs"], 2) > 0 and total_boot == 0:
+            t.warn("The replacement price plus acquisition costs is below the amount realized but no boot results; "
+                   "check the debt and cash figures.")
         if needed < 0:
             t.warn("The new debt exceeds the price plus costs; loan proceeds beyond the purchase are not counted as "
                    "boot here.")
@@ -1133,7 +1177,7 @@ def exchange_1031(raw: Any) -> Result:
            "(IRC §7508A) are not applied.")
     t.warn(NOT_TAX_ADVICE)
 
-    return t.result("calc.exchange_1031", 2, {
+    return t.result("calc.exchange_1031", 3, {
         "disclaimer": NOT_TAX_ADVICE,
         "deadlines": {
             "transfer_date": start,

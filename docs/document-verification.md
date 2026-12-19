@@ -323,7 +323,7 @@ is not read as a verified match. When the lease fact is `human_verified`, the re
 
 ## Critical dates from verified terms
 
-`calc_critical_dates` (formula `calc.critical_dates@1`) turns the expiration date and the option
+`calc_critical_dates` (formula `calc.critical_dates@2`) turns the expiration date and the option
 terms an abstract verified into a dated list of notice deadlines and option windows, with steps:
 
 - `expiration_date` (required), optional `commencement_date` and `as_of`;

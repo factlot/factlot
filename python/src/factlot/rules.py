@@ -11,7 +11,7 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
-from ._core import CalcInputError, Trace, iso_date, number, obj
+from ._core import CalcInputError, Trace, iso_date, number, obj, strict
 
 
 def _ruled(t: Trace, meta: dict[str, Any], value: dict[str, Any]) -> dict[str, Any]:
@@ -164,6 +164,7 @@ def _rollover(unadjusted: str) -> tuple[str, list[dict[str, str]], str]:
 
 def tx_property_tax_protest_deadline(raw: Any) -> dict[str, Any]:
     d = obj(raw)
+    strict(d, ("tax_year", "notice_delivered_date", "as_of"))
     year = number(d, "tax_year", integer=True, ge=2000, le=2100)
     notice = iso_date(d, "notice_delivered_date") if d.get("notice_delivered_date") is not None else None
     as_of_in = iso_date(d, "as_of") if d.get("as_of") is not None else None
@@ -252,6 +253,7 @@ def _batch_items(raw: Any) -> list[dict[str, Any]]:
     """The items of a batch call, checked as ``TxProtestDeadlineBatchInput`` checks them (same issue paths)."""
     if not isinstance(raw, dict):
         raise CalcInputError("invalid input: (root): expected object", [{"path": "", "message": "expected object"}])
+    strict(raw, ("items", "as_of"))
     items = raw.get("items")
 
     def fail(issues: list[dict[str, str]]) -> None:
@@ -266,6 +268,9 @@ def _batch_items(raw: Any) -> list[dict[str, Any]]:
         if not isinstance(item, dict):
             issues.append({"path": f"items.{i}", "message": "expected object"})
         else:
+            for k in item:
+                if k not in ("id", "tax_year", "notice_delivered_date"):
+                    issues.append({"path": f"items.{i}", "message": f'unrecognized key "{k}"'})
             if not isinstance(item.get("id"), str) or not 1 <= len(item["id"]) <= 200:
                 issues.append({"path": f"items.{i}.id", "message": "expected a string of 1 to 200 characters"})
             if "tax_year" not in item:  # a present but invalid tax_year is the item's own error

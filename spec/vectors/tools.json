@@ -1304,7 +1304,7 @@
         ]
       },
       "expect": {
-        "provenance.formula": "calc.tx_unequal_appraisal@1",
+        "provenance.formula": "calc.tx_unequal_appraisal@2",
         "value.median_adjusted_value": 1020000,
         "value.subject_minus_median": -20000
       }

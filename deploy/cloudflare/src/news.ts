@@ -12,6 +12,15 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "Calculator formulas and strict input validation (release 0.6.0): every calculator and rule rejects unknown fields, and 14 calculator formula versions are updated across proposal comparison, ASC 842 remeasurement, 1031 exchange receipt within 45 days, CapEx level-payment recovery, debt sizing, multifamily rent rolls and Texas unequal-appraisal math.",
+    changelog:
+      "Calculator formulas, numerical stability and strict input validation",
+  },
+  {
+    text: "Expense statement audits (single and portfolio up to 50 locations), tenant estoppel preparation, rent roll certification and attested fact packages.",
+    changelog: "audit_expense_portfolio",
+  },
+  {
     text: "Six new hosted counties: Sacramento, DeKalb (Georgia), Marion (Indiana), Oakland (Michigan), Wake (North Carolina) and Allegheny (Pennsylvania), with 19 more Utah counties; New York City adds zoning, recorded sales, deeds and mortgages and energy benchmarks.",
     changelog: "pack of 2026-11-14",
   },
@@ -34,17 +43,5 @@ export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
     text: "Searches, resolves and owner lookups that find nothing are no longer counted as registry lookups, on every plan (up to an hourly limit), and the answer says counted: false.",
     changelog: "registry answers that find nothing are not counted",
-  },
-  {
-    text: "Lost your key? Recover access here with the email you paid with.",
-    changelog: "email recovery",
-  },
-  {
-    text: "Agents can buy and collect a key themselves with a claim URL.",
-    changelog: "claim_url",
-  },
-  {
-    text: "Your usage by day, tool and region, here and from the account_usage tool.",
-    changelog: "account_usage",
   },
 ];

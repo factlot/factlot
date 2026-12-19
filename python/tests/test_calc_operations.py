@@ -81,6 +81,9 @@ class Capex(unittest.TestCase):
                                     "method": method})["value"]
                 self.assertEqual(v["total_principal"], cost)
                 self.assertEqual(v["schedule"][-1]["closing_balance"], 0)
+                if method == "level_payment" and rate > 0:
+                    for y in v["schedule"]:
+                        self.assertLessEqual(abs(round(y["amortization"] * 100) - round(v["annual_payment"] * 100)), 1)
 
 
 BATCH = {

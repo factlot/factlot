@@ -24,10 +24,10 @@ import {
 
 export const Escalation = z.discriminatedUnion("type", [
   z
-    .object({ type: z.literal("none") })
+    .strictObject({ type: z.literal("none") })
     .describe("Flat rent for the whole term."),
   z
-    .object({
+    .strictObject({
       type: z.literal("percent"),
       rate: Rate.describe(
         "Bump as a decimal, e.g. 0.03 for 3%. Bumps compound.",
@@ -43,7 +43,7 @@ export const Escalation = z.discriminatedUnion("type", [
     })
     .describe("Percentage bumps: rate_k = starting_rate × (1 + rate)^k."),
   z
-    .object({
+    .strictObject({
       type: z.literal("fixed_psf"),
       amount: z
         .number()
@@ -63,7 +63,7 @@ export const Escalation = z.discriminatedUnion("type", [
     .describe("Fixed $/SF bumps: rate_k = starting_rate + amount × k."),
 ]);
 
-export const RentScheduleInput = z.object({
+export const RentScheduleInput = z.strictObject({
   commencement_date: IsoDate.describe(
     "Rent commencement date, YYYY-MM-DD. Month n starts on this day-of-month (clamped to month end).",
   ),
@@ -187,9 +187,10 @@ export function buildMonths(
         "rate_k = starting_rate × (1 + r)^k",
       );
     } else if (esc.type === "fixed_psf") {
+      const sign = esc.amount < 0 ? "−$" : "+$";
       t.step(
         "Escalation",
-        `+$${fmtNum(esc.amount)}/${unitLabels(input.unit).per}/yr every ${esc.every_months} months`,
+        `${sign}${fmtNum(Math.abs(esc.amount))}/${unitLabels(input.unit).per}/yr every ${esc.every_months} months`,
         "rate_k = starting_rate + amount × k",
       );
     }
@@ -197,6 +198,16 @@ export function buildMonths(
   const months: RentMonth[] = [];
   for (let m = 1; m <= input.term_months; m++) {
     const rate = rateFor(m);
+    if (rate < 0)
+      throw new CalcInputError(
+        `invalid input: escalation.amount: base rent becomes negative in month ${m} (${round(rate, 4)}/${unitLabels(input.unit).per}/yr)`,
+        [
+          {
+            path: "escalation.amount",
+            message: `base rent becomes negative in month ${m}`,
+          },
+        ],
+      );
     const scheduled = round((rate * input.area_sf) / 12, 2);
     const isAbated = abated.has(m);
     months.push({
@@ -298,7 +309,7 @@ export function rentSchedule(raw: RentScheduleInput): CalcResult<RentSchedule> {
   return t.result("calc.rent_schedule", 1, value);
 }
 
-export const NetEffectiveRentInput = z.object({
+export const NetEffectiveRentInput = z.strictObject({
   schedule: RentScheduleInput.describe(
     "The lease's base-rent terms (same input as calc_rent_schedule).",
   ),
@@ -412,6 +423,12 @@ export function netEffectiveRent(
   if (input.discount_rate_annual === 0)
     t.warn(
       "discount_rate_annual is 0, so discounted NER equals straight-line NER.",
+    );
+  if (ner < 0 || dner < 0)
+    t.warn(
+      ner * dner < 0
+        ? "Landlord costs exceed the present value of rent (discounted NER is negative while straight-line NER is positive); front-loaded costs outweigh deferred rent at this discount rate."
+        : "Landlord costs exceed rent over the term, so net effective rent is negative.",
     );
   warnMidMonth(s.commencement_date, t);
   const unitNote = unitWarning(s.unit);

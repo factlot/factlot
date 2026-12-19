@@ -1,6 +1,6 @@
 {
   "calculator": "calc.compare_proposals",
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "tenant perspective with NNN expenses",
@@ -46,11 +46,11 @@
       "expect": {
         "value.best": "Tower A",
         "value.ranking.0.name": "Tower A",
-        "value.ranking.0.metric_psf_annual": 25.2203,
-        "value.ranking.0.total_net": 685348.69,
+        "value.ranking.0.metric_psf_annual": 34.8885,
+        "value.ranking.0.total_net": 885348.69,
         "value.ranking.1.name": "Park B",
-        "value.ranking.1.metric_psf_annual": 30.558,
-        "value.ranking.1.total_net": 1185993.82
+        "value.ranking.1.metric_psf_annual": 41.7058,
+        "value.ranking.1.total_net": 1485993.82
       }
     },
     {
@@ -148,20 +148,20 @@
         "value.area_basis": "rentable",
         "value.best": "C Creek",
         "value.ranking.0.name": "C Creek",
-        "value.ranking.0.metric_psf_annual": 22.6701,
-        "value.ranking.0.total_net": 13796095.8,
+        "value.ranking.0.metric_psf_annual": 29.9015,
+        "value.ranking.0.total_net": 16451095.8,
         "value.ranking.0.load_factor": 1.18,
         "value.ranking.0.usable_sf": 45000,
         "value.ranking.0.basis_area_sf": 53100,
         "value.ranking.1.name": "B Midrise",
-        "value.ranking.1.metric_psf_annual": 23.7453,
-        "value.ranking.1.total_net": 13654806,
+        "value.ranking.1.metric_psf_annual": 30.9767,
+        "value.ranking.1.total_net": 16174806,
         "value.ranking.1.load_factor": 1.12,
         "value.ranking.1.usable_sf": 45000,
         "value.ranking.1.basis_area_sf": 50400,
         "warnings": [
           "Proposals differ in area; $/SF/yr normalizes size but not the value of the space itself.",
-          "Ranked on rentable SF; per usable SF the best is B Midrise (26.5947 $/USF/yr), not C Creek. Set area_basis to usable if the tenant needs a fixed usable area.",
+          "Ranked on rentable SF; per usable SF the best is B Midrise (34.6939 $/USF/yr), not C Creek. Set area_basis to usable if the tenant needs a fixed usable area.",
           "No operating_expenses or additional costs supplied; if any proposal is net (NNN, base year, expense stop), add its operating_expenses for a fair comparison."
         ]
       }
@@ -212,14 +212,14 @@
         "value.area_basis": "usable",
         "value.best": "B Midrise",
         "value.ranking.0.name": "B Midrise",
-        "value.ranking.0.metric_psf_annual": 26.5947,
-        "value.ranking.0.total_net": 13654806,
+        "value.ranking.0.metric_psf_annual": 34.6939,
+        "value.ranking.0.total_net": 16174806,
         "value.ranking.0.load_factor": 1.12,
         "value.ranking.0.usable_sf": 45000,
         "value.ranking.0.basis_area_sf": 45000,
         "value.ranking.1.name": "C Creek",
-        "value.ranking.1.metric_psf_annual": 26.7507,
-        "value.ranking.1.total_net": 13796095.8,
+        "value.ranking.1.metric_psf_annual": 35.2838,
+        "value.ranking.1.total_net": 16451095.8,
         "value.ranking.1.load_factor": 1.18,
         "value.ranking.1.usable_sf": 45000,
         "value.ranking.1.basis_area_sf": 45000,
@@ -320,17 +320,17 @@
       "expect": {
         "value.best": "Base Year Center",
         "value.ranking.0.name": "Base Year Center",
-        "value.ranking.0.metric_psf_annual": 31.2157,
-        "value.ranking.0.total_net": 2406908.52,
+        "value.ranking.0.metric_psf_annual": 42.0194,
+        "value.ranking.0.total_net": 3006908.52,
         "value.ranking.1.name": "Gross Tower",
-        "value.ranking.1.metric_psf_annual": 31.6715,
-        "value.ranking.1.total_net": 2429920.72,
-        "value.ranking.2.name": "Stop Park",
-        "value.ranking.2.metric_psf_annual": 32.294,
-        "value.ranking.2.total_net": 2477930.24,
-        "value.ranking.3.name": "NNN Plaza",
-        "value.ranking.3.metric_psf_annual": 33.0698,
-        "value.ranking.3.total_net": 2504379.36,
+        "value.ranking.1.metric_psf_annual": 42.4752,
+        "value.ranking.1.total_net": 3029920.72,
+        "value.ranking.2.name": "NNN Plaza",
+        "value.ranking.2.metric_psf_annual": 42.9732,
+        "value.ranking.2.total_net": 3054379.36,
+        "value.ranking.3.name": "Stop Park",
+        "value.ranking.3.metric_psf_annual": 43.0977,
+        "value.ranking.3.total_net": 3077930.24,
         "value.ranking.0.opex_structure": "base_year",
         "warnings": [
           "Gross Tower is full-service gross (operating_expenses.type gross): the landlord pays the operating expenses, so expense_psf_annual is not charged to the tenant. If the tenant pays them, set type nnn, base_year or expense_stop."
@@ -722,11 +722,11 @@
       "expect": {
         "value.best": "Tower A",
         "value.ranking.0.name": "Tower A",
-        "value.ranking.0.metric_psf_annual": 25.2203,
-        "value.ranking.0.total_net": 685348.69,
+        "value.ranking.0.metric_psf_annual": 34.8885,
+        "value.ranking.0.total_net": 885348.69,
         "value.ranking.1.name": "Park B",
-        "value.ranking.1.metric_psf_annual": 30.558,
-        "value.ranking.1.total_net": 1185993.82,
+        "value.ranking.1.metric_psf_annual": 41.7058,
+        "value.ranking.1.total_net": 1485993.82,
         "value.unit": "mw",
         "value.rate_unit": "USD/MW/yr"
       }
@@ -913,12 +913,52 @@
       },
       "expect": {
         "value.best": "Galleria",
-        "value.ranking.0.metric_psf_annual": 6.8208,
-        "value.ranking.1.metric_psf_annual": 22.9313,
+        "value.ranking.0.metric_psf_annual": 15.1816,
+        "value.ranking.1.metric_psf_annual": 30.3631,
         "warnings": [
           "Greenway, Galleria are full-service gross (operating_expenses.type gross): the landlord pays the operating expenses, so expense_psf_annual is not charged to the tenant. If the tenant pays them, set type nnn, base_year or expense_stop.",
           "discount_rate_annual not given: the default 0.08 was used. The ranking can change with the rate; pass the tenant's own rate."
         ]
+      }
+    },
+    {
+      "name": "tenant perspective does not double-subtract ti_allowance_psf: turnkey $60/SF TI ($0 overage) is $30.00/SF/yr and beats $40/SF TI ($200k overage in tenant_upfront_costs)",
+      "input": {
+        "perspective": "tenant",
+        "discount_rate_annual": 0.08,
+        "proposals": [
+          {
+            "name": "Turnkey $60 TI ($0 overage)",
+            "schedule": {
+              "commencement_date": "2027-01-01",
+              "term_months": 60,
+              "area_sf": 10000,
+              "starting_rent_psf_annual": 30
+            },
+            "ti_allowance_psf": 60,
+            "tenant_upfront_costs": 0
+          },
+          {
+            "name": "$40 TI ($200k tenant overage)",
+            "schedule": {
+              "commencement_date": "2027-01-01",
+              "term_months": 60,
+              "area_sf": 10000,
+              "starting_rent_psf_annual": 30
+            },
+            "ti_allowance_psf": 40,
+            "tenant_upfront_costs": 200000
+          }
+        ]
+      },
+      "expect": {
+        "value.best": "Turnkey $60 TI ($0 overage)",
+        "value.ranking.0.name": "Turnkey $60 TI ($0 overage)",
+        "value.ranking.0.metric_psf_annual": 30,
+        "value.ranking.0.total_net": 1500000,
+        "value.ranking.1.name": "$40 TI ($200k tenant overage)",
+        "value.ranking.1.metric_psf_annual": 34.8341,
+        "value.ranking.1.total_net": 1700000
       }
     }
   ]

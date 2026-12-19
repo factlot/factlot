@@ -266,14 +266,14 @@ def tx_unequal_appraisal(raw: Any) -> Result:
             raw_factor = f
             factor_text = ("no percentage adjustments" if not pcts else
                            " × ".join(f"(1 + {a['label']} {fmt_num(a['value'])})" for a in pcts))
-        factor = t.step(f"{name}: percentage factor", round_(raw_factor, 6), factor_text)
-        if factor <= 0:
+        if raw_factor <= 0:
             raise CalcInputError(
-                f"{name}: the percentage adjustments total -100% or less (factor {fmt_num(factor)})",
+                f"{name}: the percentage adjustments total -100% or less (factor {fmt_num(raw_factor)})",
                 [{"path": f"comparables.{i}.adjustments",
                   "message": "percentage adjustments leave a factor of 0 or less"}])
-        after_percent = t.step(f"{name}: after percentages", round_(normalized * factor, 2),
-                               f"{fmt_money(normalized)} × {fmt_num(factor)}", "USD")
+        factor = t.step(f"{name}: percentage factor", round_(raw_factor, 6), factor_text)
+        after_percent = t.step(f"{name}: after percentages", round_(normalized * raw_factor, 2),
+                               f"{fmt_money(normalized)} × {fmt_num(raw_factor)}", "USD")
 
         amounts = 0.0
         psf = 0.0
@@ -383,7 +383,7 @@ def tx_unequal_appraisal(raw: Any) -> Result:
                        f'normalize_by "{key}" compares values per SF of that area. The 25% is a FactLot flag, not a '
                        "legal limit.")
 
-    return t.result("calc.tx_unequal_appraisal", 1, {
+    return t.result("calc.tx_unequal_appraisal", 2, {
         "disclaimer": EVIDENCE_NOTICE,
         "tax_year": inp["tax_year"],
         "normalize_by": by,

@@ -1,6 +1,6 @@
 {
   "calculator": "calc.lease_vs_own",
-  "version": 2,
+  "version": 3,
   "notes": "Expected values computed independently with Python decimal (40 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 4 dp for ratios), in a scratch script outside the repository; FactLot was not run to produce them. Loan balances use the closed-form level-payment formula with monthly payments; break-even residual solves the linear relation between sale price and own-case NPV.",
   "cases": [
     {
@@ -403,6 +403,38 @@
           "Pre-tax comparison: add the tax block to reflect rent deductibility versus interest and depreciation.",
           "The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount."
         ]
+      }
+    },
+    {
+      "name": "ultra-low nonzero loan rate (1e-9): cancellation-free debt service and remaining balance at horizon",
+      "input": {
+        "horizon_years": 2,
+        "discount_rate_annual": 0,
+        "lease": {
+          "rent": {
+            "type": "schedule",
+            "annual_rent": [100000, 100000]
+          }
+        },
+        "own": {
+          "purchase_price": 1200000,
+          "loan": {
+            "amount": 1200000,
+            "rate_annual": 1e-9,
+            "amortization_years": 10
+          },
+          "residual": {
+            "type": "value",
+            "amount": 1200000
+          }
+        }
+      },
+      "expect": {
+        "value.own.loan_balance_at_horizon": 960000,
+        "value.own.net_sale_proceeds": 240000,
+        "value.cash_flows.own.1.debt_service": 120000,
+        "value.cash_flows.own.1.principal": 120000,
+        "value.cash_flows.own.1.interest": 0
       }
     }
   ]

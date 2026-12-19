@@ -16,7 +16,7 @@ import { addDays, addMonths, daysBetween } from "./dates.ts";
 /** A residential concession, valued against the lease's monthly rent. */
 export const MultifamilyConcession = z.discriminatedUnion("type", [
   z
-    .object({
+    .strictObject({
       type: z.literal("weeks_free"),
       weeks: z
         .number()
@@ -29,7 +29,7 @@ export const MultifamilyConcession = z.discriminatedUnion("type", [
       "Weeks free: worth lease_rent × 12 ÷ 52 per week (a week of a year's rent).",
     ),
   z
-    .object({
+    .strictObject({
       type: z.literal("months_free"),
       months: z
         .number()
@@ -40,7 +40,7 @@ export const MultifamilyConcession = z.discriminatedUnion("type", [
     })
     .describe("Months free: worth lease_rent × months."),
   z
-    .object({
+    .strictObject({
       type: z.literal("amount"),
       amount: NonNegMoney.describe(
         "Total concession over the lease in USD, e.g. a $500 look-and-lease credit.",
@@ -80,7 +80,7 @@ export const UNIT_STATUSES = [
   "down",
 ] as const;
 
-export const MultifamilyUnit = z.object({
+export const MultifamilyUnit = z.strictObject({
   unit_id: z
     .string()
     .min(1)
@@ -125,7 +125,7 @@ export const MultifamilyUnit = z.object({
 });
 export type MultifamilyUnit = z.output<typeof MultifamilyUnit>;
 
-export const MultifamilySingleLease = z.object({
+export const MultifamilySingleLease = z.strictObject({
   lease_rent: LeaseRent,
   market_rent: MarketRent.optional().describe(
     "Market (asking) rent per month, USD, for the loss to lease. Optional.",
@@ -147,7 +147,7 @@ export const MultifamilySingleLease = z.object({
 });
 
 export const MultifamilyRentRollInput = z
-  .object({
+  .strictObject({
     as_of: IsoDate.optional().describe(
       "Rent roll date, YYYY-MM-DD. Required with units: leases that ended before it are month-to-month, and expirations are scheduled from it.",
     ),
@@ -182,6 +182,16 @@ export const MultifamilyRentRollInput = z
         path: ["as_of"],
         message: "as_of is required with units",
       });
+    if (
+      v.lease?.lease_start !== undefined &&
+      v.lease?.lease_end !== undefined &&
+      daysBetween(v.lease.lease_start, v.lease.lease_end) < 0
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["lease", "lease_end"],
+        message: "must be on or after lease_start",
+      });
     const seen = new Set<string>();
     v.units?.forEach((u, i) => {
       if (seen.has(u.unit_id))
@@ -199,6 +209,16 @@ export const MultifamilyRentRollInput = z
           code: "custom",
           path: ["units", i, "lease_rent"],
           message: `lease_rent is required for a unit with status ${u.status}`,
+        });
+      if (
+        u.lease_start !== undefined &&
+        u.lease_end !== undefined &&
+        daysBetween(u.lease_start, u.lease_end) < 0
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["units", i, "lease_end"],
+          message: "must be on or after lease_start",
         });
     });
   });
@@ -291,6 +311,19 @@ export interface MultifamilySingleLeaseResult {
 }
 
 /**
+ * Start of lease month k from `start` (k = 0 is `start`). When month k is shorter than `start`'s
+ * day-of-month (e.g. Feb 28 after a 31st or leap-day 29th start), the lease month ends on that
+ * shorter month's last day, so month k starts on the 1st of the following month (`addDays(a, 1)`).
+ */
+function monthBoundary(start: string, k: number): string {
+  if (k === 0) return start;
+  const a = addMonths(start, k);
+  return Number(a.slice(8, 10)) < Number(start.slice(8, 10))
+    ? addDays(a, 1)
+    : a;
+}
+
+/**
  * Lease term in months from start to end (inclusive): whole months from lease_start to the
  * day after lease_end, plus the remaining days ÷ the days in the next lease month.
  */
@@ -299,10 +332,12 @@ export function leaseTermMonths(start: string, end: string): number {
   if (daysBetween(start, after) < 1)
     throw new CalcInputError("lease_end must be on or after lease_start");
   let n = 0;
-  while (n < 1200 && daysBetween(addMonths(start, n + 1), after) >= 0) n++;
-  const from = addMonths(start, n);
+  while (n < 1200 && daysBetween(monthBoundary(start, n + 1), after) >= 0) n++;
+  const from = monthBoundary(start, n);
   const rem = daysBetween(from, after);
-  return rem === 0 ? n : n + rem / daysBetween(from, addMonths(start, n + 1));
+  return rem === 0
+    ? n
+    : n + rem / daysBetween(from, monthBoundary(start, n + 1));
 }
 
 interface LeaseTerms {
@@ -328,10 +363,14 @@ function bad(path: string, message: string): never {
 
 /** Concession value and straight-line amortisation for one lease (all USD per month, cents). */
 function amortise(l: LeaseTerms, path: string): Amortised {
+  if (
+    l.lease_start &&
+    l.lease_end &&
+    daysBetween(l.lease_start, l.lease_end) < 0
+  )
+    bad(`${path}.lease_end`, "must be on or after lease_start");
   let term: number | null = l.lease_term_months ?? null;
   if (term === null && l.lease_start && l.lease_end) {
-    if (daysBetween(l.lease_start, l.lease_end) < 0)
-      bad(`${path}.lease_end`, "must be on or after lease_start");
     term = leaseTermMonths(l.lease_start, l.lease_end);
   }
   const c = l.concession;
@@ -452,7 +491,18 @@ function singleLease(
     t.warn(
       `The lease term is ${term} months (not whole months); confirm the dates or give lease_term_months.`,
     );
-  return t.result("calc.multifamily_rent_roll", 1, {
+  if (
+    l.lease_term_months !== undefined &&
+    l.lease_start !== undefined &&
+    l.lease_end !== undefined
+  ) {
+    const dateTerm = leaseTermMonths(l.lease_start, l.lease_end);
+    if (Math.abs(l.lease_term_months - dateTerm) > 0.05)
+      t.warn(
+        `lease_term_months (${l.lease_term_months}) differs from the ${round(dateTerm, 4)}-month span of lease_start to lease_end; lease_term_months was used.`,
+      );
+  }
+  return t.result("calc.multifamily_rent_roll", 2, {
     mode: "single_lease",
     lease_rent: l.lease_rent,
     term_months: term,
@@ -704,6 +754,22 @@ export function multifamilyRentRoll(
     t.warn(
       "Some units have no sf; per-SF figures and average sf are null for the property or unit types missing it.",
     );
+  const mismatchedTerms = units
+    .filter(
+      (u) =>
+        (u.status === "occupied" || u.status === "notice") &&
+        u.lease_term_months !== undefined &&
+        u.lease_start !== undefined &&
+        u.lease_end !== undefined &&
+        Math.abs(
+          u.lease_term_months - leaseTermMonths(u.lease_start, u.lease_end),
+        ) > 0.05,
+    )
+    .map((u) => u.unit_id);
+  if (mismatchedTerms.length)
+    t.warn(
+      `Units ${mismatchedTerms.slice(0, 10).join(", ")}${mismatchedTerms.length > 10 ? ` and ${mismatchedTerms.length - 10} more` : ""} carry a lease_term_months that differs from lease_start..lease_end; lease_term_months was used.`,
+    );
   t.warn(
     "Economic occupancy here is effective lease rent ÷ gross potential rent, before delinquency, bad debt, and other income; it is not collections.",
   );
@@ -750,5 +816,5 @@ export function multifamilyRentRoll(
       effective_rent: r.effective_rent,
       lease_end: r.lease_end,
     }));
-  return t.result("calc.multifamily_rent_roll", 1, value);
+  return t.result("calc.multifamily_rent_roll", 2, value);
 }

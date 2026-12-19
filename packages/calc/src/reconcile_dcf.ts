@@ -112,7 +112,7 @@ const PARTS: Partial<Record<DcfLine, DcfLine[]>> = {
 };
 
 export const ReconcileTolerance = z
-  .object({
+  .strictObject({
     absolute: NonNegMoney.default(1).describe(
       "Largest difference, USD, still counted as agreeing (default 1.00).",
     ),
@@ -145,18 +145,18 @@ const DcfTolerance = ReconcileTolerance.extend({
 const Label = z.string().min(1).max(200);
 
 export const ReconcileDcfInput = z
-  .object({
+  .strictObject({
     dcf: DcfProFormaInput.describe(
       "The FactLot DCF input, exactly as calc_dcf_pro_forma takes it (the same rent roll and assumptions you entered in the other system).",
     ),
     other: z
-      .object({
+      .strictObject({
         system: Label.default("other system").describe(
           'Name of the system or file the lines come from, echoed in the result, e.g. "ARGUS export, Nov 2026" (free text).',
         ),
         lines: z
           .array(
-            z.object({
+            z.strictObject({
               label: Label.describe(
                 'Line name as the other system prints it, e.g. "Potential Base Rent". Compared ignoring case and punctuation, "&" read as "and".',
               ),
@@ -196,7 +196,7 @@ export const ReconcileDcfInput = z
       .describe("What the other system reported for the same property."),
     mapping: z
       .array(
-        z.object({
+        z.strictObject({
           label: Label.describe(
             "A label in other.lines (matched ignoring case and punctuation).",
           ),
@@ -1058,13 +1058,14 @@ export function reconcileDcf(raw: ReconcileDcfInput): CalcResult<ReconcileDcf> {
         "other.unlevered_irr is not compared: FactLot computes the unlevered IRR only when dcf.purchase_price is given.",
       );
     else {
-      const diff = round(dcf.unlevered_irr - o.unlevered_irr, 6);
+      const rawDiff = dcf.unlevered_irr - o.unlevered_irr;
+      const diff = round(rawDiff, 8);
       const r: ReconcileTotal = {
         item: "unlevered_irr",
         factlot: dcf.unlevered_irr,
         other: o.unlevered_irr,
         difference: diff,
-        within_tolerance: Math.abs(diff) <= input.tolerance.irr,
+        within_tolerance: round(Math.abs(rawDiff), 12) <= input.tolerance.irr,
         likely_causes: [],
       };
       if (!r.within_tolerance)
@@ -1099,7 +1100,7 @@ export function reconcileDcf(raw: ReconcileDcfInput): CalcResult<ReconcileDcf> {
     "Likely causes are hypotheses drawn from FactLot's own documented conventions, not findings about the other system: confirm each in that system's settings before relying on it. A tie-out shows where two models agree on these inputs; it does not show that either is right, and FactLot does not claim parity with ARGUS, Yardi or any other system.",
   );
 
-  return t.result("calc.reconcile_dcf", 1, {
+  return t.result("calc.reconcile_dcf", 2, {
     system,
     hold_years: H,
     all_within_tolerance: allOk,

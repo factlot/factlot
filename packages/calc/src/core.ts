@@ -106,6 +106,66 @@ export function nthRoot(c: number, n: number): number {
   return x;
 }
 
+/**
+ * Σ (1 + r)^j for j = 0 .. m − 1, i.e. ((1 + r)^m − 1) ÷ r, without catastrophic cancellation
+ * when |m × r| < 1e-3. Uses only IEEE-754 +, −, ×, ÷ and `powInt`, so SDKs stay bit-identical.
+ */
+export function geomSum(r: number, m: number): number {
+  if (!Number.isInteger(m) || m < 0)
+    throw new CalcInputError(`geomSum requires integer m ≥ 0, got ${m}`);
+  if (m === 0) return 0;
+  if (r === 0) return m;
+  if (Math.abs(m * r) < 1e-3) {
+    return (
+      m *
+      (1 +
+        ((m - 1) / 2) *
+          r *
+          (1 +
+            ((m - 2) / 3) *
+              r *
+              (1 +
+                ((m - 3) / 4) *
+                  r *
+                  (1 + ((m - 4) / 5) * r * (1 + ((m - 5) / 6) * r)))))
+    );
+  }
+  return (powInt(1 + r, m) - 1) / r;
+}
+
+/**
+ * Level payment per dollar of principal for integer n ≥ 1 periods at periodic rate r ≥ 0:
+ * r ÷ (1 − (1 + r)^−n) for r > 0 and 1 ÷ n for r = 0, without cancellation near r = 0.
+ */
+export function annuityRate(r: number, n: number): number {
+  if (!Number.isInteger(n) || n < 1)
+    throw new CalcInputError(`annuityRate requires integer n ≥ 1, got ${n}`);
+  if (r === 0) return 1 / n;
+  if (Math.abs(n * r) < 1e-3) return powInt(1 + r, n) / geomSum(r, n);
+  return r / (1 - powInt(1 + r, -n));
+}
+
+/**
+ * Fraction of principal remaining after k level payments out of n (0 ≤ k ≤ n) at periodic rate r:
+ * (1 − (1 + r)^−(n − k)) ÷ (1 − (1 + r)^−n), without cancellation near r = 0 or overflow at high n.
+ */
+export function remainingBalanceFactor(
+  r: number,
+  n: number,
+  k: number,
+): number {
+  if (!Number.isInteger(n) || n < 1 || !Number.isInteger(k))
+    throw new CalcInputError(
+      `remainingBalanceFactor requires integers n ≥ 1 and k, got ${n}, ${k}`,
+    );
+  if (k <= 0) return 1;
+  if (k >= n) return 0;
+  if (r === 0) return (n - k) / n;
+  if (Math.abs(n * r) < 1e-3)
+    return (powInt(1 + r, k) * geomSum(r, n - k)) / geomSum(r, n);
+  return (1 - powInt(1 + r, -(n - k))) / (1 - powInt(1 + r, -n));
+}
+
 /** Significant digits kept before rounding, as spreadsheets do, to strip binary noise. */
 export const ROUNDING_SIGNIFICANT_DIGITS = 15;
 

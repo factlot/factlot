@@ -17,6 +17,7 @@ import {
   percentageRent,
   rentSchedule,
   round,
+  rulePacks,
   walt,
 } from "./index.ts";
 
@@ -312,7 +313,9 @@ test("irr@2: a long series reports no spurious roots near -100%", () => {
   const r = irr({ cash_flows: flows });
   assert.equal(r.formula.version, 2);
   assert.ok(r.value.roots.every((x) => x > -0.9));
-  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.warnings, [
+    "Cash flows change sign 199 times (non-conventional series); only one IRR was found between -99.99% and 1000% per period, though additional roots may exist outside that range.",
+  ]);
 });
 
 test("debt sizing without stress or an existing loan keeps the v2 result shape", () => {
@@ -400,4 +403,51 @@ test("numbers in step formulas are rounded for reading; values are not", () => {
   const step = r.steps.find((s) => s.label === "Natural breakpoint");
   assert.equal(step?.formula, "$120,000.00 ÷ 6% × 0.073107");
   assert.equal(step?.value, round((120_000 / 0.06) * f, 2));
+});
+
+test("every calculator and rule rejects unknown top-level fields and non-object inputs", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const vecDir = path.resolve(
+    import.meta.dirname,
+    "../../../spec/vectors/calc",
+  );
+  for (const [name, c] of Object.entries(calculators)) {
+    const vec = JSON.parse(
+      fs.readFileSync(path.join(vecDir, `${name}.json`), "utf8"),
+    ) as {
+      cases: Array<{ input: Record<string, unknown>; expect_error?: boolean }>;
+    };
+    const valid = vec.cases.find((x) => !x.expect_error);
+    assert.ok(valid, `missing valid vector for ${name}`);
+    const run = c.run as (x: unknown) => unknown;
+    assert.throws(
+      () => run({ ...valid.input, __unknown_audit_field__: 1 }),
+      CalcInputError,
+      `calc.${name} accepted an unknown top-level field`,
+    );
+    assert.throws(
+      () => run(null),
+      CalcInputError,
+      `calc.${name} accepted null`,
+    );
+  }
+  for (const [rName, r] of Object.entries(rulePacks)) {
+    const runRule = r.run as (x: unknown) => unknown;
+    assert.throws(
+      () =>
+        runRule({
+          tax_year: 2026,
+          items: [{ id: "1", tax_year: 2026 }],
+          __unknown_audit_field__: 1,
+        }),
+      CalcInputError,
+      `rule ${rName} accepted an unknown top-level field`,
+    );
+    assert.throws(
+      () => runRule(null),
+      CalcInputError,
+      `rule ${rName} accepted null`,
+    );
+  }
 });

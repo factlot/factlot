@@ -144,7 +144,7 @@ test("calc tool returns value, trace, and computed provenance", async () => {
     steps: unknown[];
   };
   assert.equal(sc.value.max_loan, 9_750_000);
-  assert.equal(sc.provenance.formula, "calc.debt_sizing@3");
+  assert.equal(sc.provenance.formula, "calc.debt_sizing@4");
   assert.ok(sc.steps.length > 0);
   await client.close();
 });

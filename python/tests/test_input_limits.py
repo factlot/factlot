@@ -90,7 +90,10 @@ class NumericEdgeCases(unittest.TestCase):
         out = CALCULATORS["irr"][0]({"cash_flows": flows})
         self.assertEqual(out["formula"]["version"], 2)
         self.assertTrue(all(r > -0.9 for r in out["value"]["roots"]))
-        self.assertEqual(out["warnings"], [])
+        self.assertEqual(
+            out["warnings"],
+            ["Cash flows change sign 199 times (non-conventional series); only one IRR was found between -99.99% and 1000% per period, though additional roots may exist outside that range."],
+        )
 
     def test_npv_near_minus_100_percent_is_a_calc_input_error(self):
         self.assertEqual(error_of("calc_npv", {"cash_flows": [1, -1] * 100, "rate": -0.9999})["error"],
@@ -104,7 +107,13 @@ class NumericEdgeCases(unittest.TestCase):
     def test_zero_annual_constant_with_min_dscr(self):
         args = {"noi": 3713937.31, "value": 422703000.22, "rate_annual": 0.0, "amortization_years": 0,
                 "max_ltv": 0.541, "min_dscr": 1.06}
-        self.assertEqual(error_of("calc_debt_sizing", args)["error"], "CalcInputError")
+        out = factlot.run_tool("calc_debt_sizing", args)
+        self.assertEqual(out["value"]["binding_constraint"], "ltv")
+        self.assertIsNone(out["value"]["resulting"]["dscr"])
+        self.assertEqual(
+            error_of("calc_debt_sizing", {"noi": 3713937.31, "rate_annual": 0.0, "amortization_years": 0, "min_dscr": 1.06})["error"],
+            "CalcInputError",
+        )
 
 
 class NullsAsOmitted(unittest.TestCase):

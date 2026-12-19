@@ -4,7 +4,7 @@ import { CalcInputError, IsoDate, Trace, parseInput, round } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { daysBetween } from "./dates.ts";
 
-export const WaltInput = z.object({
+export const WaltInput = z.strictObject({
   as_of: IsoDate.describe("Date to measure remaining term from, YYYY-MM-DD."),
   weight_by: z
     .enum(["area", "rent"])
@@ -14,7 +14,7 @@ export const WaltInput = z.object({
     ),
   leases: z
     .array(
-      z.object({
+      z.strictObject({
         id: z
           .string()
           .max(200)

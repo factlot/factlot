@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   NonNegMoney,
   Trace,
+  annuityRate,
   fmtMoney,
   fmtNum,
   fmtPct,
@@ -27,7 +28,7 @@ export const DiscountConvention = z
     "Compounding convention for the discount rate. monthly (default): monthly rate = annual ÷ 12. semiannual: annual is a bond-equivalent yield, monthly rate = (1 + annual ÷ 2)^(1/6) − 1. Lenders differ; read the note.",
   );
 
-const YieldPoint = z.object({
+const YieldPoint = z.strictObject({
   months: z
     .number()
     .int()
@@ -41,7 +42,7 @@ const YieldPoint = z.object({
 });
 
 export const PrepaymentInput = z
-  .object({
+  .strictObject({
     balance: z
       .number()
       .finite()
@@ -72,7 +73,7 @@ export const PrepaymentInput = z
     prepayment: z
       .discriminatedUnion("type", [
         z
-          .object({
+          .strictObject({
             type: z.literal("yield_maintenance"),
             treasury_rate_annual: AnnualRate.describe(
               "Yield on the reference Treasury (usually the one maturing closest to the loan's maturity), e.g. 0.041.",
@@ -99,7 +100,7 @@ export const PrepaymentInput = z
           })
           .describe("Yield maintenance."),
         z
-          .object({
+          .strictObject({
             type: z.literal("step_down"),
             loan_month: z
               .number()
@@ -110,7 +111,7 @@ export const PrepaymentInput = z
               ),
             schedule: z
               .array(
-                z.object({
+                z.strictObject({
                   through_month: z
                     .number()
                     .int()
@@ -136,7 +137,7 @@ export const PrepaymentInput = z
           })
           .describe("Step-down (declining percentage) premium."),
         z
-          .object({
+          .strictObject({
             type: z.literal("fixed_pct"),
             pct: z
               .number()
@@ -147,7 +148,7 @@ export const PrepaymentInput = z
           })
           .describe("Flat percentage premium."),
         z
-          .object({
+          .strictObject({
             type: z.literal("defeasance"),
             replacement_yield: z
               .union([
@@ -188,6 +189,15 @@ export const PrepaymentInput = z
           "amortization_months must be 0 (interest-only) or at least remaining_term_months",
       });
     const p = v.prepayment;
+    if (
+      p.type === "yield_maintenance" &&
+      p.treasury_rate_annual + p.spread_annual >= 1
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["prepayment", "spread_annual"],
+        message: "treasury_rate_annual + spread_annual must be below 1",
+      });
     if (p.type === "step_down") {
       let last = 0;
       p.schedule.forEach((s, i) => {
@@ -252,8 +262,7 @@ export function prepaymentAndDefeasance(
   const i = input.note_rate_annual / 12;
   const A = input.amortization_months;
 
-  const payment =
-    A === 0 ? B * i : i === 0 ? B / A : (B * i) / (1 - powInt(1 + i, -A));
+  const payment = A === 0 ? B * i : B * annuityRate(i, A);
   const pmt = t.step(
     "Monthly payment",
     round(payment, 2),
@@ -436,7 +445,7 @@ export function prepaymentAndDefeasance(
     `${fmtMoney(premium)} ÷ ${fmtMoney(B)} = ${fmtPct(premium / B, 3)} of balance`,
   );
 
-  return t.result("calc.prepayment_and_defeasance", 1, {
+  return t.result("calc.prepayment_and_defeasance", 2, {
     prepayment_type: p.type,
     monthly_payment: pmt,
     balloon_at_maturity: balloon,

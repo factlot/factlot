@@ -40,8 +40,27 @@ test("tenant perspective ranks by effective occupancy cost, including NNN expens
   assert.deepEqual(
     r.value.ranking.map((p) => [p.name, p.metric_psf_annual, p.total_net]),
     [
-      ["Tower A", 25.2203, 685_348.69],
-      ["Park B", 30.558, 1_185_993.82],
+      ["Tower A", 34.8885, 885_348.69],
+      ["Park B", 41.7058, 1_485_993.82],
+    ],
+  );
+  // Changing ti_allowance_psf alone does not reduce tenant cash occupancy cost (buildout overage lives in tenant_upfront_costs).
+  const withoutTi = compareProposals({
+    proposals: [
+      { ...B, ti_allowance_psf: 0 },
+      { ...A, ti_allowance_psf: 0 },
+    ],
+    discount_rate_annual: 0.08,
+  });
+  assert.deepEqual(
+    withoutTi.value.ranking.map((p) => [
+      p.name,
+      p.metric_psf_annual,
+      p.total_net,
+    ]),
+    [
+      ["Tower A", 34.8885, 885_348.69],
+      ["Park B", 41.7058, 1_485_993.82],
     ],
   );
 });

@@ -32,7 +32,9 @@
     <code>reference × (1 + rate × years_elapsed)</code>, and
     <code>year_over_year</code> is <code>reference × (1 + rate)</code>, where
     the reference is the prior year's capped amount. The capped amount is
-    <code>min(controllable share, limit)</code>. Uncontrollable lines are never
+    <code>min(controllable share, limit)</code> (or
+    <code>min(controllable share + controllable admin fee, limit)</code> when
+    <code>admin_fee.capped</code> is true). Uncontrollable lines are never
     capped.
   </li>
   <li>

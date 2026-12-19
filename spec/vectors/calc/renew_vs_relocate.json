@@ -372,6 +372,32 @@
           "Relocating costs more than renewing even at a $0/SF starting rent (its one-time costs alone exceed the renewal's NPV); the negative break-even relocation rent is not achievable."
         ]
       }
+    },
+    {
+      "name": "negative fixed_psf step-down driving rent below zero is an input error",
+      "input": {
+        "horizon_months": 36,
+        "renew": {
+          "schedule": {
+            "commencement_date": "2027-01-01",
+            "area_sf": 1200,
+            "starting_rent_psf_annual": 20,
+            "escalation": {
+              "type": "fixed_psf",
+              "amount": -15,
+              "every_months": 12
+            }
+          }
+        },
+        "relocate": {
+          "schedule": {
+            "commencement_date": "2027-01-01",
+            "area_sf": 1200,
+            "starting_rent_psf_annual": 20
+          }
+        }
+      },
+      "expect_error": true
     }
   ]
 }

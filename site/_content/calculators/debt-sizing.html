@@ -17,7 +17,10 @@
   <code>r = rate_annual ÷ 12</code> and
   <code>n = amortization_years × 12</code>. At a zero rate the constant is
   <code>12 ÷ n</code>. When <code>amortization_years</code> is 0 the loan is
-  interest-only and <code>k = rate_annual</code>.
+  interest-only and <code>k = rate_annual</code> (at 0% interest-only, annual
+  debt service is $0, so <code>min_dscr</code> does not constrain the loan when
+  paired with <code>max_ltv</code> or <code>min_debt_yield</code> and
+  <code>resulting.dscr</code> is null).
 </p>
 <p>Each supplied test gives a loan amount:</p>
 <ul>

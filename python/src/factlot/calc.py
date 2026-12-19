@@ -14,6 +14,7 @@ from typing import Any, Callable
 from ._core import (
     CalcInputError,
     Trace,
+    annuity_rate,
     array,
     boolean,
     enum,
@@ -31,8 +32,10 @@ from ._core import (
     obj,
     pow_int,
     reduce_noise,
+    remaining_balance_factor,
     round_,
     sign,
+    strict,
     string,
 )
 from .dates import add_days, add_months, days_between
@@ -81,23 +84,41 @@ def _unit_warning(unit: str | None) -> str | None:
 
 def _schedule_input(raw: Any, path: str = "") -> dict[str, Any]:
     d = obj(raw, path)
-    esc_raw = d.get("escalation") or {"type": "none"}
+    strict(
+        d,
+        (
+            "commencement_date",
+            "term_months",
+            "area_sf",
+            "starting_rent_psf_annual",
+            "escalation",
+            "abated_months",
+            "round_rate_to_cents",
+            "include_monthly",
+            "unit",
+        ),
+        path,
+    )
+    esc_raw = d["escalation"] if "escalation" in d else {"type": "none"}
     esc_path = join(path, "escalation")
     esc = obj(esc_raw, esc_path)
     kind = enum(esc, "type", ("none", "percent", "fixed_psf"), esc_path)
     if kind == "percent":
+        strict(esc, ("type", "rate", "every_months"), esc_path)
         esc = {
             "type": kind,
             "rate": number(esc, "rate", esc_path, gt=-1, lt=10),
             "every_months": number(esc, "every_months", esc_path, default=12, integer=True, gt=0),
         }
     elif kind == "fixed_psf":
+        strict(esc, ("type", "amount", "every_months"), esc_path)
         esc = {
             "type": kind,
             "amount": number(esc, "amount", esc_path),
             "every_months": number(esc, "every_months", esc_path, default=12, integer=True, gt=0),
         }
     else:
+        strict(esc, ("type",), esc_path)
         esc = {"type": "none"}
     abated = array(d, "abated_months", path, default=[], max_len=1200)
     for i, m in enumerate(abated):
@@ -138,11 +159,18 @@ def _build_months(s: dict[str, Any], t: Trace | None = None) -> list[dict[str, A
             t.step("Escalation", f"{fmt_pct(esc['rate'])} compounding every {esc['every_months']} months",
                    "rate_k = starting_rate × (1 + r)^k")
         elif esc["type"] == "fixed_psf":
-            t.step("Escalation", f"+${fmt_num(esc['amount'])}/{_unit_labels(s['unit'])[1]}/yr every {esc['every_months']} months",
+            pfx = "−$" if esc["amount"] < 0 else "+$"
+            t.step("Escalation", f"{pfx}{fmt_num(abs(esc['amount']))}/{_unit_labels(s['unit'])[1]}/yr every {esc['every_months']} months",
                    "rate_k = starting_rate + amount × k")
     months = []
     for m in range(1, s["term_months"] + 1):
         rate = rate_for(m)
+        if rate < 0:
+            per = _unit_labels(s["unit"])[1]
+            raise CalcInputError(
+                f"invalid input: escalation.amount: base rent becomes negative in month {m} ({js_number_str(round_(rate, 4))}/{per}/yr)",
+                [{"path": "escalation.amount", "message": f"base rent becomes negative in month {m}"}],
+            )
         scheduled = round_(rate * s["area_sf"] / 12, 2)
         is_abated = m in abated
         months.append({
@@ -231,7 +259,10 @@ def _money(d: dict[str, Any], key: str, path: str = "", default: float = 0) -> f
 
 def net_effective_rent(raw: Any) -> Result:
     d = obj(raw)
-    s = _schedule_input(d.get("schedule"), "schedule")
+    strict(d, ("schedule", "ti_allowance_psf", "leasing_commissions", "other_concessions", "discount_rate_annual"))
+    if "schedule" not in d:
+        fail("schedule", "required")
+    s = _schedule_input(d["schedule"], "schedule")
     ti_psf = _money(d, "ti_allowance_psf")
     lc = _money(d, "leasing_commissions")
     other = _money(d, "other_concessions")
@@ -262,6 +293,12 @@ def net_effective_rent(raw: Any) -> Result:
                   "((PV rent − costs) ÷ Σ(1+r)^−t) × 12 ÷ area", rate_unit)
     if disc == 0:
         t.warn("discount_rate_annual is 0, so discounted NER equals straight-line NER.")
+    if ner < 0 or dner < 0:
+        t.warn(
+            "Landlord costs exceed the present value of rent (discounted NER is negative while straight-line NER is positive); front-loaded costs outweigh deferred rent at this discount rate."
+            if ner * dner < 0
+            else "Landlord costs exceed rent over the term, so net effective rent is negative."
+        )
     _warn_mid_month(s["commencement_date"], t)
     unit_note = _unit_warning(s["unit"])
     if unit_note:
@@ -295,9 +332,12 @@ def _mf_concession(raw: Any, path: str) -> dict[str, Any] | None:
     c = obj(raw, path)
     kind = enum(c, "type", ("weeks_free", "months_free", "amount"), path)
     if kind == "weeks_free":
+        strict(c, ("type", "weeks"), path)
         return {"type": kind, "weeks": number(c, "weeks", path, gt=0, le=104)}
     if kind == "months_free":
+        strict(c, ("type", "months"), path)
         return {"type": kind, "months": number(c, "months", path, gt=0, le=24)}
+    strict(c, ("type", "amount"), path)
     return {"type": kind, "amount": number(c, "amount", path, ge=0)}
 
 
@@ -310,24 +350,31 @@ def _mf_lease_terms(d: dict[str, Any], path: str) -> dict[str, Any]:
     }
 
 
+def _month_boundary(start: str, k: int) -> str:
+    if k == 0:
+        return start
+    a = add_months(start, k)
+    return add_days(a, 1) if int(a[8:10]) < int(start[8:10]) else a
+
+
 def lease_term_months(start: str, end: str) -> float:
     """Whole months from start to the day after end, plus remaining days ÷ days in the next lease month."""
     after = add_days(end, 1)
     if days_between(start, after) < 1:
         raise CalcInputError("lease_end must be on or after lease_start")
     n = 0
-    while n < 1200 and days_between(add_months(start, n + 1), after) >= 0:
+    while n < 1200 and days_between(_month_boundary(start, n + 1), after) >= 0:
         n += 1
-    frm = add_months(start, n)
+    frm = _month_boundary(start, n)
     rem = days_between(frm, after)
-    return n if rem == 0 else n + rem / days_between(frm, add_months(start, n + 1))
+    return n if rem == 0 else n + rem / days_between(frm, _month_boundary(start, n + 1))
 
 
 def _mf_amortise(lease_rent: float, l: dict[str, Any], path: str) -> dict[str, Any]:
+    if l["lease_start"] and l["lease_end"] and days_between(l["lease_start"], l["lease_end"]) < 0:
+        fail(join(path, "lease_end"), "must be on or after lease_start")
     term = l["lease_term_months"]
     if term is None and l["lease_start"] and l["lease_end"]:
-        if days_between(l["lease_start"], l["lease_end"]) < 0:
-            fail(join(path, "lease_end"), "must be on or after lease_start")
         term = lease_term_months(l["lease_start"], l["lease_end"])
     c = l["concession"]
     if not c:
@@ -361,10 +408,13 @@ def _mf_avg(total: float, n: int) -> float | None:
 
 def _mf_single_lease(d: dict[str, Any]) -> Result:
     p = "lease"
+    strict(d, ("lease_rent", "market_rent", "sf", "lease_start", "lease_end", "lease_term_months", "concession"), p)
     lease_rent = number(d, "lease_rent", p, ge=0)
     market = number(d, "market_rent", p, optional=True, ge=0)
     sf = number(d, "sf", p, optional=True, gt=0)
     terms = _mf_lease_terms(d, p)
+    if terms["lease_start"] is not None and terms["lease_end"] is not None and days_between(terms["lease_start"], terms["lease_end"]) < 0:
+        fail("lease.lease_end", "must be on or after lease_start")
     if terms["lease_term_months"] is None and (terms["lease_start"] is None or terms["lease_end"] is None):
         fail("lease.lease_term_months", "give lease_term_months, or lease_start and lease_end")
     t = Trace()
@@ -388,7 +438,12 @@ def _mf_single_lease(d: dict[str, Any]) -> Result:
                "resident pays nothing, so a cash view of those months differs.")
     if exact != math.floor(exact):
         t.warn(f"The lease term is {js_number_str(term)} months (not whole months); confirm the dates or give lease_term_months.")
-    return t.result("calc.multifamily_rent_roll", 1, {
+    if terms["lease_term_months"] is not None and terms["lease_start"] is not None and terms["lease_end"] is not None:
+        date_term = lease_term_months(terms["lease_start"], terms["lease_end"])
+        if abs(terms["lease_term_months"] - date_term) > 0.05:
+            t.warn(f"lease_term_months ({js_number_str(terms['lease_term_months'])}) differs from the "
+                   f"{js_number_str(round_(date_term, 4))}-month span of lease_start to lease_end; lease_term_months was used.")
+    return t.result("calc.multifamily_rent_roll", 2, {
         "mode": "single_lease",
         "lease_rent": lease_rent,
         "term_months": term,
@@ -403,6 +458,7 @@ def _mf_single_lease(d: dict[str, Any]) -> Result:
 
 def multifamily_rent_roll(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("as_of", "units", "lease", "include_units"))
     as_of = _opt_date(d, "as_of", "")
     include_units = boolean(d, "include_units", default=False)
     has_units, has_lease = d.get("units") is not None, d.get("lease") is not None
@@ -417,6 +473,23 @@ def multifamily_rent_roll(raw: Any) -> Result:
     for i, u_raw in enumerate(array(d, "units", min_len=1, max_len=5000)):
         p = join("units", i)
         u = obj(u_raw, p)
+        strict(
+            u,
+            (
+                "unit_id",
+                "unit_type",
+                "bedrooms",
+                "sf",
+                "status",
+                "market_rent",
+                "lease_rent",
+                "lease_start",
+                "lease_end",
+                "lease_term_months",
+                "concession",
+            ),
+            p,
+        )
         unit = {
             "unit_id": string(u, "unit_id", p, min_len=1, max_len=100),
             "unit_type": string(u, "unit_type", p, optional=True, min_len=1, max_len=100),
@@ -432,6 +505,8 @@ def multifamily_rent_roll(raw: Any) -> Result:
         seen.add(unit["unit_id"])
         if unit["status"] in ("occupied", "notice") and unit["lease_rent"] is None:
             fail(join(p, "lease_rent"), f"lease_rent is required for a unit with status {unit['status']}")
+        if unit["lease_start"] is not None and unit["lease_end"] is not None and days_between(unit["lease_start"], unit["lease_end"]) < 0:
+            fail(join(p, "lease_end"), "must be on or after lease_start")
         units.append(unit)
 
     t = Trace()
@@ -565,6 +640,19 @@ def multifamily_rent_roll(raw: Any) -> Result:
                "market_rent is current.")
     if any(r["sf"] is None for r in rows):
         t.warn("Some units have no sf; per-SF figures and average sf are null for the property or unit types missing it.")
+    mismatched = [
+        u["unit_id"]
+        for u in units
+        if u["status"] in ("occupied", "notice")
+        and u["lease_term_months"] is not None
+        and u["lease_start"] is not None
+        and u["lease_end"] is not None
+        and abs(u["lease_term_months"] - lease_term_months(u["lease_start"], u["lease_end"])) > 0.05
+    ]
+    if mismatched:
+        more = f" and {len(mismatched) - 10} more" if len(mismatched) > 10 else ""
+        t.warn(f"Units {', '.join(mismatched[:10])}{more} carry a lease_term_months that differs from lease_start..lease_end; "
+               "lease_term_months was used.")
     t.warn("Economic occupancy here is effective lease rent ÷ gross potential rent, before delinquency, bad debt, and other "
            "income; it is not collections.")
     value: dict[str, Any] = {
@@ -594,7 +682,7 @@ def multifamily_rent_roll(raw: Any) -> Result:
     }
     if include_units:
         value["units"] = [{k: v for k, v in r.items() if k != "sf"} for r in rows]
-    return t.result("calc.multifamily_rent_roll", 1, value)
+    return t.result("calc.multifamily_rent_roll", 2, value)
 
 
 # --- CAM ----------------------------------------------------------------------------------
@@ -608,6 +696,7 @@ def _occupancy_fraction(d: dict[str, Any], year: int, t: Trace) -> float:
     if d.get("occupancy") is None:
         return 1
     o = obj(d["occupancy"], "occupancy")
+    strict(o, ("move_in_date", "move_out_date", "period_start_date", "period_end_date"), "occupancy")
     dates = {k: iso_date(o, k, "occupancy") if o.get(k) is not None else None
              for k in ("move_in_date", "move_out_date", "period_start_date", "period_end_date")}
     start = dates["period_start_date"] or f"{year:04d}-01-01"
@@ -616,12 +705,14 @@ def _occupancy_fraction(d: dict[str, Any], year: int, t: Trace) -> float:
     to = dates["move_out_date"] or end
     period_days = days_between(start, end) + 1
     if period_days < 1:
-        fail("occupancy.period_end_date", "must be on or after period_start_date")
+        if dates["period_end_date"] is not None:
+            fail("occupancy.period_end_date", "must be on or after period_start_date")
+        fail("occupancy.period_start_date", f"must not be after {end} when period_end_date is omitted")
     if period_days > 366:
         fail("occupancy.period_end_date", "the period is longer than 366 days")
-    if days_between(start, frm) < 0:
+    if days_between(start, frm) < 0 or days_between(frm, end) < 0:
         fail("occupancy.move_in_date", "must be within the reconciliation period")
-    if days_between(to, end) < 0:
+    if days_between(to, end) < 0 or days_between(start, to) < 0:
         fail("occupancy.move_out_date", "must be within the reconciliation period")
     occupied = days_between(frm, to) + 1
     if occupied < 1:
@@ -672,12 +763,17 @@ def _cam_default_warnings(raw: dict[str, Any], expenses: list[dict[str, Any]], c
 
 def cam_reconciliation(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        ("year", "pro_rata_share", "expenses", "gross_up", "structure", "cap", "admin_fee", "occupancy", "estimates_paid"),
+    )
     year = number(d, "year", integer=True, ge=1900, le=2200)
     share = number(d, "pro_rata_share", gt=0, le=1)
     expenses = []
     for i, e in enumerate(array(d, "expenses", min_len=1, max_len=1000)):
         p = join("expenses", i)
         e = obj(e, p)
+        strict(e, ("category", "amount", "controllable", "recoverable", "variable", "admin_fee_applies"), p)
         expenses.append({
             "category": string(e, "category", p, min_len=1, max_len=200),
             "amount": number(e, "amount", p, ge=0),
@@ -689,13 +785,21 @@ def cam_reconciliation(raw: Any) -> Result:
     gross_up = None
     if d.get("gross_up") is not None:
         g = obj(d["gross_up"], "gross_up")
+        strict(g, ("actual_occupancy", "target_occupancy"), "gross_up")
         gross_up = (number(g, "actual_occupancy", "gross_up", gt=0, le=1),
                     number(g, "target_occupancy", "gross_up", default=0.95, gt=0, le=1))
-    st = obj(d.get("structure") or {"type": "net"}, "structure")
+    st = obj(d["structure"] if "structure" in d else {"type": "net"}, "structure")
     st_type = enum(st, "type", ("net", "base_year", "expense_stop"), "structure")
+    if st_type == "net":
+        strict(st, ("type",), "structure")
+    elif st_type == "base_year":
+        strict(st, ("type", "base_year_expenses"), "structure")
+    else:
+        strict(st, ("type", "stop_amount"), "structure")
     cap = None
     if d.get("cap") is not None:
         c = obj(d["cap"], "cap")
+        strict(c, ("method", "rate", "reference_amount", "years_elapsed"), "cap")
         cap = {
             "method": enum(c, "method", CAP_METHODS, "cap"),
             "rate": number(c, "rate", "cap", ge=0, lt=10),
@@ -705,6 +809,7 @@ def cam_reconciliation(raw: Any) -> Result:
     fee = None
     if d.get("admin_fee") is not None:
         a = obj(d["admin_fee"], "admin_fee")
+        strict(a, ("rate", "applied", "capped"), "admin_fee")
         fee = {
             "rate": number(a, "rate", "admin_fee", ge=0, lt=10),
             "applied": enum(a, "applied", ("before_cap", "after_cap"), "admin_fee", default="after_cap"),
@@ -880,12 +985,10 @@ def _batch_tenant_input(d: dict[str, Any], tenant: dict[str, Any], as_sent: bool
         lines.append(line)
     out: dict[str, Any] = {
         "year": d["year"],
-        "pro_rata_share": tenant["raw"].get("pro_rata_share"),
         "expenses": lines,
-        "estimates_paid": tenant["raw"].get("estimates_paid"),
     }
-    for key in ("structure", "cap", "admin_fee", "occupancy"):
-        if tenant["raw"].get(key) is not None:
+    for key in ("pro_rata_share", "estimates_paid", "structure", "cap", "admin_fee", "occupancy"):
+        if key in tenant["raw"]:
             out[key] = tenant["raw"][key]
     if d.get("gross_up") is not None:
         out["gross_up"] = sent["gross_up"] if as_sent else d["gross_up"]
@@ -895,11 +998,13 @@ def _batch_tenant_input(d: dict[str, Any], tenant: dict[str, Any], as_sent: bool
 def _cam_batch_parse(raw: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """The batch input as ``(base, tenants)``: the pool with defaults applied, and each tenant with its raw entry."""
     d = obj(raw)
+    strict(d, ("year", "expenses", "gross_up", "tenants"))
     year = number(d, "year", integer=True, ge=1900, le=2200)
     expenses = []
     for i, e in enumerate(array(d, "expenses", min_len=1, max_len=1000)):
         p = join("expenses", i)
         e = obj(e, p)
+        strict(e, ("category", "amount", "controllable", "recoverable", "variable", "admin_fee_applies"), p)
         expenses.append({
             "category": string(e, "category", p, min_len=1, max_len=200),
             "amount": number(e, "amount", p, ge=0),
@@ -911,6 +1016,7 @@ def _cam_batch_parse(raw: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     gross_up = None
     if d.get("gross_up") is not None:
         g = obj(d["gross_up"], "gross_up")
+        strict(g, ("actual_occupancy", "target_occupancy"), "gross_up")
         gross_up = {"actual_occupancy": number(g, "actual_occupancy", "gross_up", gt=0, le=1),
                     "target_occupancy": number(g, "target_occupancy", "gross_up", default=0.95, gt=0, le=1)}
     categories = {e["category"] for e in expenses}
@@ -919,6 +1025,21 @@ def _cam_batch_parse(raw: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     for i, t_raw in enumerate(array(d, "tenants", min_len=1, max_len=500)):
         p = join("tenants", i)
         tr = obj(t_raw, p)
+        strict(
+            tr,
+            (
+                "name",
+                "pro_rata_share",
+                "structure",
+                "cap",
+                "admin_fee",
+                "occupancy",
+                "estimates_paid",
+                "excluded_categories",
+                "admin_fee_excluded_categories",
+            ),
+            p,
+        )
         name = string(tr, "name", p, min_len=1, max_len=200)
         if name in names:
             fail(join(p, "name"), f"duplicate tenant name \"{name}\"")
@@ -1043,6 +1164,20 @@ CAPEX_ASSUMPTIONS = ("cost", "amortization_period", "interest", "method", "cost_
 
 def capex_recovery(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        (
+            "cost",
+            "amortization_years",
+            "period_basis",
+            "method",
+            "interest_rate_annual",
+            "first_year",
+            "cost_savings_cap",
+            "tenants",
+            "clauses",
+        ),
+    )
     cost_in = number(d, "cost", gt=0)
     n = number(d, "amortization_years", integer=True, ge=1, le=100)
     basis_kind = enum(d, "period_basis", ("useful_life", "lease_specified"), default="useful_life")
@@ -1052,6 +1187,7 @@ def capex_recovery(raw: Any) -> Result:
     cap = None
     if d.get("cost_savings_cap") is not None:
         c = obj(d["cost_savings_cap"], "cost_savings_cap")
+        strict(c, ("annual_savings", "savings_by_year", "carry_forward"), "cost_savings_cap")
         annual = number(c, "annual_savings", "cost_savings_cap", optional=True, ge=0)
         by_year = None
         if c.get("savings_by_year") is not None:
@@ -1070,14 +1206,21 @@ def capex_recovery(raw: Any) -> Result:
         for i, x in enumerate(array(d, "tenants", min_len=1, max_len=1000)):
             p = join("tenants", i)
             x = obj(x, p)
+            strict(x, ("name", "pro_rata_share", "remaining_lease_years", "clause"), p)
             name = string(x, "name", p, min_len=1, max_len=200)
             if name in names:
                 fail(join(p, "name"), f"duplicate tenant name \"{name}\"")
             names.add(name)
-            tenants.append({"name": name, "pro_rata_share": number(x, "pro_rata_share", p, gt=0, le=1)})
+            tenants.append({
+                "name": name,
+                "pro_rata_share": number(x, "pro_rata_share", p, gt=0, le=1),
+                "remaining_lease_years": number(x, "remaining_lease_years", p, optional=True, integer=True, ge=0, le=100),
+                "clause": string(x, "clause", p, optional=True, min_len=1, max_len=500),
+            })
     clauses: dict[str, Any] = {}
     if d.get("clauses") is not None:
         cl = obj(d["clauses"], "clauses")
+        strict(cl, CAPEX_ASSUMPTIONS, "clauses")
         clauses = {k: string(cl, k, "clauses", optional=True, min_len=1, max_len=500) for k in CAPEX_ASSUMPTIONS}
 
     t = Trace()
@@ -1092,22 +1235,34 @@ def capex_recovery(raw: Any) -> Result:
            if method == "straight_line" else
            "level payment: payment = cost × r ÷ (1 − (1 + r)^−years); interest = rate × balance at the start of the year; "
            "principal = payment − interest")
+    raw_payment = cost * annuity_rate(r, n) if level else cost / n
     if level:
-        payment = t.step("Level annual payment", round_(cost * r / (1 - pow_int(1 + r, -n)), 2),
+        payment = t.step("Level annual payment", round_(raw_payment, 2),
                          f"{fmt_money(cost)} × {js_number_str(r)} ÷ (1 − (1 + {js_number_str(r)})^−{n})", "USD")
     else:
-        payment = t.step("Annual principal", round_(cost / n, 2),
+        payment = t.step("Annual principal", round_(raw_payment, 2),
                          f"{fmt_money(cost)} ÷ {n} years"
                          + (" (no interest, so level payment equals straight-line)" if method == "level_payment" else ""),
                          "USD")
     schedule = []
     balance = cost
     carry = 0.0
+    prev_cum_payment = 0.0
     for k in range(1, n + 1):
         opening = balance
-        interest = round_(opening * r, 2)
-        principal = opening if k == n else min(round_(payment - interest, 2) if level else payment, opening)
-        amortization = round_(principal + interest, 2)
+        if level:
+            closing = round_(cost * remaining_balance_factor(r, n, k), 2)
+            principal = round_(opening - closing, 2)
+            cum_payment = round_(k * raw_payment, 2)
+            amortization = round_(cum_payment - prev_cum_payment, 2)
+            prev_cum_payment = cum_payment
+            interest = round_(amortization - principal, 2)
+            balance = closing
+        else:
+            interest = round_(opening * r, 2)
+            principal = opening if k == n else min(payment, opening)
+            amortization = round_(principal + interest, 2)
+            balance = round_(opening - principal, 2)
         if cap is None:
             savings = None
         elif cap["annual_savings"] is not None:
@@ -1118,7 +1273,6 @@ def capex_recovery(raw: Any) -> Result:
         recoverable = eligible if savings is None else round_(min(eligible, savings), 2)
         excess = round_(eligible - recoverable, 2)
         carry = excess if cap and cap["carry_forward"] and k < n else 0
-        balance = round_(opening - principal, 2)
         schedule.append({
             "year_index": k,
             "year": None if first_year is None else first_year + k - 1,
@@ -1149,10 +1303,22 @@ def capex_recovery(raw: Any) -> Result:
                          f"{fmt_money(total_amortization)} − {fmt_money(total_recoverable)}", "USD")
     tenant_rows = []
     for x in tenants or []:
-        by_year = [round_(y["recoverable"] * x["pro_rata_share"], 2) for y in schedule]
+        rem_yrs = x["remaining_lease_years"]
+        by_year = [
+            0 if (rem_yrs is not None and y["year_index"] > rem_yrs)
+            else round_(y["recoverable"] * x["pro_rata_share"], 2)
+            for y in schedule
+        ]
         sum_t = round_(_sum(by_year), 2)
-        t.step(f"Tenant {x['name']}", sum_t, f"recoverable each year × {js_number_str(x['pro_rata_share'])}, rounded to cents", "USD")
-        tenant_rows.append({"name": x["name"], "pro_rata_share": x["pro_rata_share"], "by_year": by_year, "total": sum_t})
+        rem_note = f" (years 1..{rem_yrs})" if rem_yrs is not None else ""
+        t.step(f"Tenant {x['name']}", sum_t,
+               f"recoverable each year × {js_number_str(x['pro_rata_share'])}{rem_note}, rounded to cents", "USD")
+        row_t: dict[str, Any] = {"name": x["name"], "pro_rata_share": x["pro_rata_share"], "by_year": by_year, "total": sum_t}
+        if rem_yrs is not None:
+            row_t["remaining_lease_years"] = rem_yrs
+        if x["clause"] is not None:
+            row_t["clause"] = x["clause"]
+        tenant_rows.append(row_t)
     if tenants is not None and round_(share_sum, 9) < 1:
         t.step("Landlord-retained share", round_(1 - share_sum, 6), "1 − Σ tenant pro rata shares")
 
@@ -1179,9 +1345,10 @@ def capex_recovery(raw: Any) -> Result:
 
     t.warn("Recovery assumes the lease passes this capital expenditure through; many leases allow only capital items that "
            "cut operating costs or are required by law, and only their annual amortized portion. Confirm the clause.")
+    all_tenants_cited = tenants is not None and all(x["clause"] is not None for x in tenants)
     uncited = [a["assumption"] for a in assumptions if a["clause"] is None
                and (a["assumption"] != "cost_savings_cap" or cap is not None)
-               and (a["assumption"] != "pro_rata_share" or tenants is not None)]
+               and (a["assumption"] != "pro_rata_share" or (tenants is not None and not all_tenants_cited))]
     if uncited:
         t.warn(f"No lease clause cited for {', '.join(uncited)}; give clauses so each assumption can be checked against the "
                "lease.")
@@ -1195,7 +1362,7 @@ def capex_recovery(raw: Any) -> Result:
         t.warn(f"The cost-savings cap disallows {fmt_money(unrecovered)} of the amortized cost"
                + (" (carried forward but not recovered by the end of the period)" if cap and cap["carry_forward"] else "")
                + "; savings must be demonstrated as the lease requires.")
-    return t.result("calc.capex_recovery", 1, {
+    return t.result("calc.capex_recovery", 2, {
         "method": method,
         "annual_payment": payment,
         "schedule": schedule,
@@ -1218,7 +1385,7 @@ def annual_constant(rate_annual: float, amortization_years: int) -> float:
         return rate_annual
     n = amortization_years * 12
     r = rate_annual / 12
-    return 12 / n if r == 0 else (12 * r) / (1 - pow_int(1 + r, -n))
+    return 12 * annuity_rate(r, n)
 
 
 def _size_loan(noi: float, value: float | None, rate: float, amort: int, max_ltv: float | None,
@@ -1228,10 +1395,23 @@ def _size_loan(noi: float, value: float | None, rate: float, amort: int, max_ltv
     loans: dict[str, float] = {}
     if max_ltv is not None and value is not None:
         loans["ltv"] = value * max_ltv
+    dscr_skipped = False
     if min_dscr is not None:
-        loans["dscr"] = ieee_div(noi / min_dscr, k)
+        if k > 0:
+            loans["dscr"] = (noi / min_dscr) / k
+        else:
+            dscr_skipped = True
     if min_dy is not None:
         loans["debt_yield"] = noi / min_dy
+    if not loans:
+        return {
+            "k": k,
+            "loans": loans,
+            "binding": "dscr",
+            "min_loan": math.inf,
+            "loan": math.inf,
+            "dscr_skipped": dscr_skipped,
+        }
     binding, min_loan = None, math.inf
     for c, v in loans.items():
         if binding is None or v < min_loan:
@@ -1239,7 +1419,7 @@ def _size_loan(noi: float, value: float | None, rate: float, amort: int, max_ltv
     # Floor after reducing to 15 significant digits, so binary noise such as
     # 0.57 * 10_000_000 == 5699999.999999999 does not cost a whole increment.
     loan = math.floor(reduce_noise(min_loan / step)) * step if 0 < min_loan < math.inf else min_loan
-    return {"k": k, "loans": loans, "binding": binding, "min_loan": min_loan, "loan": loan}
+    return {"k": k, "loans": loans, "binding": binding, "min_loan": min_loan, "loan": loan, "dscr_skipped": dscr_skipped}
 
 
 def _shocks(st: dict[str, Any], key: str, gt: float, lt: float) -> list[float] | None:
@@ -1252,12 +1432,27 @@ def _shocks(st: dict[str, Any], key: str, gt: float, lt: float) -> list[float] |
 
 def debt_sizing(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        (
+            "noi",
+            "value",
+            "rate_annual",
+            "amortization_years",
+            "max_ltv",
+            "min_dscr",
+            "min_debt_yield",
+            "round_down_to",
+            "existing_loan_balance",
+            "stress",
+        ),
+    )
     noi = number(d, "noi", gt=0)
     value = number(d, "value", optional=True, gt=0)
     rate = number(d, "rate_annual", ge=0, lt=1)
     amort = number(d, "amortization_years", integer=True, ge=0, le=50)
     max_ltv = number(d, "max_ltv", optional=True, gt=0, le=1)
-    min_dscr = number(d, "min_dscr", optional=True, gt=0)
+    min_dscr = number(d, "min_dscr", optional=True, gt=0, le=10)
     min_dy = number(d, "min_debt_yield", optional=True, gt=0, lt=1)
     step = number(d, "round_down_to", default=1, gt=0)
     existing = number(d, "existing_loan_balance", optional=True, gt=0)
@@ -1268,6 +1463,7 @@ def debt_sizing(raw: Any) -> Result:
     st = None
     if d.get("stress") is not None:
         sd = obj(d["stress"], "stress")
+        strict(sd, ("noi_shocks", "rate_shocks", "value_shocks", "value_moves_with_noi"), "stress")
         st = {
             "noi_shocks": _shocks(sd, "noi_shocks", -1, 10),
             "rate_shocks": _shocks(sd, "rate_shocks", -1, 1),
@@ -1296,12 +1492,14 @@ def debt_sizing(raw: Any) -> Result:
                f"({fmt_money(noi)} ÷ {fmt_num(min_dscr)}) ÷ {fmt_num(k)}", "USD")
     if "debt_yield" in loans:
         t.step("Loan at min debt yield", loans["debt_yield"], f"{fmt_money(noi)} ÷ {fmt_num(min_dy)}", "USD")
-    for v in loans.values():
-        if not math.isfinite(v):
-            # A 0% interest-only loan has a zero annual constant; TypeScript fails rounding the
-            # infinite DSCR loan, and so do we (Python's math.floor would raise OverflowError).
-            raise CalcInputError(f"cannot round non-finite value {v}")
     binding, min_loan = base["binding"], base["min_loan"]
+    if not math.isfinite(min_loan):
+        raise CalcInputError(
+            "invalid input: min_dscr: min_dscr alone cannot size a 0% interest-only loan (debt service is $0); add max_ltv or min_debt_yield",
+            [{"path": "min_dscr", "message": "unbounded at 0% interest-only without max_ltv or min_debt_yield"}],
+        )
+    if base["dscr_skipped"]:
+        t.warn("rate_annual is 0 with interest-only amortization, so debt service is $0 and min_dscr does not constrain the loan; resulting.dscr is null.")
     if min_loan <= 0:
         raise CalcInputError("constraints produce a non-positive loan")
     loan = t.step("Max loan", base["loan"],
@@ -1320,7 +1518,7 @@ def debt_sizing(raw: Any) -> Result:
         "annual_debt_service": ds,
         "resulting": {
             "ltv": round_(loan / value, 4) if value is not None else None,
-            "dscr": round_(noi / ds, 4),
+            "dscr": round_(noi / ds, 4) if ds > 0 else None,
             "debt_yield": round_(noi / loan, 4),
         },
     }
@@ -1347,8 +1545,8 @@ def debt_sizing(raw: Any) -> Result:
                     s_rate = rate + dr
                     s_value = None if value is None else value * ((1 + dn) if st["value_moves_with_noi"] else 1) * (1 + dv)
                     sz = _size_loan(s_noi, s_value, s_rate, amort, max_ltv, min_dscr, min_dy, step)
-                    if any(not math.isfinite(x) for x in sz["loans"].values()):
-                        raise CalcInputError(f"stress scenario at rate {num_str(s_rate)} gives an unbounded DSCR loan "
+                    if not math.isfinite(sz["min_loan"]):
+                        raise CalcInputError(f"stress scenario at rate {js_number_str(s_rate)} gives an unbounded DSCR loan "
                                              "(a 0% interest-only rate); use rate_shocks that keep the rate above 0")
                     ok = sz["loan"] > 0 and math.isfinite(sz["loan"])
                     m = sz["loan"] if ok else 0
@@ -1388,7 +1586,7 @@ def debt_sizing(raw: Any) -> Result:
         if st["noi_shocks"] is not None and not st["value_moves_with_noi"] and max_ltv is not None:
             t.warn("Value is held fixed under the NOI shocks, so the LTV test ignores them; set value_moves_with_noi "
                    "or add value_shocks if the lender reprices value on stressed NOI.")
-    return t.result("calc.debt_sizing", 3, out)
+    return t.result("calc.debt_sizing", 4, out)
 
 
 # --- ASC 842 lease remeasurement (lessee) -----------------------------------------------------
@@ -1417,12 +1615,28 @@ _EVENT_CITATION = {
 
 def lease_remeasurement_asc842(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        (
+            "classification",
+            "payments",
+            "remaining_periods",
+            "payment_timing",
+            "discount_rate_annual",
+            "periods_per_year",
+            "discount_rate_updated",
+            "liability_before",
+            "rou_asset_before",
+            "event",
+        ),
+    )
     classification = enum(d, "classification", ("operating", "finance"))
     payments = []
     last = 0
     for i, p_raw in enumerate(array(d, "payments", min_len=1, max_len=1200)):
         p = join("payments", i)
         pd = obj(p_raw, p)
+        strict(pd, ("period", "amount"), p)
         period = number(pd, "period", p, integer=True, ge=1, le=1200)
         amount = number(pd, "amount", p, ge=0)
         if period <= last:
@@ -1495,11 +1709,11 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
            "payment in advance: interest accrues on (opening liability − payment)" if in_advance
            else "payment in arrears: interest accrues on the opening liability")
     t.step("Rounding",
-           "every row is in cents and rolls forward exactly: closing liability = opening − payment + interest, "
-           "closing ROU = opening ROU − amortization; interest is rounded to the cent half away from zero each period; "
-           "the final period's interest is the amount that closes the liability at 0.00, "
-           + ("and its lease cost is total lease cost less the earlier periods, so the ROU asset also closes at 0.00"
-              if operating else "and its amortization is the ROU asset left, so the ROU asset also closes at 0.00")
+           "every row is in cents and rolls forward exactly: closing liability is the present value of the remaining "
+           "payments rounded to the cent (0.00 in the final period), interest = closing − opening + payment, "
+           "closing ROU = opening ROU − amortization; "
+           + ("the final period's lease cost is total lease cost less the earlier periods, so the ROU asset also closes at 0.00"
+              if operating else "the final period's amortization is the ROU asset left, so the ROU asset also closes at 0.00")
            + "; totals are the sums of the rows")
 
     schedule = []
@@ -1507,19 +1721,22 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
     rou = new_rou
     sum_interest = sum_amort = sum_cost = true_up = 0.0
     for k in range(1, n + 1):
-        last = k == n
+        is_last = k == n
         opening = liability
         p = pay(k)
-        accrued = round_((opening - p if in_advance else opening) * r, 2)
-        interest = round_(p - opening, 2) if last else accrued
-        if last:
+        exact_closing = 0.0
+        for j in range(k + 1, n + 1):
+            exact_closing += pay(j) * pow_int(1 + r, -(j - k - 1) if in_advance else -(j - k))
+        closing = round_(exact_closing, 2)
+        interest = round_(closing - opening + p, 2)
+        if is_last:
+            accrued = round_((opening - p if in_advance else opening) * r, 2)
             true_up = round_(interest - accrued, 2)
-        closing = round_(opening - p + interest, 2)
         if operating:
-            cost = round_(total_cost - sum_cost, 2) if last else sl_cost
+            cost = round_(total_cost - sum_cost, 2) if is_last else sl_cost
             amort = round_(cost - interest, 2)
         else:
-            amort = round_(new_rou - sum_amort, 2) if last else amort_per
+            amort = round_(new_rou - sum_amort, 2) if is_last else amort_per
             cost = round_(interest + amort, 2)
         rou = round_(rou - amort, 2)
         sum_interest = round_(sum_interest + interest, 2)
@@ -1565,8 +1782,12 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
     if not operating:
         t.warn("Finance-lease amortization runs straight-line over the remaining lease term; use the remaining useful "
                "life instead when ownership transfers or a purchase option is reasonably certain (ASC 842-20-35-8).")
+    if operating and any(row["closing_rou_asset"] < 0 for row in schedule):
+        t.warn("In at least one period the ROU asset carrying amount is negative under literal ASC 842-20-35-3 amortization "
+               "after a zero-ROU floor or uneven payment schedule; confirm whether lease cost should recognize remaining "
+               "payments as incurred while the ROU asset is zero.")
 
-    return t.result("calc.lease_remeasurement_asc842", 2, {
+    return t.result("calc.lease_remeasurement_asc842", 3, {
         "classification": classification,
         "remaining_periods": n,
         "periodic_rate": round_(r, 8),
@@ -1599,14 +1820,25 @@ def _rate(d: dict[str, Any], key: str, path: str = "", **kw: Any) -> Any:
 
 def prepayment_and_defeasance(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        ("balance", "note_rate_annual", "remaining_term_months", "amortization_months", "accrued_interest", "prepayment"),
+    )
     B = number(d, "balance", gt=0)
     note_rate = _rate(d, "note_rate_annual")
     n = number(d, "remaining_term_months", integer=True, ge=1, le=600)
     A = number(d, "amortization_months", integer=True, ge=0, le=720)
     accrued = number(d, "accrued_interest", default=0, ge=0)
-    pp = obj(d.get("prepayment"), "prepayment")
+    if "prepayment" not in d:
+        fail("prepayment", "required")
+    pp = obj(d["prepayment"], "prepayment")
     kind = enum(pp, "type", ("yield_maintenance", "step_down", "fixed_pct", "defeasance"), "prepayment")
     if kind == "yield_maintenance":
+        strict(
+            pp,
+            ("type", "treasury_rate_annual", "spread_annual", "minimum_pct", "basis", "discount_convention"),
+            "prepayment",
+        )
         p = {
             "treasury_rate_annual": _rate(pp, "treasury_rate_annual", "prepayment"),
             "spread_annual": _rate(pp, "spread_annual", "prepayment", default=0),
@@ -1614,12 +1846,16 @@ def prepayment_and_defeasance(raw: Any) -> Result:
             "basis": enum(pp, "basis", ("pv_of_payments", "rate_differential"), "prepayment", default="pv_of_payments"),
             "discount_convention": enum(pp, "discount_convention", ("monthly", "semiannual"), "prepayment", default="monthly"),
         }
+        if p["treasury_rate_annual"] + p["spread_annual"] >= 1:
+            fail("prepayment.spread_annual", "treasury_rate_annual + spread_annual must be below 1")
     elif kind == "step_down":
+        strict(pp, ("type", "loan_month", "schedule"), "prepayment")
         schedule = []
         last = 0
         for i, s_raw in enumerate(array(pp, "schedule", "prepayment", min_len=1, max_len=1200)):
             sp = join(join("prepayment", "schedule"), i)
             sd = obj(s_raw, sp)
+            strict(sd, ("through_month", "pct"), sp)
             through = number(sd, "through_month", sp, integer=True, ge=1)
             pct = _rate(sd, "pct", sp)
             if through <= last:
@@ -1628,8 +1864,10 @@ def prepayment_and_defeasance(raw: Any) -> Result:
             schedule.append((through, pct))
         p = {"loan_month": number(pp, "loan_month", "prepayment", integer=True, ge=1), "schedule": schedule}
     elif kind == "fixed_pct":
+        strict(pp, ("type", "pct"), "prepayment")
         p = {"pct": _rate(pp, "pct", "prepayment")}
     else:
+        strict(pp, ("type", "replacement_yield", "costs", "discount_convention"), "prepayment")
         ry = pp.get("replacement_yield")
         ry_path = join("prepayment", "replacement_yield")
         if isinstance(ry, list):
@@ -1638,6 +1876,7 @@ def prepayment_and_defeasance(raw: Any) -> Result:
             for i, y_raw in enumerate(array(pp, "replacement_yield", "prepayment", min_len=1, max_len=1200)):
                 yp = join(ry_path, i)
                 yd = obj(y_raw, yp)
+                strict(yd, ("months", "rate"), yp)
                 months = number(yd, "months", yp, integer=True, ge=1)
                 rate = _rate(yd, "rate", yp)
                 if months <= last:
@@ -1659,7 +1898,7 @@ def prepayment_and_defeasance(raw: Any) -> Result:
 
     t = Trace()
     i = note_rate / 12
-    payment = B * i if A == 0 else (B / A if i == 0 else (B * i) / (1 - pow_int(1 + i, -A)))
+    payment = B * i if A == 0 else B * annuity_rate(i, A)
     pmt = t.step("Monthly payment", round_(payment, 2),
                  f"interest-only: {fmt_money(B)} × {fmt_pct(note_rate, 4)} ÷ 12" if A == 0
                  else f"{fmt_money(B)} × i ÷ (1 − (1 + i)^−{A}), i = {fmt_pct(note_rate, 4)} ÷ 12", "USD")
@@ -1754,7 +1993,7 @@ def prepayment_and_defeasance(raw: Any) -> Result:
                     f"{fmt_money(B)} balance + {fmt_money(premium)} premium + {fmt_money(accrued)} accrued interest", "USD")
     ratio = t.step("Effective cost", round_(premium / B, 6),
                    f"{fmt_money(premium)} ÷ {fmt_money(B)} = {fmt_pct(premium / B, 3)} of balance")
-    return t.result("calc.prepayment_and_defeasance", 1, {
+    return t.result("calc.prepayment_and_defeasance", 2, {
         "prepayment_type": kind,
         "monthly_payment": pmt,
         "balloon_at_maturity": balloon,
@@ -1771,6 +2010,7 @@ def prepayment_and_defeasance(raw: Any) -> Result:
 
 def walt(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("as_of", "weight_by", "leases"))
     as_of = iso_date(d, "as_of")
     weight_by = enum(d, "weight_by", ("area", "rent"), default="area")
     key = "area_sf" if weight_by == "area" else "annual_rent"
@@ -1778,6 +2018,7 @@ def walt(raw: Any) -> Result:
     for i, lease in enumerate(array(d, "leases", min_len=1, max_len=10000)):
         p = join("leases", i)
         lease = obj(lease, p)
+        strict(lease, ("id", "expiration_date", "area_sf", "annual_rent"), p)
         string(lease, "id", p, optional=True, max_len=200)  # not used in the math; validated as in TypeScript
         leases.append({
             "expiration_date": iso_date(lease, "expiration_date", p),
@@ -1826,17 +2067,22 @@ def _npv_at(flows: list[float], r: float) -> float:
 
 def npv(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("cash_flows", "rate"))
     flows = _cash_flows(d, MAX_NPV_CASH_FLOWS)
     rate = number(d, "rate", gt=-1)
     t = Trace()
-    v = t.step("NPV", round_(_npv_at(flows, rate), 2), f"Σ CF_t ÷ (1 + {fmt_num(rate)})^t")
+    raw_val = _npv_at(flows, rate)
+    if not math.isfinite(raw_val):
+        raise CalcInputError("cash flows overflow floating-point range at this discount rate")
+    v = t.step("NPV", round_(raw_val, 2), f"Σ CF_t ÷ (1 + {fmt_num(rate)})^t")
     return t.result("calc.npv", 1, {"npv": v})
 
 
 def irr(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("cash_flows", "periods_per_year"))
     flows = _cash_flows(d, MAX_IRR_CASH_FLOWS)
-    ppy = number(d, "periods_per_year", default=1, integer=True, gt=0)
+    ppy = number(d, "periods_per_year", default=1, integer=True, gt=0, le=366)
     if not any(c > 0 for c in flows) or not any(c < 0 for c in flows):
         raise CalcInputError("IRR needs at least one positive and one negative cash flow")
     t = Trace()
@@ -1868,14 +2114,29 @@ def irr(raw: Any) -> Result:
     unique = list(dict.fromkeys(roots))
     if not unique:
         raise CalcInputError("no IRR found between -99.99% and 1000% per period")
+    sign_changes = 0
+    prev_sign = 0
+    for c in flows:
+        s = sign(c)
+        if s != 0:
+            if prev_sign != 0 and s != prev_sign:
+                sign_changes += 1
+            prev_sign = s
     periodic = unique[0]
     for r in unique[1:]:
         if abs(r) < abs(periodic):
             periodic = r
     if len(unique) > 1:
         t.warn(f"Multiple IRRs exist ({', '.join(fmt_pct(r, 4) for r in unique)}); returned the one nearest 0%.")
+    elif sign_changes > 1:
+        t.warn(f"Cash flows change sign {sign_changes} times (non-conventional series); only one IRR was found between "
+               "-99.99% and 1000% per period, though additional roots may exist outside that range.")
     annual = pow_int(1 + periodic, ppy) - 1
+    if not math.isfinite(annual):
+        raise CalcInputError("annualized IRR overflows floating-point range")
     t.step("Periodic IRR", round_(periodic, 8), "r such that Σ CF_t ÷ (1 + r)^t = 0")
+    t.step("NPV at periodic IRR", round_(_npv_at(flows, periodic), 2),
+           "Σ CF_t ÷ (1 + r)^t at solved periodic IRR", "USD")
     t.step("Annualized IRR", round_(annual, 8), f"(1 + r)^{ppy} − 1 = {fmt_pct(annual, 3)}")
     return t.result("calc.irr", 2, {
         "irr_periodic": round_(periodic, 8),
@@ -1895,6 +2156,12 @@ def _proposal_opex(raw: Any, path: str) -> dict[str, Any] | None:
         return None
     o = obj(raw, path)
     kind = enum(o, "type", OPEX_TYPES, path)
+    if kind in ("gross", "nnn"):
+        strict(o, ("type", "expense_psf_annual", "growth_rate_annual"), path)
+    elif kind == "base_year":
+        strict(o, ("type", "expense_psf_annual", "base_year_psf_annual", "growth_rate_annual"), path)
+    else:
+        strict(o, ("type", "expense_psf_annual", "stop_psf_annual", "growth_rate_annual"), path)
     out = {
         "type": kind,
         "expense_psf_annual": number(o, "expense_psf_annual", path, ge=0, **({"default": 0} if kind == "gross" else {})),
@@ -1922,6 +2189,7 @@ def _opex_psf(o: dict[str, Any], year: int) -> tuple[float, float]:
 
 def compare_proposals(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("perspective", "discount_rate_annual", "area_basis", "proposals"))
     perspective = enum(d, "perspective", ("tenant", "landlord"), default="tenant")
     disc = number(d, "discount_rate_annual", default=0.08, ge=0, lt=1)
     area_basis = enum(d, "area_basis", ("rentable", "usable"), default="rentable")
@@ -1929,7 +2197,26 @@ def compare_proposals(raw: Any) -> Result:
     for i, p_raw in enumerate(array(d, "proposals", min_len=2, max_len=20)):
         p = join("proposals", i)
         pd = obj(p_raw, p)
-        sched = _schedule_input(pd.get("schedule"), join(p, "schedule"))
+        strict(
+            pd,
+            (
+                "name",
+                "schedule",
+                "usable_sf",
+                "load_factor",
+                "ti_allowance_psf",
+                "other_concessions",
+                "leasing_commissions",
+                "operating_expenses",
+                "additional_costs_psf_annual",
+                "tenant_upfront_costs",
+                "downtime_months",
+            ),
+            p,
+        )
+        if "schedule" not in pd:
+            fail(join(p, "schedule"), "required")
+        sched = _schedule_input(pd["schedule"], join(p, "schedule"))
         usf = number(pd, "usable_sf", p, optional=True, gt=0)
         load = number(pd, "load_factor", p, optional=True, ge=1, le=3)
         if usf is not None and load is not None:
@@ -1974,7 +2261,7 @@ def compare_proposals(raw: Any) -> Result:
     r = disc / 12
     t.step("Method",
            "effective cost = level monthly payment with PV of (rent + tenant-paid operating expenses + additional costs "
-           "+ upfront − TI − concessions), × 12 ÷ area"
+           "+ upfront − concessions), × 12 ÷ area"
            if tenant else
            "discounted NER = level monthly payment with PV of (rent − landlord-borne operating expenses − TI − "
            "commissions − concessions), × 12 ÷ area")
@@ -2023,7 +2310,7 @@ def compare_proposals(raw: Any) -> Result:
             annuity += df
             total += flow
         ti = p["ti_allowance_psf"] * rsf
-        upfront = (p["tenant_upfront_costs"] - ti - p["other_concessions"]) if tenant \
+        upfront = (p["tenant_upfront_costs"] - p["other_concessions"]) if tenant \
             else -(ti + p["leasing_commissions"] + p["other_concessions"])
         upfront_pv = upfront * pow_int(1 + r, -downtime)
         level = (pv + upfront_pv) / annuity
@@ -2106,18 +2393,27 @@ def compare_proposals(raw: Any) -> Result:
     if unit is not None:
         value["unit"] = unit
         value["rate_unit"] = rate_unit
-    return t.result("calc.compare_proposals", 2, value)
+    return t.result("calc.compare_proposals", 3, value)
 
 
 def percentage_rent(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        ("gross_sales", "sales_exclusions", "rate", "base_rent_annual", "breakpoint", "period_fraction", "percentage_rent_paid"),
+    )
     gross = number(d, "gross_sales", ge=0)
     excl = _money(d, "sales_exclusions")
     rate = number(d, "rate", gt=0, lt=1)
     base = number(d, "base_rent_annual", ge=0)
-    bp_raw = obj(d.get("breakpoint") or {"type": "natural"}, "breakpoint")
+    bp_raw = obj(d["breakpoint"] if "breakpoint" in d else {"type": "natural"}, "breakpoint")
     bp_type = enum(bp_raw, "type", ("natural", "fixed"), "breakpoint")
-    bp_amount = number(bp_raw, "amount", "breakpoint", ge=0) if bp_type == "fixed" else None
+    if bp_type == "natural":
+        strict(bp_raw, ("type",), "breakpoint")
+        bp_amount = None
+    else:
+        strict(bp_raw, ("type", "amount"), "breakpoint")
+        bp_amount = number(bp_raw, "amount", "breakpoint", ge=0)
     f = number(d, "period_fraction", default=1, gt=0, le=1)
     paid = _money(d, "percentage_rent_paid")
 
@@ -2131,6 +2427,8 @@ def percentage_rent(raw: Any) -> Result:
     over = t.step("Sales over breakpoint", round_(max(0, net - bp), 2), "max(0, net sales − breakpoint)", "USD")
     pct = t.step("Percentage rent", round_(over * rate, 2), f"{fmt_money(over)} × {fmt_pct(rate)}", "USD")
     balance = t.step("Balance due", round_(pct - paid, 2), f"{fmt_money(pct)} − {fmt_money(paid)} paid", "USD")
+    if excl > gross:
+        t.warn("sales_exclusions exceed gross_sales; net_sales was floored at $0.00.")
     if f < 1:
         t.warn("Breakpoint prorated by period_fraction; confirm the lease prorates on that basis (days vs. months).")
     return t.result("calc.percentage_rent", 1, {
@@ -2157,20 +2455,24 @@ def _loan_balance(amount: float, rate_annual: float, amortization_years: int, n:
     if n >= big_n:
         return 0.0
     r = rate_annual / 12
-    if r == 0:
-        return amount * (1 - n / big_n)
-    p_n = pow_int(1 + r, big_n)
-    return (amount * (p_n - pow_int(1 + r, n))) / (p_n - 1)
+    return amount * remaining_balance_factor(r, big_n, n)
 
 
 def lease_vs_own(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("horizon_years", "discount_rate_annual", "lease", "own"))
     horizon = number(d, "horizon_years", integer=True, ge=1, le=50)
     disc = number(d, "discount_rate_annual", ge=0, lt=1)
-    lease = obj(d.get("lease"), "lease")
-    rent_raw = obj(lease.get("rent"), "lease.rent")
+    if "lease" not in d:
+        fail("lease", "required")
+    lease = obj(d["lease"], "lease")
+    strict(lease, ("rent", "free_rent_months", "operating_expenses_annual", "expense_growth_rate_annual", "upfront_costs"), "lease")
+    if "rent" not in lease:
+        fail("lease.rent", "required")
+    rent_raw = obj(lease["rent"], "lease.rent")
     rent_type = enum(rent_raw, "type", ("schedule", "escalating"), "lease.rent")
     if rent_type == "schedule":
+        strict(rent_raw, ("type", "annual_rent"), "lease.rent")
         schedule = array(rent_raw, "annual_rent", "lease.rent", min_len=1, max_len=50)
         for i, v in enumerate(schedule):
             number({"v": v}, "v", join("lease.rent.annual_rent", i), ge=0)
@@ -2178,6 +2480,7 @@ def lease_vs_own(raw: Any) -> Result:
             fail("lease.rent.annual_rent", f"must have exactly horizon_years ({horizon}) entries")
         rent = {"type": "schedule", "annual_rent": schedule}
     else:
+        strict(rent_raw, ("type", "base_rent_annual", "escalation_rate_annual"), "lease.rent")
         rent = {
             "type": "escalating",
             "base_rent_annual": number(rent_raw, "base_rent_annual", "lease.rent", ge=0),
@@ -2190,12 +2493,32 @@ def lease_vs_own(raw: Any) -> Result:
     lease_growth = _growth_rate(lease, "lease")
     upfront = _money(lease, "upfront_costs", "lease")
 
-    own = obj(d.get("own"), "own")
+    if "own" not in d:
+        fail("own", "required")
+    own = obj(d["own"], "own")
+    strict(
+        own,
+        (
+            "purchase_price",
+            "closing_costs",
+            "loan",
+            "operating_expenses_annual",
+            "capex_reserve_annual",
+            "property_taxes_annual",
+            "insurance_annual",
+            "expense_growth_rate_annual",
+            "residual",
+            "selling_costs_rate",
+            "tax",
+        ),
+        "own",
+    )
     price = number(own, "purchase_price", "own", ge=0)
     closing = _money(own, "closing_costs", "own")
     loan = None
     if own.get("loan") is not None:
         lo = obj(own["loan"], "own.loan")
+        strict(lo, ("amount", "rate_annual", "amortization_years"), "own.loan")
         loan = {
             "amount": number(lo, "amount", "own.loan", ge=0),
             "rate_annual": number(lo, "rate_annual", "own.loan", ge=0, lt=1),
@@ -2206,12 +2529,16 @@ def lease_vs_own(raw: Any) -> Result:
     prop_taxes = _money(own, "property_taxes_annual", "own")
     insurance_base = _money(own, "insurance_annual", "own")
     own_growth = _growth_rate(own, "own")
-    res_raw = obj(own.get("residual"), "own.residual")
+    if "residual" not in own:
+        fail("own.residual", "required")
+    res_raw = obj(own["residual"], "own.residual")
     res_type = enum(res_raw, "type", ("value", "exit_cap"), "own.residual")
     if res_type == "value":
+        strict(res_raw, ("type", "amount"), "own.residual")
         residual_amount = number(res_raw, "amount", "own.residual", ge=0)
         cap_rate = stabilized_noi = None
     else:
+        strict(res_raw, ("type", "cap_rate", "stabilized_noi"), "own.residual")
         residual_amount = None
         cap_rate = number(res_raw, "cap_rate", "own.residual", gt=0, lt=1)
         stabilized_noi = number(res_raw, "stabilized_noi", "own.residual", ge=0)
@@ -2219,6 +2546,18 @@ def lease_vs_own(raw: Any) -> Result:
     tax = None
     if own.get("tax") is not None:
         tx = obj(own["tax"], "own.tax")
+        strict(
+            tx,
+            (
+                "marginal_tax_rate",
+                "depreciation_life_years",
+                "land_share",
+                "rent_deductible",
+                "interest_deductible",
+                "depreciation_deductible",
+            ),
+            "own.tax",
+        )
         tax = {
             "marginal_tax_rate": number(tx, "marginal_tax_rate", "own.tax", ge=0, lt=1),
             "depreciation_life_years": number(tx, "depreciation_life_years", "own.tax", default=39, integer=True, ge=1, le=100),
@@ -2356,7 +2695,7 @@ def lease_vs_own(raw: Any) -> Result:
     if loan and loan["amount"] > basis:
         t.warn("The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.")
 
-    return t.result("calc.lease_vs_own", 2, {
+    return t.result("calc.lease_vs_own", 3, {
         "horizon_years": horizon,
         "after_tax": tax is not None,
         "lease": {"npv": lease_npv, "total_cost": total_lease},
@@ -2379,26 +2718,54 @@ def lease_vs_own(raw: Any) -> Result:
 
 def _case_schedule(raw: Any, horizon: int, path: str) -> dict[str, Any]:
     d = obj(raw, path)
-    # The case schedule has no unit (as CaseScheduleInput omits it in TypeScript).
-    return _schedule_input({**{k: v for k, v in d.items() if k != "unit"}, "term_months": horizon,
-                            "include_monthly": False}, path)
+    strict(
+        d,
+        ("commencement_date", "area_sf", "starting_rent_psf_annual", "escalation", "abated_months", "round_rate_to_cents"),
+        path,
+    )
+    return _schedule_input({**d, "term_months": horizon, "include_monthly": False}, path)
 
 
 def renew_vs_relocate(raw: Any) -> Result:
     d = obj(raw)
+    strict(d, ("horizon_months", "discount_rate_annual", "current_rent_monthly", "renew", "relocate"))
     horizon = number(d, "horizon_months", integer=True, gt=0, le=600)
     disc = number(d, "discount_rate_annual", default=0.08, ge=0, lt=1)
     current_rent = _money(d, "current_rent_monthly")
-    rn = obj(d.get("renew"), "renew")
+    if "renew" not in d:
+        fail("renew", "required")
+    rn = obj(d["renew"], "renew")
+    strict(rn, ("schedule", "ti_cost", "ti_allowance", "renewal_fee"), "renew")
+    if "schedule" not in rn:
+        fail("renew.schedule", "required")
     renew_in = {
-        "schedule": _case_schedule(rn.get("schedule"), horizon, "renew.schedule"),
+        "schedule": _case_schedule(rn["schedule"], horizon, "renew.schedule"),
         "ti_cost": _money(rn, "ti_cost", "renew"),
         "ti_allowance": _money(rn, "ti_allowance", "renew"),
         "renewal_fee": _money(rn, "renewal_fee", "renew"),
     }
-    rl = obj(d.get("relocate"), "relocate")
+    if "relocate" not in d:
+        fail("relocate", "required")
+    rl = obj(d["relocate"], "relocate")
+    strict(
+        rl,
+        (
+            "schedule",
+            "buildout_cost",
+            "ti_allowance",
+            "moving_cost",
+            "downtime_months",
+            "downtime_cost_monthly",
+            "overlap_months",
+            "termination_cost",
+            "disruption_cost",
+        ),
+        "relocate",
+    )
+    if "schedule" not in rl:
+        fail("relocate.schedule", "required")
     reloc_in = {
-        "schedule": _case_schedule(rl.get("schedule"), horizon, "relocate.schedule"),
+        "schedule": _case_schedule(rl["schedule"], horizon, "relocate.schedule"),
         "buildout_cost": _money(rl, "buildout_cost", "relocate"),
         "ti_allowance": _money(rl, "ti_allowance", "relocate"),
         "moving_cost": _money(rl, "moving_cost", "relocate"),
@@ -2430,6 +2797,8 @@ def renew_vs_relocate(raw: Any) -> Result:
                 slope += unit * pow_int(1 + esc["rate"], k) if esc["type"] == "percent" else unit
                 if esc["type"] == "fixed_psf":
                     intercept += unit * esc["amount"] * k
+        if not (math.isfinite(pv) and math.isfinite(annuity) and math.isfinite(total)):
+            raise CalcInputError("cash flows overflow floating-point range")
         return {"months": months, "pv": pv, "annuity": annuity, "total": total, "one_time": one_time,
                 "slope": slope, "intercept": intercept}
 
@@ -2530,6 +2899,24 @@ def renew_vs_relocate(raw: Any) -> Result:
 
 def hotel_metrics(raw: Any) -> Result:
     d = obj(raw)
+    strict(
+        d,
+        (
+            "nights",
+            "rooms",
+            "rooms_out_of_order",
+            "rooms_sold",
+            "room_revenue",
+            "fb_revenue",
+            "other_revenue",
+            "departmental_expenses",
+            "undistributed_expenses",
+            "management_fee_rate",
+            "management_fee_fixed",
+            "non_operating_expenses",
+            "ffe_reserve_rate",
+        ),
+    )
     nights = number(d, "nights", integer=True, gt=0)
     rooms = number(d, "rooms", integer=True, gt=0)
     ooo = number(d, "rooms_out_of_order", default=0, integer=True, ge=0)
@@ -2566,7 +2953,9 @@ def hotel_metrics(raw: Any) -> Result:
                          "USD")
     gop = t.step("GOP", round_(dept_profit - undist, 2),
                  f"{fmt_money(dept_profit)} − {fmt_money(undist)} undistributed expenses (USALI Gross Operating Profit)", "USD")
-    gop_margin = t.step("GOP margin", round_(gop / total_rev, 4) if total_rev > 0 else 0, "GOP ÷ total operating revenue")
+    gop_margin = round_(gop / total_rev, 4) if total_rev > 0 else None
+    t.step("GOP margin", "n/a" if gop_margin is None else gop_margin,
+           "no operating revenue" if gop_margin is None else "GOP ÷ total operating revenue")
     goppar = t.step("GOPPAR", round_(gop / available, 2), f"{fmt_money(gop)} ÷ {available} available", "USD")
     fee = t.step("Management fee", round_(total_rev * fee_rate + fee_fixed, 2),
                  f"{fmt_money(total_rev)} × {fmt_pct(fee_rate)} + {fmt_money(fee_fixed)} fixed (USALI Management Fees)", "USD")
@@ -2579,10 +2968,14 @@ def hotel_metrics(raw: Any) -> Result:
                      f"{fmt_money(total_rev)} × {fmt_pct(ffe_rate)} (USALI Replacement Reserve)", "USD")
     noi = t.step("NOI", round_(ebitda - reserve, 2),
                  f"{fmt_money(ebitda)} − {fmt_money(reserve)} (USALI EBITDA Less Replacement Reserve)", "USD")
-    noi_margin = t.step("NOI margin", round_(noi / total_rev, 4) if total_rev > 0 else 0, "NOI ÷ total operating revenue")
+    noi_margin = round_(noi / total_rev, 4) if total_rev > 0 else None
+    t.step("NOI margin", "n/a" if noi_margin is None else noi_margin,
+           "no operating revenue" if noi_margin is None else "NOI ÷ total operating revenue")
 
     if adr is None:
         t.warn("No rooms sold in the period; ADR is undefined.")
+    if total_rev == 0:
+        t.warn("Total operating revenue is $0.00; GOP margin and NOI margin are undefined (null).")
     if dept == 0 and undist == 0:
         t.warn("No expenses supplied; GOP and NOI equal revenue. Add departmental and undistributed expenses for a profit view.")
     if ffe_rate == 0:
@@ -2590,7 +2983,7 @@ def hotel_metrics(raw: Any) -> Result:
     if non_op == 0:
         t.warn("No property taxes or insurance supplied; NOI is before those non-operating expenses.")
 
-    return t.result("calc.hotel_metrics", 1, {
+    return t.result("calc.hotel_metrics", 2, {
         "rooms_available": available,
         "rooms_sold": sold,
         "occupancy": occupancy,
@@ -2629,28 +3022,28 @@ from .critical_dates import critical_dates  # noqa: E402
 CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "rent_schedule": (rent_schedule, "calc.rent_schedule", 1),
     "net_effective_rent": (net_effective_rent, "calc.net_effective_rent", 1),
-    "compare_proposals": (compare_proposals, "calc.compare_proposals", 2),
-    "multifamily_rent_roll": (multifamily_rent_roll, "calc.multifamily_rent_roll", 1),
+    "compare_proposals": (compare_proposals, "calc.compare_proposals", 3),
+    "multifamily_rent_roll": (multifamily_rent_roll, "calc.multifamily_rent_roll", 2),
     "percentage_rent": (percentage_rent, "calc.percentage_rent", 1),
     "cam_reconciliation": (cam_reconciliation, "calc.cam_reconciliation", 2),
     "cam_reconciliation_batch": (cam_reconciliation_batch, "calc.cam_reconciliation_batch", 1),
-    "capex_recovery": (capex_recovery, "calc.capex_recovery", 1),
-    "debt_sizing": (debt_sizing, "calc.debt_sizing", 3),
-    "lease_remeasurement_asc842": (lease_remeasurement_asc842, "calc.lease_remeasurement_asc842", 2),
-    "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 1),
+    "capex_recovery": (capex_recovery, "calc.capex_recovery", 2),
+    "debt_sizing": (debt_sizing, "calc.debt_sizing", 4),
+    "lease_remeasurement_asc842": (lease_remeasurement_asc842, "calc.lease_remeasurement_asc842", 3),
+    "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 2),
     "walt": (walt, "calc.walt", 1),
     "npv": (npv, "calc.npv", 1),
     "irr": (irr, "calc.irr", 2),
-    "lease_vs_own": (lease_vs_own, "calc.lease_vs_own", 2),
+    "lease_vs_own": (lease_vs_own, "calc.lease_vs_own", 3),
     "renew_vs_relocate": (renew_vs_relocate, "calc.renew_vs_relocate", 2),
-    "hotel_metrics": (hotel_metrics, "calc.hotel_metrics", 1),
+    "hotel_metrics": (hotel_metrics, "calc.hotel_metrics", 2),
     "dcf_pro_forma": (dcf_pro_forma, "calc.dcf_pro_forma", 2),
     "direct_cap": (direct_cap, "calc.direct_cap", 1),
-    "amortization_schedule": (amortization_schedule, "calc.amortization_schedule", 1),
+    "amortization_schedule": (amortization_schedule, "calc.amortization_schedule", 2),
     "equity_waterfall": (equity_waterfall, "calc.equity_waterfall", 1),
-    "exchange_1031": (exchange_1031, "calc.exchange_1031", 2),
-    "critical_dates": (critical_dates, "calc.critical_dates", 1),
-    "reconcile_dcf": (reconcile_dcf, "calc.reconcile_dcf", 1),
-    "reconcile_cam": (reconcile_cam, "calc.reconcile_cam", 1),
-    "tx_unequal_appraisal": (tx_unequal_appraisal, "calc.tx_unequal_appraisal", 1),
+    "exchange_1031": (exchange_1031, "calc.exchange_1031", 3),
+    "critical_dates": (critical_dates, "calc.critical_dates", 2),
+    "reconcile_dcf": (reconcile_dcf, "calc.reconcile_dcf", 2),
+    "reconcile_cam": (reconcile_cam, "calc.reconcile_cam", 2),
+    "tx_unequal_appraisal": (tx_unequal_appraisal, "calc.tx_unequal_appraisal", 2),
 }

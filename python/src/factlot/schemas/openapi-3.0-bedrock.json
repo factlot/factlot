@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "FactLot",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json. This document is the Amazon Bedrock Agents profile: 8 of the 52 operations (Bedrock allows 11 APIs per agent unless the quota is raised), with the allowed values of each field given in its description because Bedrock does not support enum; the server still validates every request. /openapi-3.0.json?profile=bedrock&operations=all is the complete document in this form."
   },
   "servers": [
@@ -66,6 +66,7 @@
                               }
                             },
                             "required": ["type"],
+                            "additionalProperties": false,
                             "description": "Flat rent for the whole term."
                           },
                           {
@@ -93,6 +94,7 @@
                               }
                             },
                             "required": ["type", "rate"],
+                            "additionalProperties": false,
                             "description": "Percentage bumps: rate_k = starting_rate × (1 + rate)^k."
                           },
                           {
@@ -116,6 +118,7 @@
                               }
                             },
                             "required": ["type", "amount"],
+                            "additionalProperties": false,
                             "description": "Fixed $/SF bumps: rate_k = starting_rate + amount × k."
                           }
                         ]
@@ -153,6 +156,7 @@
                       "area_sf",
                       "starting_rent_psf_annual"
                     ],
+                    "additionalProperties": false,
                     "description": "The lease's base-rent terms (same input as calc_rent_schedule)."
                   },
                   "ti_allowance_psf": {
@@ -182,7 +186,8 @@
                     "maximum": 1
                   }
                 },
-                "required": ["schedule"]
+                "required": ["schedule"],
+                "additionalProperties": false
               }
             }
           }
@@ -301,7 +306,8 @@
                           "type": "boolean"
                         }
                       },
-                      "required": ["category", "amount"]
+                      "required": ["category", "amount"],
+                      "additionalProperties": false
                     },
                     "description": "Building operating expense lines for the year."
                   },
@@ -325,7 +331,8 @@
                         "minimum": 0
                       }
                     },
-                    "required": ["actual_occupancy"]
+                    "required": ["actual_occupancy"],
+                    "additionalProperties": false
                   },
                   "structure": {
                     "default": {
@@ -342,6 +349,7 @@
                           }
                         },
                         "required": ["type"],
+                        "additionalProperties": false,
                         "description": "Tenant pays its full share of recoverable expenses (NNN / net)."
                       },
                       {
@@ -358,6 +366,7 @@
                           }
                         },
                         "required": ["type", "base_year_expenses"],
+                        "additionalProperties": false,
                         "description": "Tenant pays its share of the excess over base-year expenses."
                       },
                       {
@@ -374,6 +383,7 @@
                           }
                         },
                         "required": ["type", "stop_amount"],
+                        "additionalProperties": false,
                         "description": "Tenant pays its share of the excess over a fixed expense stop."
                       }
                     ]
@@ -406,7 +416,8 @@
                         "maximum": 9007199254740991
                       }
                     },
-                    "required": ["method", "rate", "reference_amount"]
+                    "required": ["method", "rate", "reference_amount"],
+                    "additionalProperties": false
                   },
                   "admin_fee": {
                     "description": "Administrative fee the lease adds to the tenant's share. Omit if the lease has none.",
@@ -431,7 +442,8 @@
                         "type": "boolean"
                       }
                     },
-                    "required": ["rate"]
+                    "required": ["rate"],
+                    "additionalProperties": false
                   },
                   "occupancy": {
                     "description": "Partial-year occupancy: the tenant's share, cap limit, and base-year or stop deduction are prorated by occupied days ÷ period days (both inclusive), so a full-year cap and base are not applied to a part year. Omit for a full year.",
@@ -461,7 +473,8 @@
                         "format": "date",
                         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   },
                   "estimates_paid": {
                     "default": 0,
@@ -470,7 +483,8 @@
                     "minimum": 0
                   }
                 },
-                "required": ["year", "pro_rata_share", "expenses"]
+                "required": ["year", "pro_rata_share", "expenses"],
+                "additionalProperties": false
               }
             }
           }
@@ -528,7 +542,7 @@
       "post": {
         "operationId": "calc_debt_sizing",
         "summary": "Loan sizing (LTV / DSCR / debt yield)",
-        "description": "Size the maximum loan under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance. Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@3, every step, and any warnings.",
+        "description": "Size the maximum loan under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance. Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -573,6 +587,7 @@
                     "description": "Minimum debt service coverage ratio, e.g. 1.25.",
                     "type": "number",
                     "exclusiveMinimum": true,
+                    "maximum": 10,
                     "minimum": 0
                   },
                   "min_debt_yield": {
@@ -644,10 +659,12 @@
                         "description": "Also scale value by each NOI shock (value × (1 + noi_shock), a constant cap rate), as a lender repricing value on stressed NOI would.",
                         "type": "boolean"
                       }
-                    }
+                    },
+                    "additionalProperties": false
                   }
                 },
-                "required": ["noi", "rate_annual", "amortization_years"]
+                "required": ["noi", "rate_annual", "amortization_years"],
+                "additionalProperties": false
               }
             }
           }
@@ -728,11 +745,12 @@
                     "description": "Cash-flow periods per year, used only to annualize the result: 1 for annual flows, 4 for quarterly, 12 for monthly.",
                     "type": "integer",
                     "exclusiveMinimum": true,
-                    "maximum": 9007199254740991,
+                    "maximum": 366,
                     "minimum": 0
                   }
                 },
-                "required": ["cash_flows"]
+                "required": ["cash_flows"],
+                "additionalProperties": false
               }
             }
           }
@@ -790,7 +808,7 @@
       "post": {
         "operationId": "calc_dcf_pro_forma",
         "summary": "Property DCF from a rent roll",
-        "description": "Property-level discounted cash flow from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple, with every lease event and convention stated. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@2, every step, and any warnings.",
+        "description": "Property-level discounted cash flow from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple (sum of post-purchase hold-year cash flows and net sale proceeds ÷ purchase price, netting any negative hold years), with every lease event and convention stated. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@2, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -948,6 +966,7 @@
                               "description": "Expense recovery on rollover leases: \"nnn\" (tenant pays its share of operating expenses), \"gross\" (none), or \"base_year\" (expenses above the lease's first-year level). One of: nnn, gross, base_year."
                             }
                           },
+                          "additionalProperties": false,
                           "description": "Per-lease overrides of market_leasing (any subset of its fields)."
                         }
                       },
@@ -957,7 +976,8 @@
                         "rent_psf_annual",
                         "months_remaining",
                         "market_rent_psf_annual"
-                      ]
+                      ],
+                      "additionalProperties": false
                     },
                     "description": "Rent roll: one entry per lease or vacant suite (at most 200). The building area is the sum of their areas."
                   },
@@ -1051,6 +1071,7 @@
                       "lease_term_months",
                       "downtime_months"
                     ],
+                    "additionalProperties": false,
                     "description": "Market leasing assumptions applied at every lease expiration (and to space vacant at the start). A lease's own `leasing` object overrides any of them."
                   },
                   "market_rent_growth_rate": {
@@ -1159,7 +1180,8 @@
                   "market_leasing",
                   "exit_cap_rate",
                   "discount_rate"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -1217,7 +1239,7 @@
       "post": {
         "operationId": "calc_tx_unequal_appraisal",
         "summary": "Texas unequal appraisal: median of adjusted comparables",
-        "description": "Texas & Houston (Harris County HCAD) property tax unequal-appraisal calculation (Tex. Tax Code §41.43(b)(3) and §42.26(a)(3)): computes the subject's value against the median appraised value of 3–200 adjusted comparable properties with $/SF normalization and cited audit steps. Evidence calculation only: not an appraisal or an opinion of value, not legal or tax advice, and not a substitute for the advice of an attorney. Takes 3–200 comparables chosen by the caller, each with its roll value and the caller's adjustments (percent, USD amount, or $/SF, each with a reason); optionally normalizes each comparable to value per SF of improvement or land area times the subject's area; applies percentages summed or compounded, then amounts; and returns every comparable's normalized and adjusted value, the sorted list, the median (for an even count, the mean of the two middle values), and the subject's value minus the median in USD (subject_minus_median) and as a fraction of the median (subject_minus_median_pct: 0.1554 means 15.54%, a decimal like every rate in FactLot, not 0.1554%), with the statutes cited. Warns on mixed value bases, §42.26(d) and the §23.231 limitation, comparables in another county, fewer than 5 comparables, total adjustments over 25%, a comparable identical to the subject, no adjustments at all (the median is then unadjusted), and, with normalize_by none, a comparable whose area differs from the subject's by more than 25%. Each comparable row carries flags (code and sentence, facts about the inputs, never a reason the tool drops anything): value per SF more than twice or less than half the subject's, a land-to-improvement area ratio more than twice or less than half the subject's, an area the subject has but the comparable lacks. Optional label (up to 80 characters) and address (up to 120) on the subject and each comparable are echoed in the result (subject_label, subject_address, comparables[i].label and .address) for reports. registry_tx_equity_candidates returns calc_args, its candidates in this tool's input shape, for the caller to review and edit before calling this tool. It does not choose comparables, invent adjustments, or say whether to protest. Deterministic: the same inputs always give the same result, with formula ID calc.tx_unequal_appraisal@1, every step, and any warnings.",
+        "description": "Texas & Houston (Harris County HCAD) property tax unequal-appraisal calculation (Tex. Tax Code §41.43(b)(3) and §42.26(a)(3)): computes the subject's value against the median appraised value of 3–200 adjusted comparable properties with $/SF normalization and cited audit steps. Evidence calculation only: not an appraisal or an opinion of value, not legal or tax advice, and not a substitute for the advice of an attorney. Takes 3–200 comparables chosen by the caller, each with its roll value and the caller's adjustments (percent, USD amount, or $/SF, each with a reason); optionally normalizes each comparable to value per SF of improvement or land area times the subject's area; applies percentages summed or compounded, then amounts; and returns every comparable's normalized and adjusted value, the sorted list, the median (for an even count, the mean of the two middle values), and the subject's value minus the median in USD (subject_minus_median) and as a fraction of the median (subject_minus_median_pct: 0.1554 means 15.54%, a decimal like every rate in FactLot, not 0.1554%), with the statutes cited. Warns on mixed value bases, §42.26(d) and the §23.231 limitation, comparables in another county, fewer than 5 comparables, total adjustments over 25%, a comparable identical to the subject, no adjustments at all (the median is then unadjusted), and, with normalize_by none, a comparable whose area differs from the subject's by more than 25%. Each comparable row carries flags (code and sentence, facts about the inputs, never a reason the tool drops anything): value per SF more than twice or less than half the subject's, a land-to-improvement area ratio more than twice or less than half the subject's, an area the subject has but the comparable lacks. Optional label (up to 80 characters) and address (up to 120) on the subject and each comparable are echoed in the result (subject_label, subject_address, comparables[i].label and .address) for reports. registry_tx_equity_candidates returns calc_args, its candidates in this tool's input shape, for the caller to review and edit before calling this tool. It does not choose comparables, invent adjustments, or say whether to protest. Deterministic: the same inputs always give the same result, with formula ID calc.tx_unequal_appraisal@2, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1510,7 +1532,8 @@
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   }
                 },
-                "required": ["tax_year"]
+                "required": ["tax_year"],
+                "additionalProperties": false
               }
             }
           }

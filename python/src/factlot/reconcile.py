@@ -31,6 +31,7 @@ from ._core import (
     obj,
     pow_int,
     round_,
+    strict,
     string,
 )
 
@@ -137,7 +138,9 @@ def _label(d: dict[str, Any], key: str, path: str, optional: bool = False) -> An
 
 
 def _tolerance(d: dict[str, Any], extra: tuple[str, float] | None) -> dict[str, float]:
-    tol = obj(d["tolerance"], "tolerance") if d.get("tolerance") is not None else {}
+    tol = obj(d["tolerance"], "tolerance") if "tolerance" in d else {}
+    allowed = ("absolute", "relative") if extra is None else ("absolute", "relative", extra[0])
+    strict(tol, allowed, "tolerance")
     out = {
         "absolute": number(tol, "absolute", "tolerance", default=1, ge=0),
         "relative": number(tol, "relative", "tolerance", default=0, ge=0, lt=1),
@@ -163,17 +166,20 @@ def _prefixed(err: CalcInputError, prefix: str) -> CalcInputError:
 
 def _parse_dcf_input(raw: Any) -> dict[str, Any]:
     d = obj(raw)
+    strict(d, ("dcf", "other", "mapping", "sign_convention", "tolerance"))
     if d.get("dcf") is None:
         fail("dcf", "required")
     obj(d["dcf"], "dcf")
     if d.get("other") is None:
         fail("other", "required")
     o = obj(d["other"], "other")
+    strict(o, ("system", "lines", "value", "unlevered_irr", "gross_sale_price", "net_sale_proceeds"), "other")
     system = _label(o, "system", "other", optional=True) or "other system"
     lines = []
     for i, x in enumerate(array(o, "lines", "other", min_len=1, max_len=200)):
         p = join("other.lines", i)
         x = obj(x, p)
+        strict(x, ("label", "values"), p)
         label = _label(x, "label", p)
         values = [_finite(v, join(join(p, "values"), j))
                   for j, v in enumerate(array(x, "values", p, min_len=1, max_len=_MAX_HOLD_YEARS + 1))]
@@ -190,6 +196,7 @@ def _parse_dcf_input(raw: Any) -> dict[str, Any]:
     for i, m in enumerate(array(d, "mapping", default=[], max_len=200)):
         p = join("mapping", i)
         m = obj(m, p)
+        strict(m, ("label", "line"), p)
         mapping.append({"label": _label(m, "label", p), "line": enum(m, "line", _TARGETS, p)})
     mode = enum(d, "sign_convention", ("auto", "as_reported", "deductions_positive"), default="auto")
     tolerance = _tolerance(d, ("irr", 0.0001))
@@ -669,9 +676,10 @@ def reconcile_dcf(raw: Any) -> Result:
             t.warn("other.unlevered_irr is not compared: FactLot computes the unlevered IRR only when dcf.purchase_price is "
                    "given.")
         else:
-            diff = round_(dcf["unlevered_irr"] - o["unlevered_irr"], 6)
+            raw_diff = dcf["unlevered_irr"] - o["unlevered_irr"]
+            diff = round_(raw_diff, 8)
             r = {"item": "unlevered_irr", "factlot": dcf["unlevered_irr"], "other": o["unlevered_irr"], "difference": diff,
-                 "within_tolerance": abs(diff) <= inp["tolerance"]["irr"], "likely_causes": []}
+                 "within_tolerance": round_(abs(raw_diff), 12) <= inp["tolerance"]["irr"], "likely_causes": []}
             if not r["within_tolerance"]:
                 mid = ", even with timing mid_year" if timing == "mid_year" else ""
                 r["likely_causes"].append(
@@ -699,7 +707,7 @@ def reconcile_dcf(raw: Any) -> Result:
            "system: confirm each in that system's settings before relying on it. A tie-out shows where two models agree on "
            "these inputs; it does not show that either is right, and FactLot does not claim parity with ARGUS, Yardi or any "
            "other system.")
-    return t.result("calc.reconcile_dcf", 1, {
+    return t.result("calc.reconcile_dcf", 2, {
         "system": system,
         "hold_years": H,
         "all_within_tolerance": all_ok,
@@ -757,19 +765,23 @@ _CAM_WHY = {
 
 def _parse_cam_input(raw: Any) -> dict[str, Any]:
     d = obj(raw)
+    strict(d, ("cam", "other", "tolerance"))
     if d.get("cam") is None:
         fail("cam", "required")
     obj(d["cam"], "cam")
     if d.get("other") is None:
         fail("other", "required")
     o = obj(d["other"], "other")
+    strict(o, ("system", "pool", "tenants"), "other")
     system = _label(o, "system", "other", optional=True) or "other system"
     pool = _label(o, "pool", "other", optional=True)
     rows = []
     seen: dict[str, int] = {}
+    row_allowed = ("tenant", "pool", "pro_rata_share", *_CAM_FLAGS, *(k for k, _ in _CAM_MONEY))
     for i, x in enumerate(array(o, "tenants", "other", min_len=1, max_len=500)):
         p = join("other.tenants", i)
         x = obj(x, p)
+        strict(x, row_allowed, p)
         row: dict[str, Any] = {
             "tenant": _label(x, "tenant", p),
             "pool": _label(x, "pool", p, optional=True),
@@ -823,13 +835,20 @@ def reconcile_cam(raw: Any) -> Result:
     for i, nm in enumerate(names):
         by_norm.setdefault(normalize_label(nm), []).append(i)
     taken: set[int] = set()
+    exact_by_row: dict[int, int] = {}
+    for r_idx, row in enumerate(inp["rows"]):
+        i = names.index(row["tenant"]) if row["tenant"] in names else -1
+        if i >= 0 and i not in taken:
+            taken.add(i)
+            exact_by_row[r_idx] = i
     pairs: list[tuple[int, dict[str, Any]]] = []
     unmatched: list[str] = []
-    for row in inp["rows"]:
-        i = names.index(row["tenant"]) if row["tenant"] in names else -1
-        if i < 0:
-            hits = by_norm.get(normalize_label(row["tenant"]), [])
-            i = hits[0] if len(hits) == 1 else -1
+    for r_idx, row in enumerate(inp["rows"]):
+        if r_idx in exact_by_row:
+            pairs.append((exact_by_row[r_idx], row))
+            continue
+        hits = by_norm.get(normalize_label(row["tenant"]), [])
+        i = hits[0] if len(hits) == 1 else -1
         if i < 0 or i in taken:
             unmatched.append(row["tenant"])
             continue
@@ -1016,7 +1035,7 @@ def reconcile_cam(raw: Any) -> Result:
            "system: confirm each in that system's setup and the lease before relying on it. FactLot does not claim parity "
            "with Yardi or any other system.")
     fl_total, ot_total = round_(billed_fl, 2), round_(billed_ot, 2)
-    return t.result("calc.reconcile_cam", 1, {
+    return t.result("calc.reconcile_cam", 2, {
         "system": system,
         "pool": pool,
         "year": base["year"],

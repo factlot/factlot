@@ -15,9 +15,10 @@ CONVENTIONS = [
     "Operating lease: total lease cost = remaining payments + new ROU asset - new liability; the straight-line cost per period = ROUND(total / n, 2); "
     "the last period takes what is left. ROU amortization = straight-line cost - interest. Finance lease: ROU amortization = ROUND(new ROU / n, 2) per "
     "period (the last takes what is left), lease cost = interest + amortization.",
-    "Interest each period = ROUND(opening liability x r, 2) (arrears) or ROUND((opening - payment) x r, 2) (advance). Every row rolls forward in whole "
-    "cents: closing = opening - payment + interest. The final period's interest is the amount that closes the liability at exactly 0.00 "
-    "(the 'final-period true-up' of a few cents is part of the schedule).",
+    "Closing liability each period = present value of the remaining payments rounded to the cent (0.00 in the final period), and interest = "
+    "closing - opening + payment (matching ROUND(opening x r, 2) in arrears or ROUND((opening - payment) x r, 2) in advance without accumulating "
+    "cent rounding drift over long schedules). Every row rolls forward in whole cents; the 'final-period true-up' compares final-period interest "
+    "with accrued interest at opening x r.",
     "FactLot does not decide whether an event is a modification, a reassessment or a separate contract, whether the discount rate must be updated, "
     "or whether a lease is operating or finance: you supply those inputs. It computes the numbers they imply.",
 ]
@@ -109,8 +110,8 @@ def asc_sheet(wb: Workbook, s: dict, fl: dict) -> dict:
         last = k == n
         sh.put(r, 7, f"={R['newl']}" if k == 1 else f"=J{r - 1}", "money")
         sh.put(r, 8, f"=ROUND(({'G' + str(r) + '-E' + str(r) if adv else 'G' + str(r)})*{R['r']},2)", "money")
-        sh.put(r, 9, f"=ROUND(E{r}-G{r},2)" if last else f"=H{r}", "money")
-        sh.put(r, 10, f"=ROUND(G{r}-E{r}+I{r},2)", "money")
+        sh.put(r, 10, "=0" if last else f"=ROUND((1+{R['r']})^D{r}*SUMPRODUCT(E{r + 1}:E{t1},F{r + 1}:F{t1}),2)", "money")
+        sh.put(r, 9, f"=ROUND(J{r}-G{r}+E{r},2)", "money")
         prevC = f"P{r - 1}" if k > 1 else "0"
         prevA = f"O{r - 1}" if k > 1 else "0"
         prevI = f"N{r - 1}" if k > 1 else "0"

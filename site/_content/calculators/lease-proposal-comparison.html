@@ -1,10 +1,11 @@
 <h2>What it computes</h2>
 <p>
   Lease proposal comparison evaluates multiple competing commercial lease LOIs
-  or RFPs side by side on a consistent discounted net effective rent (NER) and
-  total occupancy cost basis—from either the tenant or landlord perspective—and
-  flags when building load factors cause a rentable-SF ranking to flip on a
-  usable-SF basis.
+  or RFPs side by side on a consistent annuitized $/SF/yr basis—ranking by
+  <strong>effective occupancy cost</strong> (lower is better) from the tenant
+  perspective or <strong>discounted net effective rent (NER)</strong> (higher is
+  better) from the landlord perspective—and flags when building load factors
+  cause a rentable-SF ranking to flip on a usable-SF basis.
 </p>
 
 <h2>Houston leasing context</h2>
@@ -19,15 +20,20 @@
 <h2>Inputs that matter</h2>
 <ul>
   <li>
-    <code>perspective</code>: <code>tenant</code> or <code>landlord</code>.
+    <code>perspective</code> and <code>area_basis</code>: <code>tenant</code> or
+    <code>landlord</code>, divided by <code>rentable</code> or
+    <code>usable</code> SF.
   </li>
   <li>
-    <code>proposals</code>: term, rentable and usable SF, base rent,
-    escalations, free rent, NNN/base-year expenses, TI allowance, and leasing
-    commissions.
+    <code>proposals</code>: base-rent <code>schedule</code>, optional
+    <code>usable_sf</code> or <code>load_factor</code>,
+    <code>operating_expenses</code> (gross, NNN, base year, or expense stop),
+    <code>ti_allowance_psf</code> and <code>leasing_commissions</code> (landlord
+    perspective), and <code>tenant_upfront_costs</code> (tenant out-of-pocket
+    costs net of allowances).
   </li>
   <li>
-    <code>discount_rate</code>: discount rate applied consistently across every
-    proposal.
+    <code>discount_rate_annual</code>: annual discount rate applied consistently
+    across every proposal.
   </li>
 </ul>
