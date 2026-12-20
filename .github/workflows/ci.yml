@@ -58,7 +58,7 @@ jobs:
       # differential includes signed fact packages): factlot[pdf] and factlot[signing].
       - name: Optional Python extras (pypdf, cryptography) & CVE audit
         run: |
-          python -m pip install pypdf==6.19.0 cryptography==46.0.5 pip-audit
+          python -m pip install pypdf==6.21.4 cryptography==46.0.5 pip-audit
           python -m pip_audit --strict --desc on
       - name: Python SDK tests (shared vectors)
         run: npm run test:python

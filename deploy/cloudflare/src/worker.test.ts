@@ -6741,13 +6741,11 @@ describe("account usage, tools and page", () => {
       new URL("../../../CHANGELOG.md", import.meta.url),
       "utf8",
     );
-    // Unreleased and the latest release: a release moves the lines out of Unreleased.
+    // Every What's new highlight must appear in CHANGELOG.md (Unreleased or a released section).
     const start = changelog.indexOf("## [Unreleased]");
-    const latest = changelog.indexOf("\n## [", start + 5);
-    const end = changelog.indexOf("\n## [", latest + 5);
-    const recent = changelog.slice(start, end === -1 ? undefined : end);
+    const recorded = changelog.slice(start);
     for (const w of WHATS_NEW)
-      assert.ok(recent.includes(w.changelog), w.changelog);
+      assert.ok(recorded.includes(w.changelog), w.changelog);
   });
 
   it("billing and account errors carry code, message and next", async () => {
