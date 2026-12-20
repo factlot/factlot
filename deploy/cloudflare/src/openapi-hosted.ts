@@ -80,11 +80,27 @@ export async function withHostedOperations(
   version: "3.1" | "3.0" | "bedrock",
   model: boolean,
 ): Promise<Response> {
-  let doc: { paths?: Json };
+  let doc: { info?: Json; paths?: Json };
   try {
     doc = (await res.clone().json()) as typeof doc;
   } catch {
     return res;
+  }
+  if (doc.info && version !== "bedrock") {
+    const curDesc =
+      typeof doc.info.description === "string" ? doc.info.description : "";
+    const verNote =
+      " Versioning & Deprecation Policy: versioned via /v1/ paths and X-API-Version (2026-12-01); deprecated operations emit Deprecation and RFC 8594 Sunset headers at least 180 days before retirement (https://factlot.com/developers/#versioning).";
+    if (!curDesc.includes("180 days")) {
+      doc.info.description = `${curDesc}${verNote}`.trim();
+    }
+    doc.info["x-deprecation-policy"] = {
+      header_versioning: "X-API-Version",
+      current_version: "2026-12-01",
+      sunset_notice_days: 180,
+      headers: ["Deprecation", "Sunset", "Link"],
+      policy_url: "https://factlot.com/developers/#versioning",
+    };
   }
   const convert = (s: unknown) =>
     version === "3.0"

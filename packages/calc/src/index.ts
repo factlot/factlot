@@ -93,10 +93,10 @@ export interface Calculator {
 export const calculators = {
   rent_schedule: {
     id: "calc.rent_schedule",
-    version: 1,
+    version: 2,
     title: "Lease rent schedule",
     description:
-      "Build a base-rent schedule from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated months. Lease months run from the commencement day-of-month with no calendar proration (warns when commencement is mid-month). Returns rent steps, totals, expiration date, and a calculation trace. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF for data-center, ground, yard, residential, hotel, or parking leases without changing any number.",
+      "Build a base-rent schedule from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated months. Lease months run from the commencement day-of-month with no calendar proration (warns when commencement is mid-month; when the anniversary day does not exist in a shorter month, the period runs through month end). Returns rent steps, totals, expiration date, and a calculation trace. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF for data-center, ground, yard, residential, hotel, or parking leases without changing any number.",
     input: RentScheduleInput,
     run: rentSchedule,
   },
@@ -210,10 +210,10 @@ export const calculators = {
   },
   irr: {
     id: "calc.irr",
-    version: 2,
+    version: 3,
     title: "Internal rate of return",
     description:
-      "Periodic and annualized IRR of periodic cash flows, as decimals (0.085 = 8.5%), solved deterministically by scanning a 1-point grid of per-period rates and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs (two roots within one grid step can be missed). Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period.",
+      "Periodic and annualized IRR of periodic cash flows, as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period.",
     input: IrrInput,
     run: irr,
   },

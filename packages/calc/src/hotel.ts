@@ -222,9 +222,17 @@ export function hotelMetrics(raw: HotelMetricsInput): CalcResult<HotelMetrics> {
   );
 
   if (adr === null) t.warn("No rooms sold in the period; ADR is undefined.");
+  if (input.rooms_sold === 0 && input.room_revenue > 0)
+    t.warn(
+      `room_revenue is positive (${fmtMoney(input.room_revenue)}) while rooms_sold is 0; confirm rooms_sold was not omitted (or whether revenue reflects cancellation or no-show fees only).`,
+    );
   if (totalRevenue === 0)
     t.warn(
       "Total operating revenue is $0.00; GOP margin and NOI margin are undefined (null).",
+    );
+  if (gop < 0)
+    t.warn(
+      `Gross operating profit (GOP) is negative (−${fmtMoney(Math.abs(gop))}${gopMargin !== null ? `, GOP margin ${fmtPct(gopMargin)}` : ""}); operating expenses exceed total operating revenue.`,
     );
   if (input.departmental_expenses === 0 && input.undistributed_expenses === 0)
     t.warn(

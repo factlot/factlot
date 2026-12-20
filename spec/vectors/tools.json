@@ -888,7 +888,7 @@
       "expect_issues": [
         {
           "path": "interest_rate_annual",
-          "message": "must be a decimal between -1 and 1 but is 6 (rates are decimals: pass 0.06 for 6%)"
+          "message": "must be a decimal between 0 and 1 but is 6 (rates are decimals: pass 0.06 for 6%)"
         }
       ]
     },
@@ -1036,7 +1036,7 @@
       "expect_issues": [
         {
           "path": "tenants.0.admin_fee.rate",
-          "message": "must be a decimal between -1 and 1 but is 5 (rates are decimals: pass 0.05 for 5%)"
+          "message": "must be a decimal between 0 and 1 but is 5 (rates are decimals: pass 0.05 for 5%)"
         }
       ]
     },
@@ -1126,7 +1126,7 @@
       "expect_issues": [
         {
           "path": "rate_annual",
-          "message": "must be a decimal between -1 and 1 but is 6.5 (rates are decimals: pass 0.065 for 6.5%)"
+          "message": "must be a decimal between 0 and 1 but is 6.5 (rates are decimals: pass 0.065 for 6.5%)"
         },
         {
           "path": "min_dscr",
@@ -1508,6 +1508,60 @@
         {
           "path": "abated_month",
           "message": "unknown field (did you mean \"abated_months\"?); known fields here: commencement_date, term_months, area_sf, starting_rent_psf_annual, escalation, abated_months, round_rate_to_cents, include_monthly, unit"
+        }
+      ]
+    },
+    {
+      "tool": "calc_percentage_rent",
+      "arguments": {
+        "gross_sales": 2000000,
+        "rate": 6,
+        "base_rent_annual": 90000
+      },
+      "expect_error": "CalcInputError",
+      "expect_issues": [
+        {
+          "path": "rate",
+          "message": "must be a positive decimal below 1 but is 6 (rates are decimals: pass 0.06 for 6%)"
+        }
+      ]
+    },
+    {
+      "tool": "calc_tx_unequal_appraisal",
+      "arguments": {
+        "tax_year": 2026,
+        "subject": {
+          "value": 5000000,
+          "value_basis": "appraised"
+        },
+        "comparables": [
+          {
+            "value": 4500000,
+            "value_basis": "appraised",
+            "adjustments": [
+              {
+                "label": "age",
+                "kind": "percent",
+                "value": 0.05,
+                "reason": "   "
+              }
+            ]
+          },
+          {
+            "value": 4600000,
+            "value_basis": "appraised"
+          },
+          {
+            "value": 4700000,
+            "value_basis": "appraised"
+          }
+        ]
+      },
+      "expect_error": "CalcInputError",
+      "expect_issues": [
+        {
+          "path": "comparables.0.adjustments.0.reason",
+          "message": "reason cannot be blank"
         }
       ]
     }

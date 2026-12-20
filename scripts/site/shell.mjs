@@ -126,6 +126,7 @@ ${column(
   [
     ["/calculators/", "Calculators"],
     ["/mcp-server/", "MCP server"],
+    ["/developers/", "API & Developers"],
     ["/connect/", "Connect"],
     ["/pricing/", "Pricing"],
     ["https://record.factlot.com/houston/comps", "Houston Comps (103)"],
@@ -159,6 +160,7 @@ ${column(
     ["https://www.npmjs.com/package/@factlot/mcp", "npm (@factlot/mcp)"],
     ["https://record.factlot.com/", "FactLot OS"],
     [`${REPO}/blob/main/docs/getting-started.md`, "Docs"],
+    ["/contact/", "Contact"],
     [`mailto:${CONTACT}`, CONTACT],
   ],
   base,

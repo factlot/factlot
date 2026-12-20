@@ -10617,6 +10617,51 @@ describe("MCP resources and prompts on the hosted /mcp", () => {
       );
     });
   });
+
+  it("?pack=calculators and ?pack=calc list all 28 calculator and rule tools plus report_create", async () => {
+    await withHosted(async (e, api) => {
+      for (const pack of ["calculators", "calc"]) {
+        const res = await handle(
+          new Request(`https://api.factlot.com/mcp?pack=${pack}`, {
+            method: "POST",
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/list",
+            }),
+            headers: {
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+              "cf-connecting-ip": IP,
+            },
+          }),
+          e,
+          api,
+          { now: () => e.clock.t },
+        );
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as Rpc;
+        const listed = (body.result!.tools as { name: string }[]).map(
+          (t) => t.name,
+        );
+        assert.equal(listed.length, 29, pack);
+        assert.ok(listed.includes("calc_rent_schedule"), pack);
+        assert.ok(listed.includes("calc_irr"), pack);
+        assert.ok(listed.includes("calc_compare_proposals"), pack);
+        assert.ok(listed.includes("calc_lease_remeasurement_asc842"), pack);
+        assert.ok(
+          listed.includes("rules_tx_property_tax_protest_deadline"),
+          pack,
+        );
+        assert.ok(
+          listed.includes("rules_tx_property_tax_protest_deadline_batch"),
+          pack,
+        );
+        assert.ok(listed.includes("report_create"), pack);
+        assert.ok(!listed.some((n) => n.startsWith("registry_")), pack);
+      }
+    });
+  });
 });
 
 describe("lifecycle emails", () => {

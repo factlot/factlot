@@ -113,11 +113,19 @@ def _comparable(raw: Any, path: str) -> dict[str, Any]:
         p = join(join(path, "adjustments"), j)
         a = obj(a, p)
         strict(a, ("label", "kind", "value", "reason"), p)
+        lbl = string(a, "label", p, min_len=1, max_len=100)
+        if not lbl.strip():
+            fail(join(p, "label"), "label cannot be blank")
+        kind_v = enum(a, "kind", _KINDS, p)
+        val_v = number(a, "value", p)
+        rsn = string(a, "reason", p, min_len=1, max_len=300)
+        if not rsn.strip():
+            fail(join(p, "reason"), "reason cannot be blank")
         adjustments.append({
-            "label": string(a, "label", p, min_len=1, max_len=100),
-            "kind": enum(a, "kind", _KINDS, p),
-            "value": number(a, "value", p),
-            "reason": string(a, "reason", p, min_len=1, max_len=300),
+            "label": lbl,
+            "kind": kind_v,
+            "value": val_v,
+            "reason": rsn,
         })
     c["adjustments"] = adjustments
     return c

@@ -11,6 +11,27 @@
       "expect": {
         "value.npv": 0
       }
+    },
+    {
+      "name": "sub-half-cent NPV (hand check: -1 + 1.1001815 / 1.1 = 0.000165) rounds to 0 with a warning",
+      "input": {
+        "cash_flows": [-1, 1.1001815],
+        "rate": 0.1
+      },
+      "expect": {
+        "value.npv": 0,
+        "warnings": [
+          "Unrounded NPV (0.000165) is smaller than half a cent and rounds to $0.00."
+        ]
+      }
+    },
+    {
+      "name": "discount rate above 1 (100%) is rejected consistently with schema and unit policy",
+      "input": {
+        "cash_flows": [-100, 110],
+        "rate": 1.5
+      },
+      "expect_error": true
     }
   ]
 }

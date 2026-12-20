@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   CalcInputError,
   NonNegMoney,
-  Rate,
   Share,
   Trace,
   annuityRate,
@@ -53,10 +52,11 @@ export const CapexRecoveryInput = z
       .describe(
         "straight_line: equal principal (cost ÷ years) plus interest on the declining unamortized balance, so recovery falls each year. level_payment: a level annual payment like a mortgage, cost × r ÷ (1 − (1 + r)^−years), split into interest and principal. Identical when interest_rate_annual is 0.",
       ),
-    interest_rate_annual: Rate.refine(
-      (r) => r >= 0,
-      "interest rate must be ≥ 0",
-    )
+    interest_rate_annual: z
+      .number()
+      .finite()
+      .min(0)
+      .lt(1)
       .default(0)
       .describe(
         "Annual interest on the unamortized balance as a decimal, e.g. 0.08; 0 (default) for none. Charged on the balance at the start of each year.",

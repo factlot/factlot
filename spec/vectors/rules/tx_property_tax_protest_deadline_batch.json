@@ -202,7 +202,7 @@
           "id": "wrong-year",
           "error": {
             "error": "CalcInputError",
-            "message": "notice_delivered_date 2025-12-01 is not in tax year 2026",
+            "message": "notice_delivered_date 2025-12-01 is before tax year 2026",
             "issues": []
           }
         },

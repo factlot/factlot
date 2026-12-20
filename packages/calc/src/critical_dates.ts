@@ -431,6 +431,10 @@ export function criticalDates(
         `${name}: last day to give notice`,
         k,
       );
+      if (de.date > current)
+        t.warn(
+          `${name}: business_day_roll "${roll}" moved the notice deadline (${de.date}) past the expiring term's end (${current}); most leases require notice on or before the deadline ("preceding").`,
+        );
       add(end, "renewal_term_ends", `${name}: renewal term ends`, k);
       renewalTerms.push({
         option: k,
@@ -468,6 +472,10 @@ export function criticalDates(
       `${name}: last day to give notice`,
       i + 1,
     );
+    if (de.date > o.effective_date)
+      t.warn(
+        `${name}: business_day_roll "${roll}" moved the notice deadline (${de.date}) past the effective date (${o.effective_date}); most leases require notice on or before the deadline ("preceding").`,
+      );
     add(
       o.effective_date,
       "termination_effective",

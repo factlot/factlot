@@ -703,6 +703,9 @@ def reconcile_dcf(raw: Any) -> Result:
            "discount timing, the other exit NOI basis, or no selling costs.")
     if cells == 0:
         t.warn("No annual line was compared: map at least one label in other.lines to a FactLot line.")
+    unexplained = [l["line"] for l in lines if not l["all_within_tolerance"] and not l["likely_causes"]]
+    if unexplained:
+        t.warn(f"No single-cause hypothesis matched {', '.join(unexplained)}; two or more assumption differences may be combined on the same line.")
     t.warn("Likely causes are hypotheses drawn from FactLot's own documented conventions, not findings about the other "
            "system: confirm each in that system's settings before relying on it. A tie-out shows where two models agree on "
            "these inputs; it does not show that either is right, and FactLot does not claim parity with ARGUS, Yardi or any "

@@ -366,6 +366,15 @@ export function leaseRemeasurementAsc842(
     t.warn(
       "In at least one period the ROU asset carrying amount is negative under literal ASC 842-20-35-3 amortization after a zero-ROU floor or uneven payment schedule; confirm whether lease cost should recognize remaining payments as incurred while the ROU asset is zero.",
     );
+  if (
+    operating &&
+    schedule.some(
+      (row) => row.amortization < 0 && row.closing_rou_asset > newRou,
+    )
+  )
+    t.warn(
+      "Period interest accretion exceeds the straight-line lease cost in at least one period (negative ROU amortization), causing the ROU asset carrying amount to rise above its post-remeasurement balance ($0.00 when written down to zero) before amortizing back to $0.00 under literal ASC 842-20-25-6 and 842-20-35-3; confirm with an accountant whether your policy prevents a written-down ROU asset from re-growing.",
+    );
 
   return t.result("calc.lease_remeasurement_asc842", 3, {
     classification: input.classification,

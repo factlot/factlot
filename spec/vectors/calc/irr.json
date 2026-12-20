@@ -1,6 +1,6 @@
 {
   "calculator": "calc.irr",
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "simple bond-like flows",
@@ -54,6 +54,35 @@
         "cash_flows": [100, 10]
       },
       "expect_error": true
+    },
+    {
+      "name": "adjacent roots at 0% and 1% (hand check: -100 + 201/1.01 - 101/1.01^2 = 0) are both found and warned",
+      "input": {
+        "cash_flows": [-100, 201, -101]
+      },
+      "expect": {
+        "value.irr_periodic": 0,
+        "value.irr_annual": 0,
+        "value.roots": [0, 0.01],
+        "warnings": [
+          "Multiple IRRs exist (0%, 1%); returned the one nearest 0%."
+        ]
+      },
+      "tolerance": 1e-8
+    },
+    {
+      "name": "sub-10bp double roots at 0.02% and 0.08% inside one 0.1% step are split by derivative critical-point subdivision",
+      "input": {
+        "cash_flows": [-100000000, 200100000, -100100016]
+      },
+      "expect": {
+        "value.irr_periodic": 0.0002,
+        "value.roots": [0.0002, 0.0008],
+        "warnings": [
+          "Multiple IRRs exist (0.02%, 0.08%); returned the one nearest 0%."
+        ]
+      },
+      "tolerance": 1e-8
     }
   ]
 }

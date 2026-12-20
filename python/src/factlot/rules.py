@@ -173,8 +173,15 @@ def tx_property_tax_protest_deadline(raw: Any) -> dict[str, Any]:
     unadjusted, basis = may15, "may_15"
     t.step("May 15 of the tax year", may15, "§41.44(a)(1)")
     if notice:
-        if int(notice[:4]) != year:
-            raise CalcInputError(f"notice_delivered_date {notice} is not in tax year {year}")
+        notice_year = int(notice[:4])
+        if notice_year < year or notice_year > year + 5:
+            raise CalcInputError(
+                f"notice_delivered_date {notice} is before tax year {year}"
+                if notice_year < year
+                else f"notice_delivered_date {notice} is more than 5 years after tax year {year}"
+            )
+        if notice_year > year:
+            t.warn(f"notice_delivered_date {notice} is after calendar year {year} (late or supplemental §25.19 notice); deadline computed as 30 days after delivery under §41.44(a)(1) and §1.06.")
         plus30 = _add(notice, 30)
         t.step("30th day after notice delivered", plus30, f"{notice} + 30 days")
         if plus30 > may15:

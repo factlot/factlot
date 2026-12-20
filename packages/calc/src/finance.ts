@@ -32,8 +32,9 @@ export const NpvInput = z.strictObject({
     .number()
     .finite()
     .gt(-1)
+    .lte(1)
     .describe(
-      "Discount rate per period as a decimal, e.g. 0.08 for 8%. Match the cash-flow period: for monthly flows pass the monthly rate (e.g. 0.06 ÷ 12 = 0.005).",
+      "Discount rate per period as a decimal between -1 (exclusive) and 1, e.g. 0.08 for 8%. Match the cash-flow period: for monthly flows pass the monthly rate (e.g. 0.06 ÷ 12 = 0.005).",
     ),
 });
 export type NpvInput = z.input<typeof NpvInput>;
@@ -56,6 +57,10 @@ export function npv(raw: NpvInput): CalcResult<{ npv: number }> {
     round(rawVal, 2),
     `Σ CF_t ÷ (1 + ${fmtNum(input.rate)})^t`,
   );
+  if (Math.abs(rawVal) >= 1e-8 && v === 0)
+    t.warn(
+      `Unrounded NPV (${fmtNum(rawVal, 8)}) is smaller than half a cent and rounds to $0.00.`,
+    );
   return t.result("calc.npv", 1, { npv: v });
 }
 
@@ -73,10 +78,19 @@ export const IrrInput = z.strictObject({
 });
 export type IrrInput = z.input<typeof IrrInput>;
 
+/** d(NPV)/dr = −Σ t × CF_t ÷ (1 + r)^(t + 1), summed in order using powInt for cross-SDK determinism. */
+function npvDerivAt(flows: number[], r: number): number {
+  return flows.reduce(
+    (acc, cf, t) => (t === 0 ? acc : acc - (t * cf) / powInt(1 + r, t + 1)),
+    0,
+  );
+}
+
 /**
- * IRR, solved deterministically: scan per-period rates from -99.99% to 1000% for
- * sign changes in NPV, bisect each bracket to 1e-12, and return the root nearest
- * zero. When cash flows have several IRRs, all roots found are reported.
+ * IRR, solved deterministically: scan per-period rates from -99.99% to 1000% (0.1% steps
+ * across -50%..150% and 1% outside, plus derivative critical-point subdivision on
+ * non-conventional series so close double-roots within one step are split), bisect each
+ * bracket to 1e-12, and return the root nearest zero.
  */
 export function irr(
   raw: IrrInput,
@@ -90,39 +104,6 @@ export function irr(
     );
   }
 
-  const grid = [-0.9999];
-  for (let i = -99; i <= 1000; i++) grid.push(i / 100);
-  const roots: number[] = [];
-  for (let i = 1; i < grid.length; i++) {
-    let lo = grid[i - 1] as number;
-    let hi = grid[i] as number;
-    let fLo = npvAt(flows, lo);
-    const fHi = npvAt(flows, hi);
-    // Near -100% a long series underflows (1 + r)^t to 0 and the NPV is ±Infinity or NaN: no
-    // sign to bracket, so no root is reported there (calc.irr@2; @1 reported spurious roots).
-    if (!Number.isFinite(fLo) || !Number.isFinite(fHi)) continue;
-    if (fLo === 0) {
-      roots.push(lo);
-      continue;
-    }
-    if (Math.sign(fLo) === Math.sign(fHi)) continue;
-    for (let k = 0; k < 200 && hi - lo > 1e-12; k++) {
-      const mid = (lo + hi) / 2;
-      const fMid = npvAt(flows, mid);
-      if (Math.sign(fMid) === Math.sign(fLo)) {
-        lo = mid;
-        fLo = fMid;
-      } else {
-        hi = mid;
-      }
-    }
-    roots.push(round((lo + hi) / 2, 10));
-  }
-  const unique = [...new Set(roots)];
-  if (unique.length === 0)
-    throw new CalcInputError(
-      "no IRR found between -99.99% and 1000% per period",
-    );
   let signChanges = 0;
   let prevSign = 0;
   for (const c of flows) {
@@ -132,6 +113,115 @@ export function irr(
       prevSign = s;
     }
   }
+
+  const grid = [-0.9999];
+  for (let i = -99; i <= -51; i++) grid.push(i / 100);
+  for (let i = -500; i <= 1500; i++) grid.push(i / 1000);
+  for (let i = 151; i <= 1000; i++) grid.push(i / 100);
+
+  const rawRoots: number[] = [];
+  for (let i = 1; i < grid.length; i++) {
+    const a = grid[i - 1] as number;
+    const b = grid[i] as number;
+    const fA = npvAt(flows, a);
+    const fB = npvAt(flows, b);
+    // Near -100% a long series underflows (1 + r)^t to 0 and the NPV is ±Infinity or NaN: no
+    // sign to bracket, so no root is reported there (calc.irr@2+; @1 reported spurious roots).
+    if (!Number.isFinite(fA) || !Number.isFinite(fB)) continue;
+
+    let segments: [number, number][] = [[a, b]];
+    if (signChanges > 1) {
+      let dLo = a;
+      let dHi = b;
+      let dA = npvDerivAt(flows, dLo);
+      const dB = npvDerivAt(flows, dHi);
+      if (
+        Number.isFinite(dA) &&
+        Number.isFinite(dB) &&
+        dA !== 0 &&
+        dB !== 0 &&
+        Math.sign(dA) !== Math.sign(dB)
+      ) {
+        for (let k = 0; k < 80; k++) {
+          const mid = (dLo + dHi) / 2;
+          const dMid = npvDerivAt(flows, mid);
+          if (!Number.isFinite(dMid) || dMid === 0) {
+            dLo = mid;
+            dHi = mid;
+            break;
+          }
+          if (Math.sign(dMid) === Math.sign(dA)) {
+            dLo = mid;
+            dA = dMid;
+          } else {
+            dHi = mid;
+          }
+        }
+        const c = (dLo + dHi) / 2;
+        if (c > a && c < b && Number.isFinite(npvAt(flows, c)))
+          segments = [
+            [a, c],
+            [c, b],
+          ];
+      }
+    }
+
+    for (const [segLo, segHi] of segments) {
+      let lo = segLo;
+      let hi = segHi;
+      let fLo = npvAt(flows, lo);
+      const fHi = npvAt(flows, hi);
+      if (!Number.isFinite(fLo) || !Number.isFinite(fHi)) continue;
+      if (fLo === 0) {
+        rawRoots.push(round(lo, 10));
+        const nudge = lo + (hi - lo) * 1e-6;
+        const fNudge = npvAt(flows, nudge);
+        if (
+          !Number.isFinite(fNudge) ||
+          fHi === 0 ||
+          Math.sign(fNudge) === Math.sign(fHi)
+        )
+          continue;
+        lo = nudge;
+        fLo = fNudge;
+      }
+      if (fHi === 0) {
+        if (hi === 10) rawRoots.push(round(hi, 10));
+        continue;
+      }
+      if (Math.sign(fLo) === Math.sign(fHi)) continue;
+      for (let k = 0; k < 200 && hi - lo > 1e-12; k++) {
+        const mid = (lo + hi) / 2;
+        const fMid = npvAt(flows, mid);
+        if (fMid === 0) {
+          lo = mid;
+          hi = mid;
+          break;
+        }
+        if (Math.sign(fMid) === Math.sign(fLo)) {
+          lo = mid;
+          fLo = fMid;
+        } else {
+          hi = mid;
+        }
+      }
+      rawRoots.push(round((lo + hi) / 2, 10));
+    }
+  }
+  rawRoots.sort((x, y) => x - y);
+  const unique: number[] = [];
+  for (const r of rawRoots) {
+    const prev = unique.at(-1);
+    if (prev === undefined || r - prev > 1e-7) {
+      unique.push(r);
+    } else if (Math.abs(npvAt(flows, r)) < Math.abs(npvAt(flows, prev))) {
+      unique[unique.length - 1] = r;
+    }
+  }
+  if (unique.length === 0)
+    throw new CalcInputError(
+      "no IRR found between -99.99% and 1000% per period",
+    );
   const periodic = unique.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
   if (unique.length > 1) {
     t.warn(
@@ -161,7 +251,7 @@ export function irr(
     round(annual, 8),
     `(1 + r)^${input.periods_per_year} − 1 = ${fmtPct(annual, 3)}`,
   );
-  return t.result("calc.irr", 2, {
+  return t.result("calc.irr", 3, {
     irr_periodic: round(periodic, 8),
     irr_annual: round(annual, 8),
     roots: unique.map((r) => round(r, 8)),

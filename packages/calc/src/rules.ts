@@ -248,9 +248,17 @@ export function txProtestDeadline(
   let basis: TxProtestDeadline["governing_basis"] = "may_15";
   t.step("May 15 of the tax year", may15, "§41.44(a)(1)");
   if (input.notice_delivered_date) {
-    if (Number(input.notice_delivered_date.slice(0, 4)) !== input.tax_year) {
+    const noticeYear = Number(input.notice_delivered_date.slice(0, 4));
+    if (noticeYear < input.tax_year || noticeYear > input.tax_year + 5) {
       throw new CalcInputError(
-        `notice_delivered_date ${input.notice_delivered_date} is not in tax year ${input.tax_year}`,
+        noticeYear < input.tax_year
+          ? `notice_delivered_date ${input.notice_delivered_date} is before tax year ${input.tax_year}`
+          : `notice_delivered_date ${input.notice_delivered_date} is more than 5 years after tax year ${input.tax_year}`,
+      );
+    }
+    if (noticeYear > input.tax_year) {
+      t.warn(
+        `notice_delivered_date ${input.notice_delivered_date} is after calendar year ${input.tax_year} (late or supplemental §25.19 notice); deadline computed as 30 days after delivery under §41.44(a)(1) and §1.06.`,
       );
     }
     const plus30 = addDays(input.notice_delivered_date, 30);

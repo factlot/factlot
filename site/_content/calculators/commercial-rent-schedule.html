@@ -10,13 +10,15 @@
 <h2>Method and conventions</h2>
 <p>
   Lease months run sequentially from <code>commencement_date</code> through
-  <code>term_months</code> (calendar-month clamping in shorter months, with
-  <code>expiration_date</code> equal to commencement plus
-  <code>term_months</code> minus one day). Each month's scheduled rent is
-  <code>area_sf &times; annual_rate &divide; 12</code> rounded to the cent half
-  away from zero (set <code>round_rate_to_cents</code> when the lease rounds the
-  escalated $/SF/yr rate before multiplying by area); escalations must leave
-  base rent non-negative in every month. Months listed in
+  <code>term_months</code>: a lease starting on the 1st runs by whole calendar
+  months, and a lease starting on day <code>D &gt; 1</code> ends each month on
+  day <code>D &minus; 1</code> of the following month (or that month's last day
+  when day <code>D</code> does not exist in a shorter month, so month-end and
+  29th&ndash;31st leases never lose their final day). Each month's scheduled
+  rent is <code>area_sf &times; annual_rate &divide; 12</code> rounded to the
+  cent half away from zero (set <code>round_rate_to_cents</code> when the lease
+  rounds the escalated $/SF/yr rate before multiplying by area); escalations
+  must leave base rent non-negative in every month. Months listed in
   <code>abated_months</code> abate 100% of that month's base rent.
 </p>
 

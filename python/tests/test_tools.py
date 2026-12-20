@@ -133,6 +133,10 @@ class WholeNumberPercents(unittest.TestCase):
                                                     "amortization_years": 30, "max_ltv": 75})
         self.assertEqual(out["error"], "CalcInputError")
         self.assertIn("shares and ratios are decimals: pass 0.75 for 75%", out["issues"][0]["message"])
+        out_15 = factlot.run_tool("calc_debt_sizing", {"noi": 1000000, "value": 15000000, "rate_annual": 0.065,
+                                                       "amortization_years": 30, "max_ltv": 1.5})
+        self.assertEqual(out_15["error"], "CalcInputError")
+        self.assertNotIn("pass 0.015", out_15["issues"][0]["message"])
 
 
 if __name__ == "__main__":

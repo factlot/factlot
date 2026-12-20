@@ -255,15 +255,36 @@ export function withoutNulls(schema: JsonSchema, value: unknown): unknown {
 
 /** Rate fields: a decimal fraction (0.065 for 6.5%), including IRR hurdles (until_irr). */
 const RATE_KEY = /^(?:rate|rate_annual|.+_rate|.+_rate_annual|until_irr)$/;
-/** Share and ratio fields that are also decimal fractions (0.25 for 25%). */
+/** Debt-yield fields: a decimal yield (0.09 for 9%), where any value > 1 (even 1.5 for 1.5%) is a percent slip. */
+const DEBT_YIELD_KEY = /^(?:.+_)?debt_yield$/;
+/** Share and ratio fields bounded at 100% (0.65 for 65%), where values >= 2 are whole-number percents (1.5 is 150%, not 1.5%). */
 const SHARE_KEY =
-  /^(?:share|.+_share|ltv|.+_ltv|(?:.+_)?occupancy(?:_.+)?|(?:.+_)?debt_yield|.+_pct)$/;
+  /^(?:share|.+_share|ltv|.+_ltv|(?:.+_)?occupancy(?:_.+)?|.+_pct)$/;
 /** A minimum DSCR is a coverage ratio (1.25 for 1.25x), not a decimal fraction. */
 const DSCR_KEY = "min_dscr";
 const DSCR_MAX = 10;
 
 /** `pass` for a whole-number percent: 6.5 becomes 0.065. */
 const asDecimal = (v: number): number => v / 100;
+
+function subSchemaOf(
+  schema: JsonSchema | undefined,
+  key: string,
+): JsonSchema | undefined {
+  if (!schema) return undefined;
+  for (const b of objectBranches(schema)) {
+    const props = b.properties as Record<string, JsonSchema> | undefined;
+    if (props && Object.hasOwn(props, key) && props[key] !== undefined)
+      return props[key];
+  }
+  return undefined;
+}
+
+function itemsSchemaOf(schema: JsonSchema | undefined): JsonSchema | undefined {
+  if (!schema) return undefined;
+  const items = schema.items as JsonSchema | undefined;
+  return items && typeof items === "object" ? items : undefined;
+}
 
 /**
  * One policy for whole-number percents, shared by every surface: a rate field (RATE_KEY) above
@@ -275,19 +296,55 @@ const asDecimal = (v: number): number => v / 100;
 function unitSlip(
   key: string,
   v: number,
+  fieldSchema?: JsonSchema,
 ): { rejectMessage?: string; hint?: string } {
-  if (RATE_KEY.test(key) && Math.abs(v) > 1) {
-    const hint = `rates are decimals: pass ${asDecimal(v)} for ${v}%`;
-    return {
-      rejectMessage: `must be a decimal between -1 and 1 but is ${v} (${hint})`,
-      hint: ` (${hint})`,
-    };
+  if (RATE_KEY.test(key)) {
+    const posOnly =
+      fieldSchema !== undefined &&
+      typeof fieldSchema.exclusiveMinimum === "number" &&
+      fieldSchema.exclusiveMinimum >= 0;
+    const nonNeg =
+      !posOnly &&
+      fieldSchema !== undefined &&
+      typeof fieldSchema.minimum === "number" &&
+      fieldSchema.minimum >= 0;
+    if (posOnly) {
+      if (v > 1) {
+        const hint = `rates are decimals: pass ${asDecimal(v)} for ${v}%`;
+        return {
+          rejectMessage: `must be a positive decimal below 1 but is ${v} (${hint})`,
+          hint: ` (${hint})`,
+        };
+      }
+      return {};
+    }
+    if (nonNeg) {
+      if (v > 1) {
+        const hint = `rates are decimals: pass ${asDecimal(v)} for ${v}%`;
+        return {
+          rejectMessage: `must be a decimal between 0 and 1 but is ${v} (${hint})`,
+          hint: ` (${hint})`,
+        };
+      }
+      return {};
+    }
+    if (Math.abs(v) > 1) {
+      const hint = `rates are decimals: pass ${asDecimal(v)} for ${v}%`;
+      return {
+        rejectMessage: `must be a decimal between -1 and 1 but is ${v} (${hint})`,
+        hint: ` (${hint})`,
+      };
+    }
   }
   if (key === DSCR_KEY && v > DSCR_MAX)
     return {
       rejectMessage: `must be at most ${DSCR_MAX} but is ${v} (DSCR is a ratio: pass ${asDecimal(v)} for ${asDecimal(v)}x coverage)`,
     };
-  if (SHARE_KEY.test(key) && v > 1)
+  if (DEBT_YIELD_KEY.test(key) && v > 1)
+    return {
+      hint: ` (shares and ratios are decimals: pass ${asDecimal(v)} for ${v}%)`,
+    };
+  if (SHARE_KEY.test(key) && v >= 2)
     return {
       hint: ` (shares and ratios are decimals: pass ${asDecimal(v)} for ${v}%)`,
     };
@@ -311,19 +368,23 @@ export function appliesUnitPolicy(toolName: string): boolean {
 export function unitSlipIssues(
   value: unknown,
   path = "",
+  schema?: JsonSchema,
 ): { path: string; message: string }[] {
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
+    const sub = itemsSchemaOf(schema);
     return value.flatMap((v, i) =>
-      unitSlipIssues(v, path ? `${path}.${i}` : String(i)),
+      unitSlipIssues(v, path ? `${path}.${i}` : String(i), sub),
     );
+  }
   if (!isPlainObject(value)) return [];
   const out: { path: string; message: string }[] = [];
   for (const [k, v] of Object.entries(value)) {
     const at = path ? `${path}.${k}` : k;
+    const sub = subSchemaOf(schema, k);
     if (typeof v === "number") {
-      const slip = unitSlip(k, v).rejectMessage;
+      const slip = unitSlip(k, v, sub).rejectMessage;
       if (slip !== undefined) out.push({ path: at, message: slip });
-    } else out.push(...unitSlipIssues(v, at));
+    } else out.push(...unitSlipIssues(v, at, sub));
   }
   return out;
 }

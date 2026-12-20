@@ -329,6 +329,18 @@ export function renewVsRelocate(
     t.warn(
       `relocate.overlap_months is ${M.overlap_months} but current_rent_monthly is 0 (or not given), so the double rent during the overlap counts as $0; pass the existing lease's total monthly rent.`,
     );
+  if (M.downtime_months > H || M.overlap_months > H)
+    t.warn(
+      `relocate downtime_months (${M.downtime_months}) or overlap_months (${M.overlap_months}) exceeds the ${H}-month analysis horizon; confirm the monthly counts.`,
+    );
+  if (
+    ((M.downtime_months > 1 && downtime > 0) ||
+      (M.overlap_months > 1 && overlap > 0)) &&
+    input.discount_rate_annual > 0
+  )
+    t.warn(
+      "Relocation downtime and double-rent overlap costs are booked at t = 0 with one-time move costs rather than discounted month by month.",
+    );
   if (diff === 0) t.warn("The two cases are tied at these inputs.");
   if (beRelocate !== null && beRelocate < 0)
     t.warn(

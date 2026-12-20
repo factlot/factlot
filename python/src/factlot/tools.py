@@ -147,12 +147,30 @@ def without_nulls(schema: dict[str, Any], value: Any) -> Any:
 # Rate fields are decimal fractions (0.065 for 6.5%); share and ratio fields likewise. A minimum DSCR is
 # a coverage ratio (1.25 for 1.25x). Must match RATE_KEY, SHARE_KEY and DSCR_MAX in packages/tools/src/limits.ts.
 _RATE_KEY = re.compile(r"^(?:rate|rate_annual|.+_rate|.+_rate_annual|until_irr)$")
-_SHARE_KEY = re.compile(r"^(?:share|.+_share|ltv|.+_ltv|(?:.+_)?occupancy(?:_.+)?|(?:.+_)?debt_yield|.+_pct)$")
+_DEBT_YIELD_KEY = re.compile(r"^(?:.+_)?debt_yield$")
+_SHARE_KEY = re.compile(r"^(?:share|.+_share|ltv|.+_ltv|(?:.+_)?occupancy(?:_.+)?|.+_pct)$")
 _DSCR_KEY = "min_dscr"
 _DSCR_MAX = 10
 
 
-def _unit_slip(key: str, v: Any) -> tuple[str | None, str | None]:
+def _sub_schema_of(schema: dict[str, Any] | None, key: str) -> dict[str, Any] | None:
+    if not isinstance(schema, dict):
+        return None
+    for b in _object_branches(schema):
+        props = b.get("properties")
+        if isinstance(props, dict) and key in props and isinstance(props[key], dict):
+            return props[key]
+    return None
+
+
+def _items_schema_of(schema: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(schema, dict):
+        return None
+    items = schema.get("items")
+    return items if isinstance(items, dict) else None
+
+
+def _unit_slip(key: str, v: Any, field_schema: dict[str, Any] | None = None) -> tuple[str | None, str | None]:
     """(rejection message, hint) for a whole-number percent in a numeric field, else (None, None).
 
     One policy for every surface: a rate above 1 in absolute value, or a min_dscr above 10, is a unit
@@ -162,13 +180,30 @@ def _unit_slip(key: str, v: Any) -> tuple[str | None, str | None]:
     """
     if not isinstance(v, (int, float)) or isinstance(v, bool):
         return None, None
-    if _RATE_KEY.match(key) and abs(v) > 1:
-        hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
-        return f"must be a decimal between -1 and 1 but is {num_str(v)} ({hint})", f" ({hint})"
+    if _RATE_KEY.match(key):
+        ex_min = field_schema.get("exclusiveMinimum") if isinstance(field_schema, dict) else None
+        inc_min = field_schema.get("minimum") if isinstance(field_schema, dict) else None
+        pos_only = isinstance(ex_min, (int, float)) and not isinstance(ex_min, bool) and ex_min >= 0
+        non_neg = not pos_only and isinstance(inc_min, (int, float)) and not isinstance(inc_min, bool) and inc_min >= 0
+        if pos_only:
+            if v > 1:
+                hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
+                return f"must be a positive decimal below 1 but is {num_str(v)} ({hint})", f" ({hint})"
+            return None, None
+        if non_neg:
+            if v > 1:
+                hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
+                return f"must be a decimal between 0 and 1 but is {num_str(v)} ({hint})", f" ({hint})"
+            return None, None
+        if abs(v) > 1:
+            hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
+            return f"must be a decimal between -1 and 1 but is {num_str(v)} ({hint})", f" ({hint})"
     if key == _DSCR_KEY and v > _DSCR_MAX:
         return (f"must be at most {_DSCR_MAX} but is {num_str(v)} (DSCR is a ratio: pass {num_str(v / 100)} "
                 f"for {num_str(v / 100)}x coverage)"), None
-    if _SHARE_KEY.match(key) and v > 1:
+    if _DEBT_YIELD_KEY.match(key) and v > 1:
+        return None, f" (shares and ratios are decimals: pass {num_str(v / 100)} for {num_str(v)}%)"
+    if _SHARE_KEY.match(key) and v >= 2:
         return None, f" (shares and ratios are decimals: pass {num_str(v / 100)} for {num_str(v)}%)"
     return None, None
 
@@ -181,24 +216,26 @@ def applies_unit_policy(tool_name: str) -> bool:
     return tool_name.startswith("calc_") or tool_name == "lease_comp_validate"
 
 
-def unit_slip_issues(value: Any, path: str = "") -> list[dict[str, str]]:
+def unit_slip_issues(value: Any, path: str = "", schema: dict[str, Any] | None = None) -> list[dict[str, str]]:
     """Every rate field above 1 (or min_dscr above 10) anywhere in the arguments, as input issues.
 
     Must match ``unitSlipIssues`` in packages/tools/src/limits.ts.
     """
     if isinstance(value, list):
-        return [i for n, v in enumerate(value) for i in unit_slip_issues(v, f"{path}.{n}" if path else str(n))]
+        sub = _items_schema_of(schema)
+        return [i for n, v in enumerate(value) for i in unit_slip_issues(v, f"{path}.{n}" if path else str(n), sub)]
     if not isinstance(value, dict):
         return []
     out: list[dict[str, str]] = []
     for k, v in value.items():
         at = f"{path}.{k}" if path else k
+        sub = _sub_schema_of(schema, k)
         if isinstance(v, (int, float)) and not isinstance(v, bool):
-            message = _unit_slip(k, v)[0]
+            message = _unit_slip(k, v, sub)[0]
             if message is not None:
                 out.append({"path": at, "message": message})
         else:
-            out.extend(unit_slip_issues(v, at))
+            out.extend(unit_slip_issues(v, at, sub))
     return out
 
 
@@ -1236,7 +1273,7 @@ def run_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     # Whole-number percents next (rate above 1, min_dscr above 10): one policy for every calculator and
     # lease_comp_validate, ahead of each tool's own bounds.
     if applies_unit_policy(name):
-        slips = unit_slip_issues(args)[:20]
+        slips = unit_slip_issues(args, "", schema)[:20]
         if slips:
             return {"error": kind, "message": "invalid input: " + "; ".join(f"{i['path']}: {i['message']}" for i in slips),
                     "issues": slips}

@@ -19,6 +19,7 @@ from ._core import (
     enum,
     fail,
     fmt_money,
+    fmt_num,
     fmt_pct,
     iso_date,
     join,
@@ -641,6 +642,27 @@ def dcf_pro_forma(raw: Any) -> Result:
         t.warn("The exit NOI is not positive, so the sale price is not positive.")
     if not any(e["kind"] != "in_place" for e in events):
         t.warn("No lease rolls within the projection; the result does not depend on the leasing assumptions.")
+    if exit_cap < 0.01 or exit_cap > 0.25:
+        t.warn(f"exit_cap_rate is {fmt_pct(exit_cap, 3)}, outside the typical 1%–25% commercial cap-rate range; confirm the decimal rate.")
+    if price is not None and price > 0 and noi1 > 0 and (noi1 / price > 0.5 or noi1 / price < 0.005):
+        t.warn(f"purchase_price ({fmt_money(price)}) implies a year-1 going-in cap rate of {fmt_pct(noi1 / price, 2)} on year-1 NOI ({fmt_money(noi1)}); confirm purchase_price is in full dollars.")
+    elif price is not None and price > 0 and value > 0 and (value / price > 10 or price / value > 10):
+        t.warn(f"purchase_price ({fmt_money(price)}) differs by more than 10× from the discounted value ({fmt_money(value)}); confirm purchase_price is in full dollars.")
+    elif price is not None and price > 0 and price < area:
+        t.warn(f"purchase_price ({fmt_money(price)}) is under $1.00/SF on {fmt_num(area)} SF; confirm purchase_price is in full dollars (not millions or $/SF).")
+    excess_free_in_place = [l["name"] for l in leases if l["months_remaining"] > 0 and l["free_rent_months_remaining"] > l["months_remaining"]]
+    if excess_free_in_place:
+        t.warn(f"free_rent_months_remaining exceeds months_remaining on {', '.join(excess_free_in_place)}; abatement beyond expiration has no effect.")
+    excess_free_rollover = []
+    for l in leases:
+        ov = l["leasing"] or {}
+        term_m = ov["lease_term_months"] if ov.get("lease_term_months") is not None else market["lease_term_months"]
+        fn = ov["free_rent_months_new"] if ov.get("free_rent_months_new") is not None else market["free_rent_months_new"]
+        fr = ov["free_rent_months_renewal"] if ov.get("free_rent_months_renewal") is not None else market["free_rent_months_renewal"]
+        if fn > term_m or fr > term_m:
+            excess_free_rollover.append(l["name"])
+    if excess_free_rollover:
+        t.warn(f"Rollover free-rent months exceed lease_term_months on {', '.join(excess_free_rollover)}; abatement beyond the rollover lease term has no effect.")
     t.warn("Conventions to confirm against your model: annual periods from monthly lease events; blended rollover "
            "assumptions with fractional downtime and free rent (whole months, then a part month for the fraction, not "
            "rounded); TI and LC paid when the rollover lease "
@@ -929,6 +951,9 @@ def equity_waterfall(raw: Any) -> Result:
     if dist_before_contrib:
         t.warn("Positive cash flow distributed before any capital contribution; treated as profit split under the "
                "waterfall terms.")
+    if dist_before_contrib and ((lp["profit"] < 0 and lp["irr"] is not None and lp["irr"] > 0)
+                                or (gp["profit"] < 0 and gp["irr"] is not None and gp["irr"] > 0)):
+        t.warn("Distributions precede contributions while net profit is negative (multiple < 1.0x): a positive IRR in a receive-first, pay-later cash-flow series is a borrowing-rate root, not an investment gain.")
     if unreturned > 0:
         t.warn(f"{fmt_money(unreturned)} of contributed capital is not returned by the last period.")
     if unpaid_pref > 0:
@@ -1100,8 +1125,11 @@ def exchange_1031(raw: Any) -> Result:
             t.warn(f"Identified after the {id_deadline} deadline: {', '.join(late)}. A late identification does not "
                    f"count{': it is left out of the count, the total value, and the tests' if any_on_time else ''}.")
         if late_receipts:
-            t.warn(f"Received after the {ex_deadline} exchange deadline: {', '.join(late_receipts)}. Not counted as "
-                   "received for the 95% exception.")
+            if received == 0:
+                t.warn(f"Received after the {ex_deadline} exchange deadline: {', '.join(late_receipts)}. No identified replacement property was received in time under IRC §1031(a)(3)(B), so the deferred exchange fails regardless of timely 45-day identification.")
+            else:
+                t.warn(f"Received after the {ex_deadline} exchange deadline: {', '.join(late_receipts)}. Not counted as "
+                       "received for the 95% exception.")
         if rule == "95_percent":
             t.warn("The identification relies on the 95% exception, which counts only property actually received by "
                    "the exchange deadline.")

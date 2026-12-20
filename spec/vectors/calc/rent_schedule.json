@@ -1,6 +1,6 @@
 {
   "calculator": "calc.rent_schedule",
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "3% annual bumps, 3 months abated",
@@ -58,9 +58,9 @@
       },
       "expect": {
         "value.expiration_date": "2027-01-30",
-        "value.monthly.1.start_date": "2026-02-28",
+        "value.monthly.1.start_date": "2026-03-01",
         "value.monthly.2.start_date": "2026-03-31",
-        "value.monthly.0.end_date": "2026-02-27",
+        "value.monthly.0.end_date": "2026-02-28",
         "value.total_rent_due": 28800
       }
     },
@@ -244,6 +244,94 @@
         }
       },
       "expect_error": true
+    },
+    {
+      "name": "month-end 1-month lease from 2026-01-31 runs through 2026-02-28 (not 2026-02-27)",
+      "input": {
+        "commencement_date": "2026-01-31",
+        "term_months": 1,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 24
+      },
+      "expect": {
+        "value.expiration_date": "2026-02-28",
+        "value.total_rent_due": 2400
+      }
+    },
+    {
+      "name": "month-end 1-month lease from 2026-05-31 runs through 2026-06-30",
+      "input": {
+        "commencement_date": "2026-05-31",
+        "term_months": 1,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 24
+      },
+      "expect": {
+        "value.expiration_date": "2026-06-30",
+        "value.total_rent_due": 2400
+      }
+    },
+    {
+      "name": "month-end 6-month lease from 2026-03-31 runs through 2026-09-30",
+      "input": {
+        "commencement_date": "2026-03-31",
+        "term_months": 6,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 24
+      },
+      "expect": {
+        "value.expiration_date": "2026-09-30",
+        "value.total_rent_due": 14400
+      }
+    },
+    {
+      "name": "month-end 6-month lease from 2026-08-31 runs through 2027-02-28",
+      "input": {
+        "commencement_date": "2026-08-31",
+        "term_months": 6,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 24
+      },
+      "expect": {
+        "value.expiration_date": "2027-02-28",
+        "value.total_rent_due": 14400
+      }
+    },
+    {
+      "name": "leap-day 12-month lease from 2024-02-29 runs through 2025-02-28 (366 days)",
+      "input": {
+        "commencement_date": "2024-02-29",
+        "term_months": 12,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 24
+      },
+      "expect": {
+        "value.expiration_date": "2025-02-28",
+        "value.total_rent_due": 28800
+      }
+    },
+    {
+      "name": "negative percentage escalation (-50%) warns of step-down",
+      "input": {
+        "commencement_date": "2026-01-01",
+        "term_months": 24,
+        "area_sf": 1200,
+        "starting_rent_psf_annual": 24,
+        "round_rate_to_cents": true,
+        "escalation": {
+          "type": "percent",
+          "rate": -0.5,
+          "every_months": 12
+        }
+      },
+      "expect": {
+        "value.steps.0.rent_psf_annual": 24,
+        "value.steps.1.rent_psf_annual": 12,
+        "value.total_rent_due": 43200,
+        "warnings": [
+          "Escalation is negative (base rent steps down over the term); confirm the lease calls for a rent reduction rather than a positive escalation."
+        ]
+      }
     }
   ]
 }

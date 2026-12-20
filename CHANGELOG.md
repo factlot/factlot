@@ -13,6 +13,26 @@ step (`node scripts/release/changelog.mjs release <version>`) moves it under the
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+### Added
+
+- Scoped calculator MCP tool pack (`?pack=calculators` and `?pack=calc`) on `POST /mcp` exposing all 26 deterministic `calc_*` tools, both `rules_*` statutory deadline tools and `report_create` (29 tools) so MCP clients with deferred tool loading or tool-count caps surface every calculator immediately.
+
+### Changed
+
+- Gold-standard and edge-case calculator audit (`calc.rent_schedule@2`, `calc.irr@3`):
+  - `calc_rent_schedule` (`calc.rent_schedule@2`, was `@1`): lease expiration and monthly period boundaries now follow the commercial lease end-of-month convention (`leasePeriodEnd`: for a `startDay > 1` commencement, the `k`-th monthly period ends on `min(startDay - 1, daysInMonth(Y_k, M_k))`, so a 1-month period from `2026-01-31` ends on `2026-02-28` rather than `2026-02-27`, and Month 2 begins on `2026-03-01` with zero overlap or drift); negative percentage or fixed `$/SF` step-downs now emit an explicit step-down warning while negative rent rates remain rejected.
+  - `calc_irr` (`calc.irr@3`, was `@2`): root bracketing now scans a `0.1%` (`0.001`) fine grid across `[-50%, 150%]` per period (`1%` outside that band) and subdivides intervals at critical points of `NPV'(r) = 0` via Rolle's Theorem whenever cash flows change sign more than once, finding closely spaced multi-root pairs such as `[0%, 1%]` on `[-100, 201, -101]` and sub-10-bp pairs such as `[0.02%, 0.08%]`.
+
+### Fixed
+
+- `calc_lease_remeasurement_asc842`: warns when an operating lease remeasurement writes the ROU asset down to `$0.00` (with gain recognized in P&L) and remaining straight-line lease cost is smaller than period interest on the remeasured liability, causing negative ROU amortization (`closing_rou_asset` temporarily growing positive before amortizing back to `$0.00`).
+- `calc_npv`: constrains `rate <= 1` (`(-1, 1]`) in the input schema to match the decimal-rate unit policy and warns when a nonzero discounted sum smaller than `$0.005` rounds to `$0.00`.
+- `calc_capex_recovery` and `calc_cam_reconciliation`: emit `"minimum": 0, "exclusiveMaximum": 1` directly in generated JSON Schemas for non-negative decimal rates (`interest_rate_annual`, `admin_fee.rate`, `cap.rate`), and `unitSlipIssues` tailors decimal-rate hints to each field's schema lower bound (`0` vs `-1`) without suggesting `v / 100` for `max_ltv`, `pro_rata_share` or `occupancy` values in `(1, 2)`.
+- `calc_tx_unequal_appraisal` and `rules_tx_property_tax_protest_deadline`: reject whitespace-only `Adjustment.label` and `Adjustment.reason` strings, and accept late or supplemental Tex. Tax Code §25.19 notices delivered in `tax_year + 1` through `tax_year + 5` under the 30-day statutory rule with an explicit verification warning.
+- Additional edge-case sanity warnings across `calc_dcf_pro_forma` (`exit_cap_rate` outside `1%–25%`, `purchase_price` unit mismatches, `free_rent_months_remaining > months_remaining`), `calc_renew_vs_relocate` (`downtime_months` or `overlap_months` exceeding `horizon_months`, `t = 0` booking disclosure), `calc_equity_waterfall` (distribution-before-contribution borrowing-rate IRR on a net loss), `calc_cam_reconciliation` (`> 2x` gross-up below 50% occupancy), `calc_lease_vs_own` (negative net sale proceeds), `calc_hotel_metrics` (`room_revenue > 0` with `rooms_sold == 0`, negative GOP), `calc_critical_dates` (`"following"` business-day roll pushing a notice deadline past expiration), `calc_exchange_1031` (no identified property received by the exchange deadline) and `calc_reconcile_dcf` (unmatched lines caused by combined differences).
+
 ## [0.7.0] - 2026-12-20
 
 ### Changed
@@ -979,7 +999,8 @@ From the security review of 2026-11-03:
   ended (dissolved, revoked, merged, withdrawn), the one still in existence is linked at
   confidence 0.85 (`linked_by_standing`); an unknown status anywhere leaves the name ambiguous.
 
-[Unreleased]: https://github.com/factlot/factlot/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/factlot/factlot/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/factlot/factlot/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/factlot/factlot/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/factlot/factlot/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/factlot/factlot/compare/v0.4.0...v0.5.0

@@ -401,7 +401,8 @@
         "value.break_even_residual_value": 900000,
         "warnings": [
           "Pre-tax comparison: add the tax block to reflect rent deductibility versus interest and depreciation.",
-          "The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount."
+          "The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.",
+          "Net sale proceeds at the horizon are negative (−$100,000.00): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale."
         ]
       }
     },

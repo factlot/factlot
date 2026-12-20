@@ -238,6 +238,8 @@ def critical_dates(raw: Any) -> Result:
             if opens is not None:
                 add(opens, "renewal_window_opens", f"{name}: notice window opens", k)
             de = add(deadline, "renewal_notice_deadline", f"{name}: last day to give notice", k)
+            if de["date"] > current:
+                t.warn(f'{name}: business_day_roll "{roll}" moved the notice deadline ({de["date"]}) past the expiring term\'s end ({current}); most leases require notice on or before the deadline ("preceding").')
             add(end, "renewal_term_ends", f"{name}: renewal term ends", k)
             term: dict[str, Any] = {"option": k}
             if opens is not None:
@@ -261,6 +263,8 @@ def critical_dates(raw: Any) -> Result:
             deadline = t.step(f"{name}: last day to give notice", add_days(o["effective_date"], -o["notice_days"]),
                               f"{o['effective_date']} − {o['notice_days']} days")
         de = add(deadline, "termination_notice_deadline", f"{name}: last day to give notice", i + 1)
+        if de["date"] > o["effective_date"]:
+            t.warn(f'{name}: business_day_roll "{roll}" moved the notice deadline ({de["date"]}) past the effective date ({o["effective_date"]}); most leases require notice on or before the deadline ("preceding").')
         add(o["effective_date"], "termination_effective", f"{name}: effective date", i + 1)
         terminations.append({"option": i + 1, "effective_date": o["effective_date"], "notice_deadline": de["date"]})
 

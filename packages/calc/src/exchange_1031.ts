@@ -297,7 +297,9 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
       );
     if (lateReceipts.length > 0)
       t.warn(
-        `Received after the ${exDeadline} exchange deadline: ${lateReceipts.join(", ")}. Not counted as received for the 95% exception.`,
+        received === 0
+          ? `Received after the ${exDeadline} exchange deadline: ${lateReceipts.join(", ")}. No identified replacement property was received in time under IRC §1031(a)(3)(B), so the deferred exchange fails regardless of timely 45-day identification.`
+          : `Received after the ${exDeadline} exchange deadline: ${lateReceipts.join(", ")}. Not counted as received for the 95% exception.`,
       );
     if (rule === "95_percent")
       t.warn(

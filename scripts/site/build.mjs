@@ -2786,6 +2786,111 @@ ${Object.keys(byState)
       "server.json",
     ],
   );
+
+  // --- /developers/ ---------------------------------------------------------------------------
+  const devDesc =
+    "FactLot Developer Portal & Public API Reference: Streamable HTTP MCP, OpenAPI 3.1/3.0, zero-auth free tier, self-serve free API key, IETF RateLimit headers, and 180-day Sunset/Deprecation policy.";
+  addPage(
+    {
+      urlPath: "/developers/",
+      title: "API & Developers | FactLot",
+      description: devDesc,
+      h1: "FactLot Developer Portal & Public API",
+      crumbs: [["/developers/", "API & Developers"]],
+      figure: spec([
+        ["Streamable HTTP MCP", "<code>https://api.factlot.com/mcp</code>"],
+        [
+          "OpenAPI 3.1",
+          '<a href="https://api.factlot.com/openapi.json">api.factlot.com/openapi.json</a>',
+        ],
+        [
+          "OpenAPI 3.0",
+          '<a href="https://api.factlot.com/openapi-3.0.json">api.factlot.com/openapi-3.0.json</a>',
+        ],
+        [
+          "Free tier",
+          "Zero-auth keyless (60 req/min, 25 parcel lookups/day) + free email key",
+        ],
+        [
+          "Versioning",
+          "<code>/v1/*</code> paths + <code>X-API-Version: 2026-12-01</code> (180-day Sunset policy)",
+        ],
+      ]),
+      body: `<section>
+<h2>Zero-auth free tier, sandbox &amp; self-serve API keys</h2>
+<p>Every deterministic calculator, canonical <code>fl:*</code> identifier tool, rule lookup, and hosted public-record query works immediately with <strong>zero signup or API key</strong> at 60 requests per minute and 25 parcel lookups per day per IP address. Need an isolated free meter (100 lookups/day) or paid Pro/Team capacity? Mint a self-serve free API key on <a href="https://factlot.com/account">Account &amp; Free Key</a> or inspect live plans at <a href="https://api.factlot.com/v1/plans">api.factlot.com/v1/plans</a> and <a href="/pricing/">Pricing</a>.</p>
+</section>
+<section>
+<h2>Protocol endpoints &amp; machine-readable schemas</h2>
+<ul>
+<li><strong>Streamable HTTP MCP (63 tools):</strong> <code>POST https://api.factlot.com/mcp</code> (focused packs: <code>?pack=core</code> 20 tools, <code>?pack=houston</code> 15 tools; OAuth 2.1 sign-in: <code>https://api.factlot.com/mcp/signin</code>).</li>
+<li><strong>REST &amp; OpenAPI Specifications:</strong> <a href="https://api.factlot.com/openapi.json">OpenAPI 3.1 (full)</a> · <a href="https://api.factlot.com/openapi-3.0.json">OpenAPI 3.0 (ChatGPT Actions)</a> · <a href="https://api.factlot.com/openapi-3.0.json?profile=bedrock">OpenAPI 3.0 (Amazon Bedrock)</a>.</li>
+<li><strong>Agent &amp; LLM Discovery:</strong> <a href="/llms.txt">/llms.txt</a> · <a href="/llms-full.txt">/llms-full.txt</a> · <a href="/.well-known/agent.json">/.well-known/agent.json</a> · <a href="/.well-known/mcp.json">/.well-known/mcp.json</a> · <a href="/coverage.json">/coverage.json</a>.</li>
+<li><strong>Open-Source Packages &amp; Companion Services:</strong> <a href="${REPO}">github.com/factlot/factlot</a> (<code>npx -y @factlot/mcp</code>) · <a href="https://record.factlot.com/developers">FactLot OS API (894 counties)</a> · <a href="https://factlease.com/for-ai">Fact Lease Asking-Rent MCP</a>.</li>
+</ul>
+</section>
+<section id="versioning">
+<h2>API versioning, IETF RateLimit headers &amp; 180-day deprecation policy</h2>
+<p>REST operations live under versioned <code>/v1/</code> paths and accept the optional <code>X-API-Version: 2026-12-01</code> request header. Responses include standard IETF <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code>, <code>RateLimit-Reset</code>, and <code>RateLimit-Policy</code> headers alongside quota counters. Any deprecated route or parameter remains active for at least <strong>180 days</strong> and emits IETF <code>Deprecation</code> and RFC 8594 <code>Sunset</code> headers linking to migration guidance.</p>
+</section>`,
+      jsonld: [
+        {
+          "@context": "https://schema.org",
+          "@type": "WebAPI",
+          name: "FactLot Commercial Real Estate API & MCP Server",
+          url: "https://api.factlot.com/",
+          documentation: `${SITE}/developers/`,
+          termsOfService: `${SITE}/terms`,
+          provider: { "@id": `${SITE}/#organization` },
+        },
+      ],
+    },
+    ["server.json", "site/llms.txt"],
+  );
+
+  // --- /contact/ ------------------------------------------------------------------------------
+  const contactDesc =
+    "Contact FactLot for customer support, API and MCP integration questions, public-record corrections, privacy requests, and security disclosures.";
+  addPage(
+    {
+      urlPath: "/contact/",
+      title: "Contact FactLot | FactLot",
+      description: contactDesc,
+      h1: "Contact FactLot",
+      crumbs: [["/contact/", "Contact"]],
+      figure: spec([
+        ["Email", `<a href="mailto:${CONTACT}">${CONTACT}</a>`],
+        ["Postal address", esc(postal[0])],
+        [
+          "Security policy",
+          '<a href="/security/">/security/</a> · <a href="/.well-known/security.txt">/.well-known/security.txt</a>',
+        ],
+        [
+          "Issues & discussions",
+          `<a href="${REPO}/issues">${esc(REPO.replace("https://", ""))}/issues</a>`,
+        ],
+      ]),
+      body: `<section>
+<h2>Direct support, corrections &amp; API engineering</h2>
+<p>Email <a href="mailto:${CONTACT}">${CONTACT}</a> for API key questions, brokerage or institutional onboarding, public-record source corrections, or privacy inquiries. Security researchers can also review <a href="/security/">Security</a> and <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+</section>
+<section>
+<h2>Operator &amp; mailing address</h2>
+<p>FactLot is operated by ${esc(OPERATOR)}. Postal address: ${esc(postal[0])}.</p>
+</section>`,
+      jsonld: [
+        {
+          "@context": "https://schema.org",
+          "@type": "ContactPage",
+          name: "Contact FactLot",
+          url: `${SITE}/contact/`,
+          description: contactDesc,
+          mainEntity: { "@id": `${SITE}/#organization` },
+        },
+      ],
+    },
+    ["site/privacy.html", "site/terms.html"],
+  );
 }
 
 // --- Trust package: /status/, /security/, /sla/, /assurance/ ----------------------------------

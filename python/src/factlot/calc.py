@@ -38,7 +38,7 @@ from ._core import (
     strict,
     string,
 )
-from .dates import add_days, add_months, days_between
+from .dates import add_days, add_months, days_between, lease_period_end
 
 Result = dict[str, Any]
 
@@ -181,8 +181,8 @@ def _build_months(s: dict[str, Any], t: Trace | None = None) -> list[dict[str, A
         is_abated = m in abated
         months.append({
             "month": m,
-            "start_date": add_months(s["commencement_date"], m - 1),
-            "end_date": add_days(add_months(s["commencement_date"], m), -1),
+            "start_date": s["commencement_date"] if m == 1 else add_days(lease_period_end(s["commencement_date"], m - 1), 1),
+            "end_date": lease_period_end(s["commencement_date"], m),
             "rent_psf_annual": rate,
             "scheduled_rent": scheduled,
             "abated": is_abated,
@@ -240,6 +240,10 @@ def rent_schedule(raw: Any) -> Result:
     t.step("Total rent due", total_due, f"{fmt_money(total_sched)} − {fmt_money(total_abate)}", "USD")
     if not s["round_rate_to_cents"] and s["escalation"]["type"] == "percent":
         t.warn("Escalated $/SF rates are not rounded per step; set round_rate_to_cents if the lease table rounds.")
+    if (s["escalation"]["type"] == "percent" and s["escalation"]["rate"] < 0) or (
+        s["escalation"]["type"] == "fixed_psf" and s["escalation"]["amount"] < 0
+    ):
+        t.warn("Escalation is negative (base rent steps down over the term); confirm the lease calls for a rent reduction rather than a positive escalation.")
     _warn_mid_month(s["commencement_date"], t)
     unit_note = _unit_warning(s["unit"])
     if unit_note:
@@ -256,7 +260,7 @@ def rent_schedule(raw: Any) -> Result:
     if s["unit"] is not None:
         value["unit"] = s["unit"]
         value["rate_unit"] = _unit_labels(s["unit"])[2]
-    return t.result("calc.rent_schedule", 1, value)
+    return t.result("calc.rent_schedule", 2, value)
 
 
 def _money(d: dict[str, Any], key: str, path: str = "", default: float = 0) -> float:
@@ -808,7 +812,7 @@ def cam_reconciliation(raw: Any) -> Result:
         strict(c, ("method", "rate", "reference_amount", "years_elapsed"), "cap")
         cap = {
             "method": enum(c, "method", CAP_METHODS, "cap"),
-            "rate": number(c, "rate", "cap", ge=0, lt=10),
+            "rate": number(c, "rate", "cap", ge=0, lt=1),
             "reference_amount": number(c, "reference_amount", "cap", ge=0),
             "years_elapsed": number(c, "years_elapsed", "cap", optional=True, integer=True, ge=0),
         }
@@ -817,7 +821,7 @@ def cam_reconciliation(raw: Any) -> Result:
         a = obj(d["admin_fee"], "admin_fee")
         strict(a, ("rate", "applied", "capped"), "admin_fee")
         fee = {
-            "rate": number(a, "rate", "admin_fee", ge=0, lt=10),
+            "rate": number(a, "rate", "admin_fee", ge=0, lt=1),
             "applied": enum(a, "applied", ("before_cap", "after_cap"), "admin_fee", default="after_cap"),
             "capped": boolean(a, "capped", "admin_fee", default=False),
         }
@@ -948,6 +952,8 @@ def cam_reconciliation(raw: Any) -> Result:
                        "utilities from the fee. Set admin_fee_applies false on lines the lease excludes.")
     for w in _cam_default_warnings(d, expenses, cap is not None, factor):
         t.warn(w)
+    if gross_up and factor > 2 and any(e["variable"] for e in adjusted):
+        t.warn(f"Gross-up multiplies variable expenses by {fmt_num(factor, 2)}x ({fmt_pct(gross_up[0])} actual occupancy grossed up to {fmt_pct(gross_up[1])}); confirm variable expenses scale linearly at occupancy below 50%.")
     charge = t.step("Tenant CAM charge", round_(max(0, capped + fee_outside + unctrl_share + fee_unctrl - deduction), 2),
                     f"max(0, {fmt_money(capped)} + {fmt_money(fee_outside)} fee + {fmt_money(unctrl_share)} + "
                     f"{fmt_money(fee_unctrl)} fee − {fmt_money(deduction)})" if fee else
@@ -1199,7 +1205,7 @@ def capex_recovery(raw: Any) -> Result:
     n = number(d, "amortization_years", integer=True, ge=1, le=100)
     basis_kind = enum(d, "period_basis", ("useful_life", "lease_specified"), default="useful_life")
     method = enum(d, "method", ("straight_line", "level_payment"), default="straight_line")
-    r = number(d, "interest_rate_annual", default=0, ge=0, lt=10)
+    r = number(d, "interest_rate_annual", default=0, ge=0, lt=1)
     first_year = number(d, "first_year", optional=True, integer=True, ge=1900, le=2200)
     cap = None
     if d.get("cost_savings_cap") is not None:
@@ -1803,6 +1809,11 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
         t.warn("In at least one period the ROU asset carrying amount is negative under literal ASC 842-20-35-3 amortization "
                "after a zero-ROU floor or uneven payment schedule; confirm whether lease cost should recognize remaining "
                "payments as incurred while the ROU asset is zero.")
+    if operating and any(row["amortization"] < 0 and row["closing_rou_asset"] > new_rou for row in schedule):
+        t.warn("Period interest accretion exceeds the straight-line lease cost in at least one period (negative ROU amortization), "
+               "causing the ROU asset carrying amount to rise above its post-remeasurement balance ($0.00 when written down to zero) "
+               "before amortizing back to $0.00 under literal ASC 842-20-25-6 and 842-20-35-3; confirm with an accountant whether "
+               "your policy prevents a written-down ROU asset from re-growing.")
 
     return t.result("calc.lease_remeasurement_asc842", 3, {
         "classification": classification,
@@ -2078,16 +2089,26 @@ def _npv_at(flows: list[float], r: float) -> float:
     return acc
 
 
+def _npv_deriv_at(flows: list[float], r: float) -> float:
+    acc = 0.0
+    for i, cf in enumerate(flows):
+        if i > 0:
+            acc -= ieee_div(i * cf, pow_int(1 + r, i + 1))
+    return acc
+
+
 def npv(raw: Any) -> Result:
     d = obj(raw)
     strict(d, ("cash_flows", "rate"))
     flows = _cash_flows(d, MAX_NPV_CASH_FLOWS)
-    rate = number(d, "rate", gt=-1)
+    rate = number(d, "rate", gt=-1, le=1)
     t = Trace()
     raw_val = _npv_at(flows, rate)
     if not math.isfinite(raw_val):
         raise CalcInputError("cash flows overflow floating-point range at this discount rate")
     v = t.step("NPV", round_(raw_val, 2), f"Σ CF_t ÷ (1 + {fmt_num(rate)})^t")
+    if abs(raw_val) >= 1e-8 and v == 0:
+        t.warn(f"Unrounded NPV ({fmt_num(raw_val, 8)}) is smaller than half a cent and rounds to $0.00.")
     return t.result("calc.npv", 1, {"npv": v})
 
 
@@ -2099,34 +2120,6 @@ def irr(raw: Any) -> Result:
     if not any(c > 0 for c in flows) or not any(c < 0 for c in flows):
         raise CalcInputError("IRR needs at least one positive and one negative cash flow")
     t = Trace()
-    grid = [-0.9999] + [i / 100 for i in range(-99, 1001)]
-    roots: list[float] = []
-    for i in range(1, len(grid)):
-        lo, hi = grid[i - 1], grid[i]
-        f_lo = _npv_at(flows, lo)
-        f_hi = _npv_at(flows, hi)
-        if not (math.isfinite(f_lo) and math.isfinite(f_hi)):
-            # Near -100% a long series underflows (1 + r)^t to 0 and the NPV is ±inf or nan:
-            # no sign to bracket, so no root is reported there (calc.irr@2).
-            continue
-        if f_lo == 0:
-            roots.append(lo)
-            continue
-        if sign(f_lo) == sign(f_hi):
-            continue
-        k = 0
-        while k < 200 and hi - lo > 1e-12:
-            mid = (lo + hi) / 2
-            f_mid = _npv_at(flows, mid)
-            if sign(f_mid) == sign(f_lo):
-                lo, f_lo = mid, f_mid
-            else:
-                hi = mid
-            k += 1
-        roots.append(round_((lo + hi) / 2, 10))
-    unique = list(dict.fromkeys(roots))
-    if not unique:
-        raise CalcInputError("no IRR found between -99.99% and 1000% per period")
     sign_changes = 0
     prev_sign = 0
     for c in flows:
@@ -2135,6 +2128,82 @@ def irr(raw: Any) -> Result:
             if prev_sign != 0 and s != prev_sign:
                 sign_changes += 1
             prev_sign = s
+
+    grid = (
+        [-0.9999]
+        + [i / 100 for i in range(-99, -50)]
+        + [i / 1000 for i in range(-500, 1501)]
+        + [i / 100 for i in range(151, 1001)]
+    )
+    raw_roots: list[float] = []
+    for i in range(1, len(grid)):
+        a, b = grid[i - 1], grid[i]
+        f_a = _npv_at(flows, a)
+        f_b = _npv_at(flows, b)
+        if not (math.isfinite(f_a) and math.isfinite(f_b)):
+            continue
+        segments: list[tuple[float, float]] = [(a, b)]
+        if sign_changes > 1:
+            d_lo, d_hi = a, b
+            d_a = _npv_deriv_at(flows, d_lo)
+            d_b = _npv_deriv_at(flows, d_hi)
+            if math.isfinite(d_a) and math.isfinite(d_b) and d_a != 0 and d_b != 0 and sign(d_a) != sign(d_b):
+                for _ in range(80):
+                    mid = (d_lo + d_hi) / 2
+                    d_mid = _npv_deriv_at(flows, mid)
+                    if not math.isfinite(d_mid) or d_mid == 0:
+                        d_lo = d_hi = mid
+                        break
+                    if sign(d_mid) == sign(d_a):
+                        d_lo, d_a = mid, d_mid
+                    else:
+                        d_hi = mid
+                c_pt = (d_lo + d_hi) / 2
+                if a < c_pt < b and math.isfinite(_npv_at(flows, c_pt)):
+                    segments = [(a, c_pt), (c_pt, b)]
+
+        for seg_lo, seg_hi in segments:
+            lo, hi = seg_lo, seg_hi
+            f_lo = _npv_at(flows, lo)
+            f_hi = _npv_at(flows, hi)
+            if not (math.isfinite(f_lo) and math.isfinite(f_hi)):
+                continue
+            if f_lo == 0:
+                raw_roots.append(round_(lo, 10))
+                nudge = lo + (hi - lo) * 1e-6
+                f_nudge = _npv_at(flows, nudge)
+                if not math.isfinite(f_nudge) or f_hi == 0 or sign(f_nudge) == sign(f_hi):
+                    continue
+                lo, f_lo = nudge, f_nudge
+            if f_hi == 0:
+                if hi == 10:
+                    raw_roots.append(round_(hi, 10))
+                continue
+            if sign(f_lo) == sign(f_hi):
+                continue
+            k = 0
+            while k < 200 and hi - lo > 1e-12:
+                mid = (lo + hi) / 2
+                f_mid = _npv_at(flows, mid)
+                if f_mid == 0:
+                    lo = hi = mid
+                    break
+                if sign(f_mid) == sign(f_lo):
+                    lo, f_lo = mid, f_mid
+                else:
+                    hi = mid
+                k += 1
+            raw_roots.append(round_((lo + hi) / 2, 10))
+
+    raw_roots.sort()
+    unique: list[float] = []
+    for r_cand in raw_roots:
+        if not unique or r_cand - unique[-1] > 1e-7:
+            unique.append(r_cand)
+        elif abs(_npv_at(flows, r_cand)) < abs(_npv_at(flows, unique[-1])):
+            unique[-1] = r_cand
+    if not unique:
+        raise CalcInputError("no IRR found between -99.99% and 1000% per period")
     periodic = unique[0]
     for r in unique[1:]:
         if abs(r) < abs(periodic):
@@ -2151,7 +2220,7 @@ def irr(raw: Any) -> Result:
     t.step("NPV at periodic IRR", round_(_npv_at(flows, periodic), 2),
            "Σ CF_t ÷ (1 + r)^t at solved periodic IRR", "USD")
     t.step("Annualized IRR", round_(annual, 8), f"(1 + r)^{ppy} − 1 = {fmt_pct(annual, 3)}")
-    return t.result("calc.irr", 2, {
+    return t.result("calc.irr", 3, {
         "irr_periodic": round_(periodic, 8),
         "irr_annual": round_(annual, 8),
         "roots": [round_(r, 8) for r in unique],
@@ -2719,6 +2788,8 @@ def lease_vs_own(raw: Any) -> Result:
         t.warn("Break-even residual is more than twice the assumed residual; leasing is strongly favored at these inputs.")
     if loan and loan["amount"] > basis:
         t.warn("The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.")
+    if proceeds < 0:
+        t.warn(f"Net sale proceeds at the horizon are negative (−{fmt_money(abs(proceeds))}): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale.")
 
     return t.result("calc.lease_vs_own", 3, {
         "horizon_years": horizon,
@@ -2899,6 +2970,10 @@ def renew_vs_relocate(raw: Any) -> Result:
     if M["overlap_months"] > 0 and current_rent == 0:
         t.warn(f"relocate.overlap_months is {M['overlap_months']} but current_rent_monthly is 0 (or not given), so the double "
                "rent during the overlap counts as $0; pass the existing lease's total monthly rent.")
+    if M["downtime_months"] > horizon or M["overlap_months"] > horizon:
+        t.warn(f"relocate downtime_months ({M['downtime_months']}) or overlap_months ({M['overlap_months']}) exceeds the {horizon}-month analysis horizon; confirm the monthly counts.")
+    if ((M["downtime_months"] > 1 and downtime > 0) or (M["overlap_months"] > 1 and overlap > 0)) and disc > 0:
+        t.warn("Relocation downtime and double-rent overlap costs are booked at t = 0 with one-time move costs rather than discounted month by month.")
     if diff == 0:
         t.warn("The two cases are tied at these inputs.")
     if be_reloc is not None and be_reloc < 0:
@@ -2999,8 +3074,13 @@ def hotel_metrics(raw: Any) -> Result:
 
     if adr is None:
         t.warn("No rooms sold in the period; ADR is undefined.")
+    if sold == 0 and room_rev > 0:
+        t.warn(f"room_revenue is positive ({fmt_money(room_rev)}) while rooms_sold is 0; confirm rooms_sold was not omitted (or whether revenue reflects cancellation or no-show fees only).")
     if total_rev == 0:
         t.warn("Total operating revenue is $0.00; GOP margin and NOI margin are undefined (null).")
+    if gop < 0:
+        gop_m = f", GOP margin {fmt_pct(gop_margin)}" if gop_margin is not None else ""
+        t.warn(f"Gross operating profit (GOP) is negative (−{fmt_money(abs(gop))}{gop_m}); operating expenses exceed total operating revenue.")
     if dept == 0 and undist == 0:
         t.warn("No expenses supplied; GOP and NOI equal revenue. Add departmental and undistributed expenses for a profit view.")
     if ffe_rate == 0:
@@ -3045,7 +3125,7 @@ from .critical_dates import critical_dates  # noqa: E402
 
 #: name -> (function, formula id, formula version). Names match the MCP/TypeScript registry.
 CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
-    "rent_schedule": (rent_schedule, "calc.rent_schedule", 1),
+    "rent_schedule": (rent_schedule, "calc.rent_schedule", 2),
     "net_effective_rent": (net_effective_rent, "calc.net_effective_rent", 1),
     "compare_proposals": (compare_proposals, "calc.compare_proposals", 3),
     "multifamily_rent_roll": (multifamily_rent_roll, "calc.multifamily_rent_roll", 2),
@@ -3058,7 +3138,7 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 3),
     "walt": (walt, "calc.walt", 1),
     "npv": (npv, "calc.npv", 1),
-    "irr": (irr, "calc.irr", 2),
+    "irr": (irr, "calc.irr", 3),
     "lease_vs_own": (lease_vs_own, "calc.lease_vs_own", 3),
     "renew_vs_relocate": (renew_vs_relocate, "calc.renew_vs_relocate", 2),
     "hotel_metrics": (hotel_metrics, "calc.hotel_metrics", 2),

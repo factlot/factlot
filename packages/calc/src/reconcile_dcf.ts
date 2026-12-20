@@ -1096,6 +1096,13 @@ export function reconcileDcf(raw: ReconcileDcfInput): CalcResult<ReconcileDcf> {
     t.warn(
       "No annual line was compared: map at least one label in other.lines to a FactLot line.",
     );
+  const unexplained = lines.filter(
+    (l) => !l.all_within_tolerance && l.likely_causes.length === 0,
+  );
+  if (unexplained.length > 0)
+    t.warn(
+      `No single-cause hypothesis matched ${unexplained.map((l) => l.line).join(", ")}; two or more assumption differences may be combined on the same line.`,
+    );
   t.warn(
     "Likely causes are hypotheses drawn from FactLot's own documented conventions, not findings about the other system: confirm each in that system's settings before relying on it. A tie-out shows where two models agree on these inputs; it does not show that either is right, and FactLot does not claim parity with ARGUS, Yardi or any other system.",
   );

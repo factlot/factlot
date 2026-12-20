@@ -14,7 +14,7 @@ import {
   round,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
-import { addDays, addMonths } from "./dates.ts";
+import { addDays, leasePeriodEnd } from "./dates.ts";
 import {
   LEASE_UNIT_DESCRIPTION,
   LeaseUnit,
@@ -228,8 +228,11 @@ export function buildMonths(
     const isAbated = abated.has(m);
     months.push({
       month: m,
-      start_date: addMonths(input.commencement_date, m - 1),
-      end_date: addDays(addMonths(input.commencement_date, m), -1),
+      start_date:
+        m === 1
+          ? input.commencement_date
+          : addDays(leasePeriodEnd(input.commencement_date, m - 1), 1),
+      end_date: leasePeriodEnd(input.commencement_date, m),
       rent_psf_annual: rate,
       scheduled_rent: scheduled,
       abated: isAbated,
@@ -305,6 +308,14 @@ export function rentSchedule(raw: RentScheduleInput): CalcResult<RentSchedule> {
       "Escalated $/SF rates are not rounded per step; set round_rate_to_cents if the lease table rounds.",
     );
   }
+  if (
+    (input.escalation.type === "percent" && input.escalation.rate < 0) ||
+    (input.escalation.type === "fixed_psf" && input.escalation.amount < 0)
+  ) {
+    t.warn(
+      "Escalation is negative (base rent steps down over the term); confirm the lease calls for a rent reduction rather than a positive escalation.",
+    );
+  }
   warnMidMonth(input.commencement_date, t);
   const unitNote = unitWarning(input.unit);
   if (unitNote) t.warn(unitNote);
@@ -322,7 +333,7 @@ export function rentSchedule(raw: RentScheduleInput): CalcResult<RentSchedule> {
     value.unit = input.unit;
     value.rate_unit = unitLabels(input.unit).rate;
   }
-  return t.result("calc.rent_schedule", 1, value);
+  return t.result("calc.rent_schedule", 2, value);
 }
 
 export const NetEffectiveRentInput = z.strictObject({

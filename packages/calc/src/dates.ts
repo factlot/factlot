@@ -32,6 +32,29 @@ export function addMonths(iso: string, months: number): string {
   return fromUtc(new Date(Date.UTC(year, month0, day)));
 }
 
+/**
+ * Inclusive end date of a lease period of `months` (>= 1) starting on `commencement`:
+ * - starts on the 1st -> last day of the `months`-th calendar month;
+ * - starts on day D > 1 -> day min(D - 1, last day of month + months), so when day D does not exist
+ *   in a shorter target month (e.g. Jan 31 + 1 month -> Feb 28, Feb 29 + 12 months -> Feb 28,
+ *   Mar 31 + 6 months -> Sep 30), the lease runs through month end rather than losing its last day.
+ */
+export function leasePeriodEnd(commencement: string, months: number): string {
+  const d = toUtc(commencement);
+  const startDay = d.getUTCDate();
+  if (startDay === 1) {
+    const total = d.getUTCFullYear() * 12 + d.getUTCMonth() + months - 1;
+    const year = Math.floor(total / 12);
+    const month0 = total - year * 12;
+    return fromUtc(new Date(Date.UTC(year, month0, daysInMonth(year, month0))));
+  }
+  const total = d.getUTCFullYear() * 12 + d.getUTCMonth() + months;
+  const year = Math.floor(total / 12);
+  const month0 = total - year * 12;
+  const day = Math.min(startDay - 1, daysInMonth(year, month0));
+  return fromUtc(new Date(Date.UTC(year, month0, day)));
+}
+
 export function addDays(iso: string, days: number): string {
   return fromUtc(new Date(toUtc(iso).getTime() + days * MS_PER_DAY));
 }

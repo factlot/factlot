@@ -12,6 +12,10 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "Month-end lease schedules, close-root IRR bracketing and calculator MCP pack (release 0.8.0): formula updates to calc.rent_schedule@2 (end-of-month period boundaries and step-down warnings) and calc.irr@3 (0.1% grid plus Rolle derivative subdivision for closely spaced roots), ASC 842 zero-ROU regrowth warnings, late §25.19 protest notices and /mcp?pack=calculators.",
+    changelog: "Gold-standard and edge-case calculator audit",
+  },
+  {
     text: "Gold-standard calculator, lease comparable and security hardening audit (release 0.7.0): formula updates to calc.reconcile_cam@3, calc.equity_waterfall@2 and calc.prepayment_and_defeasance@3, hardened lease_comp_validate edge cases across 99-year ground leases and step-downs, and end-to-end Worker, server, PDF and SDK security hardening.",
     changelog:
       "Gold-standard calculator, lease comparable and security hardening audit",

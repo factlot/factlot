@@ -106,7 +106,7 @@ import {
   withRateHints,
 } from "./limits.ts";
 
-export const CATALOG_VERSION = "0.7.0";
+export const CATALOG_VERSION = "0.8.0";
 
 export interface ToolSpec {
   name: string;
@@ -1339,7 +1339,10 @@ function checkInput(name: string, args: unknown): Checked {
   // Whole-number percents next: a rate above 1 (8 for 8%) or a min_dscr above 10 is a unit slip
   // that some schemas bound and some do not, so one check covers every calculator.
   if (appliesUnitPolicy(name)) {
-    const slips = unitSlipIssues(args).slice(0, INPUT_LIMITS.maxIssues);
+    const slips = unitSlipIssues(args, "", schemaOf(tool)).slice(
+      0,
+      INPUT_LIMITS.maxIssues,
+    );
     if (slips.length)
       return {
         error: {

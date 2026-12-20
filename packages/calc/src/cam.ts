@@ -4,7 +4,6 @@ import {
   CalcInputError,
   IsoDate,
   NonNegMoney,
-  Rate,
   Share,
   Trace,
   fmtMoney,
@@ -134,9 +133,12 @@ export const CamReconciliationInput = z.strictObject({
       method: CapMethod.describe(
         "compounding_from_base: reference × (1+rate)^years (often called cumulative, compounding). simple_from_base: reference × (1 + rate × years) (cumulative, non-compounding). year_over_year: prior year's capped amount × (1+rate) (non-cumulative). Map the lease language to one of these explicitly.",
       ),
-      rate: Rate.refine((r) => r >= 0, "cap rate must be ≥ 0").describe(
-        "Annual cap as a decimal, e.g. 0.05.",
-      ),
+      rate: z
+        .number()
+        .finite()
+        .min(0)
+        .lt(1)
+        .describe("Annual cap as a decimal, e.g. 0.05."),
       reference_amount: NonNegMoney.describe(
         "Tenant's share of controllable expenses in the reference year: the base year for *_from_base, or the prior year's capped amount for year_over_year, USD.",
       ),
@@ -153,9 +155,14 @@ export const CamReconciliationInput = z.strictObject({
     ),
   admin_fee: z
     .strictObject({
-      rate: Rate.refine((r) => r >= 0, "admin fee rate must be ≥ 0").describe(
-        "Administrative or management fee as a decimal of the fee base, e.g. 0.15 for 15%. The base is the tenant's share of recoverable lines with admin_fee_applies (after gross-up).",
-      ),
+      rate: z
+        .number()
+        .finite()
+        .min(0)
+        .lt(1)
+        .describe(
+          "Administrative or management fee as a decimal of the fee base, e.g. 0.15 for 15%. The base is the tenant's share of recoverable lines with admin_fee_applies (after gross-up).",
+        ),
       applied: z
         .enum(["before_cap", "after_cap"])
         .default("after_cap")
@@ -566,6 +573,10 @@ export function camReconciliation(
     factor,
   ))
     t.warn(w);
+  if (input.gross_up && factor > 2 && adjusted.some((e) => e.variable))
+    t.warn(
+      `Gross-up multiplies variable expenses by ${fmtNum(factor, 2)}x (${fmtPct(input.gross_up.actual_occupancy)} actual occupancy grossed up to ${fmtPct(input.gross_up.target_occupancy)}); confirm variable expenses scale linearly at occupancy below 50%.`,
+    );
 
   const charge = t.step(
     "Tenant CAM charge",

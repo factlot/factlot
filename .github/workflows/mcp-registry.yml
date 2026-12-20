@@ -37,7 +37,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # mcp-publisher login github-oidc
     env:
       VERSION: ${{ inputs.version }}
       DRY_RUN: ${{ inputs.dry_run }}
@@ -123,14 +122,22 @@ jobs:
       - name: Validate server.json
         run: ./mcp-publisher validate server.json
 
-      - name: Log in with GitHub OIDC and publish
+      - name: Log in with HTTP domain verification (factlot.com) and publish
         if: inputs.dry_run == false
+        env:
+          MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
         run: |
-          ./mcp-publisher login github-oidc
+          if [ -z "$MCP_REGISTRY_PRIVATE_KEY" ]; then
+            echo "::error::Missing repository secret MCP_REGISTRY_PRIVATE_KEY for https://factlot.com/.well-known/mcp-registry-auth"
+            exit 1
+          fi
+          ./mcp-publisher login http --domain factlot.com --private-key "$MCP_REGISTRY_PRIVATE_KEY"
           ./mcp-publisher publish server.json
+          ./mcp-publisher logout
 
       - name: Show the registry entry
         if: inputs.dry_run == false
         run: |
+          reg_ver=$(jq -r .version server.json)
           curl --fail --silent --show-error \
-            "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.factlot%2Ffactlot/versions/$VERSION" | jq .
+            "https://registry.modelcontextprotocol.io/v0.1/servers/com.factlot%2Ffactlot/versions/$reg_ver" | jq .

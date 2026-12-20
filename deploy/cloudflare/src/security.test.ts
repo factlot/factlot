@@ -768,6 +768,31 @@ describe("[L-6] HSTS on HTTPS Worker responses and JSON-LD script-breakout escap
       "max-age=31536000; includeSubDomains",
     );
 
+    // Static HTML assets from env.ASSETS receive default CSP, X-Frame-Options, and nosniff.
+    const assetEnv = {
+      ...env,
+      ASSETS: {
+        fetch: async () =>
+          new Response("<!doctype html><html><body>ok</body></html>", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" },
+          }),
+      },
+    };
+    const staticHome = await handle(
+      new Request("https://factlot.com/"),
+      assetEnv,
+      inner,
+      { now: () => clock.t },
+    );
+    assert.equal(staticHome.status, 200);
+    assert.match(
+      staticHome.headers.get("content-security-policy") ?? "",
+      /default-src 'none'; script-src 'self'/,
+    );
+    assert.equal(staticHome.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(staticHome.headers.get("x-frame-options"), "DENY");
+
     // Verify scripts/site/build.mjs escapes "<" as "\\u003c" in JSON-LD script blocks.
     const buildSrc = readFileSync(
       new URL("../../../scripts/site/build.mjs", import.meta.url),

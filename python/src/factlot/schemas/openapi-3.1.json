@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FactLot",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json."
   },
   "servers": [
@@ -15,7 +15,7 @@
       "post": {
         "operationId": "calc_rent_schedule",
         "summary": "Lease rent schedule",
-        "description": "Build a base-rent schedule from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated months. Lease months run from the commencement day-of-month with no calendar proration (warns when commencement is mid-month). Returns rent steps, totals, expiration date, and a calculation trace. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF for data-center, ground, yard, residential, hotel, or parking leases without changing any number. Deterministic: the same inputs always give the same result, with formula ID calc.rent_schedule@1, every step, and any warnings.",
+        "description": "Build a base-rent schedule from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated months. Lease months run from the commencement day-of-month with no calendar proration (warns when commencement is mid-month; when the anniversary day does not exist in a shorter month, the period runs through month end). Returns rent steps, totals, expiration date, and a calculation trace. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF for data-center, ground, yard, residential, hotel, or parking leases without changing any number. Deterministic: the same inputs always give the same result, with formula ID calc.rent_schedule@2, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1462,8 +1462,8 @@
                       },
                       "rate": {
                         "type": "number",
-                        "exclusiveMinimum": -1,
-                        "exclusiveMaximum": 10,
+                        "minimum": 0,
+                        "exclusiveMaximum": 1,
                         "description": "Annual cap as a decimal, e.g. 0.05."
                       },
                       "reference_amount": {
@@ -1487,8 +1487,8 @@
                     "properties": {
                       "rate": {
                         "type": "number",
-                        "exclusiveMinimum": -1,
-                        "exclusiveMaximum": 10,
+                        "minimum": 0,
+                        "exclusiveMaximum": 1,
                         "description": "Administrative or management fee as a decimal of the fee base, e.g. 0.15 for 15%. The base is the tenant's share of recoverable lines with admin_fee_applies (after gross-up)."
                       },
                       "applied": {
@@ -1771,8 +1771,8 @@
                             },
                             "rate": {
                               "type": "number",
-                              "exclusiveMinimum": -1,
-                              "exclusiveMaximum": 10,
+                              "minimum": 0,
+                              "exclusiveMaximum": 1,
                               "description": "Annual cap as a decimal, e.g. 0.05."
                             },
                             "reference_amount": {
@@ -1796,8 +1796,8 @@
                           "properties": {
                             "rate": {
                               "type": "number",
-                              "exclusiveMinimum": -1,
-                              "exclusiveMaximum": 10,
+                              "minimum": 0,
+                              "exclusiveMaximum": 1,
                               "description": "Administrative or management fee as a decimal of the fee base, e.g. 0.15 for 15%. The base is the tenant's share of recoverable lines with admin_fee_applies (after gross-up)."
                             },
                             "applied": {
@@ -1976,8 +1976,8 @@
                     "default": 0,
                     "description": "Annual interest on the unamortized balance as a decimal, e.g. 0.08; 0 (default) for none. Charged on the balance at the start of each year.",
                     "type": "number",
-                    "exclusiveMinimum": -1,
-                    "exclusiveMaximum": 10
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
                   },
                   "first_year": {
                     "description": "Calendar or lease year of the first recovery year, e.g. 2026; labels the schedule rows. Omit to number years 1, 2, 3.",
@@ -2885,7 +2885,8 @@
                   "rate": {
                     "type": "number",
                     "exclusiveMinimum": -1,
-                    "description": "Discount rate per period as a decimal, e.g. 0.08 for 8%. Match the cash-flow period: for monthly flows pass the monthly rate (e.g. 0.06 ÷ 12 = 0.005)."
+                    "maximum": 1,
+                    "description": "Discount rate per period as a decimal between -1 (exclusive) and 1, e.g. 0.08 for 8%. Match the cash-flow period: for monthly flows pass the monthly rate (e.g. 0.06 ÷ 12 = 0.005)."
                   }
                 },
                 "required": ["cash_flows", "rate"],
@@ -2947,7 +2948,7 @@
       "post": {
         "operationId": "calc_irr",
         "summary": "Internal rate of return",
-        "description": "Periodic and annualized IRR of periodic cash flows, as decimals (0.085 = 8.5%), solved deterministically by scanning a 1-point grid of per-period rates and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs (two roots within one grid step can be missed). Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period. Deterministic: the same inputs always give the same result, with formula ID calc.irr@2, every step, and any warnings.",
+        "description": "Periodic and annualized IRR of periodic cash flows, as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period. Deterministic: the same inputs always give the same result, with formula ID calc.irr@3, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -5924,8 +5925,8 @@
                                 },
                                 "rate": {
                                   "type": "number",
-                                  "exclusiveMinimum": -1,
-                                  "exclusiveMaximum": 10,
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1,
                                   "description": "Annual cap as a decimal, e.g. 0.05."
                                 },
                                 "reference_amount": {
@@ -5953,8 +5954,8 @@
                               "properties": {
                                 "rate": {
                                   "type": "number",
-                                  "exclusiveMinimum": -1,
-                                  "exclusiveMaximum": 10,
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1,
                                   "description": "Administrative or management fee as a decimal of the fee base, e.g. 0.15 for 15%. The base is the tenant's share of recoverable lines with admin_fee_applies (after gross-up)."
                                 },
                                 "applied": {

@@ -466,6 +466,14 @@ export function equityWaterfall(
     t.warn(
       "Positive cash flow distributed before any capital contribution; treated as profit split under the waterfall terms.",
     );
+  if (
+    distBeforeContrib &&
+    ((lp.profit < 0 && lp.irr !== null && lp.irr > 0) ||
+      (gp.profit < 0 && gp.irr !== null && gp.irr > 0))
+  )
+    t.warn(
+      "Distributions precede contributions while net profit is negative (multiple < 1.0x): a positive IRR in a receive-first, pay-later cash-flow series is a borrowing-rate root, not an investment gain.",
+    );
   if (unreturned > 0)
     t.warn(
       `${fmtMoney(unreturned)} of contributed capital is not returned by the last period.`,

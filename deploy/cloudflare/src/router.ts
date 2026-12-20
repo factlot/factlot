@@ -291,6 +291,18 @@ export function retiredLookupRedirect(site: string, path: string): Response {
 }
 
 const HSTS_HEADER = "max-age=31536000; includeSubDomains";
+const STATIC_HTML_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self' https://api.factlot.com",
+  "manifest-src 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+].join("; ");
 
 function withContentSignal(res: Response, request: Request): Response {
   if (res.status === 101) return res;
@@ -319,16 +331,40 @@ function withContentSignal(res: Response, request: Request): Response {
     signal = CONTENT_SIGNAL;
   }
   const needHsts = isHttps && !res.headers.has("strict-transport-security");
-  if (!needSignal && !needHsts) return res;
+  const isHtml = (res.headers.get("content-type") ?? "")
+    .toLowerCase()
+    .includes("text/html");
+  const needCsp = isHtml && !res.headers.has("content-security-policy");
+  const needNosniff = !res.headers.has("x-content-type-options");
+  const needFrame = isHtml && !res.headers.has("x-frame-options");
+  const needReferrer = isHtml && !res.headers.has("referrer-policy");
+  if (
+    !needSignal &&
+    !needHsts &&
+    !needCsp &&
+    !needNosniff &&
+    !needFrame &&
+    !needReferrer
+  ) {
+    return res;
+  }
+  const apply = (headers: Headers) => {
+    if (needSignal) headers.set("content-signal", signal);
+    if (needHsts) headers.set("strict-transport-security", HSTS_HEADER);
+    if (needCsp) headers.set("content-security-policy", STATIC_HTML_CSP);
+    if (needNosniff) headers.set("x-content-type-options", "nosniff");
+    if (needFrame) headers.set("x-frame-options", "DENY");
+    if (needReferrer) {
+      headers.set("referrer-policy", "strict-origin-when-cross-origin");
+    }
+  };
   try {
-    if (needSignal) res.headers.set("content-signal", signal);
-    if (needHsts) res.headers.set("strict-transport-security", HSTS_HEADER);
+    apply(res.headers);
     return res;
   } catch {
     // Immutable headers (an asset or a fetched answer): copy them.
     const headers = new Headers(res.headers);
-    if (needSignal) headers.set("content-signal", signal);
-    if (needHsts) headers.set("strict-transport-security", HSTS_HEADER);
+    apply(headers);
     return new Response(res.body, {
       status: res.status,
       statusText: res.statusText,
@@ -390,7 +426,140 @@ const QUOTA_HEADERS = [
  * 2026-07-28 per-request ones (Mcp-Method, Mcp-Name), so a preflight never blocks a newer client.
  */
 export const MCP_ALLOW_HEADERS =
-  "content-type, authorization, accept, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name, last-event-id";
+  "content-type, authorization, accept, mcp-session-id, mcp-protocol-version, mcp-method, mcp-name, last-event-id, x-api-version";
+
+function prefersMarkdown(request: Request): boolean {
+  const raw = request.headers.get("accept");
+  if (!raw) return false;
+  let mdQ = 0;
+  let htmlQ = 0;
+  for (const part of raw.split(",")) {
+    const segs = part.trim().toLowerCase().split(";");
+    const media = segs[0]?.trim() ?? "";
+    let q = 1;
+    for (const p of segs.slice(1)) {
+      const m = p.trim().match(/^q=([0-9.]+)$/);
+      if (m) {
+        const parsed = Number(m[1]);
+        if (Number.isFinite(parsed)) q = parsed;
+      }
+    }
+    if ((media === "text/markdown" || media === "text/x-markdown") && q > mdQ)
+      mdQ = q;
+    if (
+      (media === "text/html" || media === "application/xhtml+xml") &&
+      q > htmlQ
+    )
+      htmlQ = q;
+  }
+  return mdQ > 0 && mdQ >= htmlQ;
+}
+
+function prefersHtmlOverJson(request: Request): boolean {
+  const raw = request.headers.get("accept");
+  if (!raw) return false;
+  let htmlQ = 0;
+  let jsonQ = 0;
+  for (const part of raw.split(",")) {
+    const segs = part.trim().toLowerCase().split(";");
+    const media = segs[0]?.trim() ?? "";
+    let q = 1;
+    for (const p of segs.slice(1)) {
+      const m = p.trim().match(/^q=([0-9.]+)$/);
+      if (m) {
+        const parsed = Number(m[1]);
+        if (Number.isFinite(parsed)) q = parsed;
+      }
+    }
+    if (
+      (media === "text/html" || media === "application/xhtml+xml") &&
+      q > htmlQ
+    )
+      htmlQ = q;
+    if (media === "application/json" && q > jsonQ) jsonQ = q;
+  }
+  return htmlQ > 0 && htmlQ > jsonQ;
+}
+
+function htmlToMarkdownTwin(
+  html: string,
+  pageUrl: string,
+  siteOrigin: string,
+): string {
+  const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+  const h1Match = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  const strip = (s: string) =>
+    s
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&mdash;/g, "—")
+      .replace(/&middot;/g, "·")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+  const heading = strip(h1Match?.[1] || titleMatch?.[1] || "FactLot");
+  const mainMatch = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  const chunk = mainMatch?.[1] ?? html;
+  const blocks: string[] = [
+    `# ${heading}`,
+    "",
+    `Canonical URL: ${pageUrl}`,
+    "",
+  ];
+  for (const m of chunk.matchAll(/<(h2|h3|p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const tag = (m[1] ?? "").toLowerCase();
+    const txt = strip(m[2] ?? "");
+    if (!txt) continue;
+    if (tag === "h2") blocks.push("", `## ${txt}`, "");
+    else if (tag === "h3") blocks.push("", `### ${txt}`, "");
+    else if (tag === "li") blocks.push(`- ${txt}`);
+    else blocks.push(txt, "");
+    if (blocks.length > 140) break;
+  }
+  blocks.push(
+    "",
+    "## Machine-Readable Indexes",
+    `- Agent Instructions: [${siteOrigin}/llms.txt](${siteOrigin}/llms.txt)`,
+    `- Full Reference: [${siteOrigin}/llms-full.txt](${siteOrigin}/llms-full.txt)`,
+    `- Developer Portal: [${siteOrigin}/developers/](${siteOrigin}/developers/)`,
+    `- OpenAPI 3.1: [https://api.factlot.com/openapi.json](https://api.factlot.com/openapi.json)`,
+    `- Sitemap: [${siteOrigin}/sitemap.xml](${siteOrigin}/sitemap.xml)`,
+    "",
+  );
+  return blocks.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
+function markdownNotFoundResponse(
+  origin: string,
+  method: string,
+  path: string,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  const body = [
+    "# 404 Not Found — FactLot",
+    "",
+    `The requested resource \`${method} ${path}\` does not exist on \`${origin}\`.`,
+    "",
+    "## Helpful Documentation & Machine-Readable Indexes",
+    `- Agent Instructions (llms.txt): [${origin}/llms.txt](${origin}/llms.txt)`,
+    `- OpenAPI 3.1 Schema: [https://api.factlot.com/openapi.json](https://api.factlot.com/openapi.json)`,
+    `- Developer Portal: [https://factlot.com/developers/](https://factlot.com/developers/)`,
+    `- Sitemap: [${origin}/sitemap.xml](${origin}/sitemap.xml)`,
+    "",
+  ].join("\n");
+  return new Response(body, {
+    status: 404,
+    headers: {
+      "content-type": "text/markdown; charset=utf-8",
+      vary: "Accept",
+      link: `<${origin}/llms.txt>; rel="describedby"; type="text/plain"`,
+      ...extraHeaders,
+    },
+  });
+}
 
 function corsHeaders(): Record<string, string> {
   return {
@@ -403,6 +572,11 @@ function corsHeaders(): Record<string, string> {
       "mcp-protocol-version",
       "retry-after",
       "x-ratelimit-limit",
+      "ratelimit-limit",
+      "ratelimit-remaining",
+      "ratelimit-reset",
+      "ratelimit-policy",
+      "x-api-version",
       "x-factlot-tier",
       ...QUOTA_HEADERS,
       ...REPORT_QUOTA_HEADERS,
@@ -471,7 +645,14 @@ function rateLimited(
           ? `retry after 60 seconds, or get a key: ${PRICING_URL}`
           : "retry after 60 seconds",
     },
-    { "retry-after": "60", "x-ratelimit-limit": String(limit) },
+    {
+      "retry-after": "60",
+      "x-ratelimit-limit": String(limit),
+      "ratelimit-limit": String(limit),
+      "ratelimit-remaining": "0",
+      "ratelimit-reset": "60",
+      "ratelimit-policy": `${limit};w=60`,
+    },
   );
 }
 
@@ -1388,15 +1569,154 @@ async function route(
     }
   }
 
-  // Landing page on the apex and www hosts.
-  if (!isApiHost(host) && !isApiPath(path) && env.ASSETS)
-    return env.ASSETS.fetch(request);
+  // Landing page on the apex and www hosts (with Accept: text/markdown negotiation & Markdown 404s).
+  if (!isApiHost(host) && !isApiPath(path) && env.ASSETS) {
+    const assetRes = await env.ASSETS.fetch(request);
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (assetRes.status === 404 && prefersMarkdown(request)) {
+        return markdownNotFoundResponse(site, request.method, path);
+      }
+      const ct = (assetRes.headers.get("content-type") ?? "").toLowerCase();
+      if (assetRes.ok && ct.includes("text/html")) {
+        if (prefersMarkdown(request)) {
+          if (path === "/" || path === "/index.html") {
+            const llmsAsset = await env.ASSETS.fetch(
+              new Request(new URL("/llms.txt", `${site}/`), { method: "GET" }),
+            );
+            if (llmsAsset.ok) {
+              const llmsBody = await llmsAsset.text();
+              return new Response(request.method === "HEAD" ? null : llmsBody, {
+                status: 200,
+                headers: {
+                  "content-type": "text/markdown; charset=utf-8",
+                  vary: "Accept",
+                  link: `<${site}/llms.txt>; rel="describedby"; type="text/plain"`,
+                },
+              });
+            }
+          }
+          const htmlText = await assetRes.text();
+          const mdTwin = htmlToMarkdownTwin(htmlText, `${site}${path}`, site);
+          return new Response(request.method === "HEAD" ? null : mdTwin, {
+            status: 200,
+            headers: {
+              "content-type": "text/markdown; charset=utf-8",
+              vary: "Accept",
+              link: `<${site}/llms.txt>; rel="describedby"; type="text/plain"`,
+            },
+          });
+        }
+        return withHeaders(assetRes, {
+          vary: "Accept",
+          link: `<${site}/llms.txt>; rel="describedby"; type="text/plain"`,
+        });
+      }
+      if (assetRes.status === 404) {
+        return withHeaders(assetRes, { vary: "Accept" });
+      }
+    }
+    return assetRes;
+  }
 
-  // The API host's own robots.txt, so crawler rules never depend on a dashboard default.
+  // The API host's own robots.txt, sitemap.xml, and shared static styles/trust/developer pages.
   if (path === "/robots.txt")
-    return new Response(API_ROBOTS, {
-      headers: { "content-type": "text/plain; charset=utf-8" },
+    return new Response(
+      `${API_ROBOTS.trimEnd()}\nSitemap: ${apiBase}/sitemap.xml\n`,
+      {
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      },
+    );
+  if (
+    path === "/sitemap.xml" &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    const apiUrls = [
+      `${apiBase}/`,
+      `${apiBase}/developers/`,
+      `${apiBase}/about/`,
+      `${apiBase}/contact/`,
+      `${apiBase}/privacy`,
+      `${apiBase}/terms`,
+      `${apiBase}/llms.txt`,
+      `${apiBase}/openapi.json`,
+      `${apiBase}/openapi-3.0.json`,
+      `${apiBase}/.well-known/agent.json`,
+      `${apiBase}/.well-known/mcp.json`,
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${apiUrls
+      .map((u) => `  <url><loc>${u}</loc></url>`)
+      .join("\n")}\n</urlset>\n`;
+    return new Response(request.method === "HEAD" ? null : xml, {
+      status: 200,
+      headers: { "content-type": "application/xml; charset=utf-8" },
     });
+  }
+  if (
+    env.ASSETS &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    (PAGE_ASSETS.has(path) ||
+      path === "/favicon.ico" ||
+      path === "/icon-48.png" ||
+      path === "/icon-192.png" ||
+      path === "/icon-512.png" ||
+      path === "/apple-touch-icon.png" ||
+      path === "/site.webmanifest" ||
+      path === "/social-preview.png" ||
+      path === "/developers" ||
+      path === "/developers/" ||
+      path === "/about" ||
+      path === "/about/" ||
+      path === "/contact" ||
+      path === "/contact/" ||
+      path === "/privacy" ||
+      path === "/terms")
+  ) {
+    const assetPath =
+      path === "/developers"
+        ? "/developers/"
+        : path === "/about"
+          ? "/about/"
+          : path === "/contact"
+            ? "/contact/"
+            : path;
+    const assetRes = await env.ASSETS.fetch(
+      new Request(new URL(assetPath, `${site}/`), { method: "GET" }),
+    );
+    if (assetRes.ok) {
+      const ct = (assetRes.headers.get("content-type") ?? "").toLowerCase();
+      if (ct.includes("text/html")) {
+        if (prefersMarkdown(request)) {
+          const htmlText = await assetRes.text();
+          const mdTwin = htmlToMarkdownTwin(
+            htmlText,
+            `${apiBase}${assetPath}`,
+            apiBase,
+          );
+          return new Response(request.method === "HEAD" ? null : mdTwin, {
+            status: 200,
+            headers: {
+              ...corsHeaders(),
+              "content-type": "text/markdown; charset=utf-8",
+              vary: "Accept",
+              link: `<${apiBase}/llms.txt>; rel="describedby"; type="text/plain"`,
+            },
+          });
+        }
+        return withHeaders(
+          request.method === "HEAD"
+            ? new Response(null, { status: 200, headers: assetRes.headers })
+            : assetRes,
+          {
+            vary: "Accept",
+            link: `<${apiBase}/llms.txt>; rel="describedby"; type="text/plain"`,
+          },
+        );
+      }
+      return request.method === "HEAD"
+        ? new Response(null, { status: 200, headers: assetRes.headers })
+        : assetRes;
+    }
+  }
 
   // --- API ---------------------------------------------------------------------------------
   if (path === "/v1/plans" || (path === "/" && request.method === "GET")) {
@@ -1420,8 +1740,164 @@ async function route(
           checkout_open,
           checkout,
         }),
-        corsHeaders(),
+        {
+          ...corsHeaders(),
+          "ratelimit-limit": String(ANONYMOUS_REQUESTS_PER_MINUTE),
+          "ratelimit-remaining": String(ANONYMOUS_REQUESTS_PER_MINUTE - 1),
+          "ratelimit-reset": "60",
+          "ratelimit-policy": `${ANONYMOUS_REQUESTS_PER_MINUTE};w=60`,
+          "x-api-version": "2026-12-01",
+        },
       );
+    if (prefersMarkdown(request)) {
+      const apiMd = [
+        "# FactLot Hosted Commercial Real Estate API & MCP Server",
+        "",
+        `> Keyless free tier and paid Pro/Team API serving 1,099,275 commercial parcels across 87 U.S. counties (87,717 Harris County HCAD 2022–2026), 26 deterministic CRE calculators, and 63 Streamable HTTP MCP tools at \`${apiBase}/mcp\`.`,
+        "",
+        "## When to use this",
+        `- Call \`POST ${apiBase}/mcp\` (or REST \`${apiBase}/v1/...\`) when an AI agent needs deterministic CRE calculations (IRR, NPV, DCF, DSCR, WALT, NER, CAM reconciliation, 1031 exchange, TX §42.26 unequal-appraisal math) or cited county commercial parcel records.`,
+        "- Pair with FactLot OS (`https://record.factlot.com/mcp`) for 894-county Layer 1 records and Sealed FactLot Packets, and Fact Lease (`https://factlease.com/mcp`) for live Houston & San Antonio asking rents.",
+        "",
+        "## Protocol & Documentation Links",
+        `- Streamable HTTP MCP: [${apiBase}/mcp](${apiBase}/mcp) · Core pack: [${apiBase}/mcp?pack=core](${apiBase}/mcp?pack=core) · Houston pack: [${apiBase}/mcp?pack=houston](${apiBase}/mcp?pack=houston)`,
+        `- OAuth 2.1 MCP Sign-In: [${apiBase}/mcp/signin](${apiBase}/mcp/signin)`,
+        `- OpenAPI 3.1: [${apiBase}/openapi.json](${apiBase}/openapi.json) · OpenAPI 3.0: [${apiBase}/openapi-3.0.json](${apiBase}/openapi-3.0.json)`,
+        `- Developer Portal: [${apiBase}/developers/](${apiBase}/developers/)`,
+        `- Agent Instructions: [${apiBase}/llms.txt](${apiBase}/llms.txt) · Sitemap: [${apiBase}/sitemap.xml](${apiBase}/sitemap.xml)`,
+        `- Trust & Governance: [About](${apiBase}/about/) · [Contact](${apiBase}/contact/) · [Privacy](${apiBase}/privacy) · [Terms](${apiBase}/terms)`,
+        "",
+      ].join("\n");
+      return new Response(apiMd, {
+        status: 200,
+        headers: {
+          ...corsHeaders(),
+          "content-type": "text/markdown; charset=utf-8",
+          vary: "Accept",
+          link: `<${apiBase}/llms.txt>; rel="describedby"; type="text/plain"`,
+          "ratelimit-limit": String(ANONYMOUS_REQUESTS_PER_MINUTE),
+          "ratelimit-remaining": String(ANONYMOUS_REQUESTS_PER_MINUTE - 1),
+          "ratelimit-reset": "60",
+          "ratelimit-policy": `${ANONYMOUS_REQUESTS_PER_MINUTE};w=60`,
+          "x-api-version": "2026-12-01",
+        },
+      });
+    }
+    if (host.startsWith("api.") && prefersHtmlOverJson(request)) {
+      const jsonLd = JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://factlot.com/#organization",
+            name: "FactLot",
+            url: "https://factlot.com/",
+            logo: "https://factlot.com/icon-512.png",
+            email: CONTACT,
+            address: {
+              "@type": "PostalAddress",
+              postOfficeBoxNumber: "12488",
+              addressLocality: "San Antonio",
+              addressRegion: "TX",
+              postalCode: "78212",
+              addressCountry: "US",
+            },
+            contactPoint: [
+              {
+                "@type": "ContactPoint",
+                contactType: "developer support",
+                email: CONTACT,
+                url: `${apiBase}/contact/`,
+                availableLanguage: ["en"],
+              },
+            ],
+            sameAs: [
+              "https://github.com/factlot/factlot",
+              "https://factlot.com/",
+              "https://record.factlot.com/",
+            ],
+          },
+          {
+            "@type": "WebAPI",
+            "@id": `${apiBase}/#webapi`,
+            name: "FactLot Hosted Commercial Real Estate API & MCP Server",
+            url: `${apiBase}/`,
+            documentation: `${apiBase}/developers/`,
+            termsOfService: `${apiBase}/terms`,
+            provider: { "@id": "https://factlot.com/#organization" },
+          },
+        ],
+      });
+      const apiHtml = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FactLot Hosted CRE API &amp; MCP Server — api.factlot.com</title>
+  <meta name="description" content="FactLot Hosted Commercial Real Estate API and Streamable HTTP MCP Server: 1,099,275 cited U.S. parcels (87,717 Harris County HCAD 2022–2026), 26 deterministic CRE calculators, OpenAPI 3.1/3.0, and zero-auth free tier." />
+  <link rel="canonical" href="${apiBase}/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="FactLot API" />
+  <meta property="og:url" content="${apiBase}/" />
+  <meta property="og:title" content="FactLot Hosted CRE API &amp; MCP Server" />
+  <meta property="og:description" content="63 Streamable HTTP MCP tools, OpenAPI 3.1/3.0, 26 deterministic CRE calculators, and 1,099,275 cited commercial parcels with a zero-auth free tier." />
+  <meta property="og:image" content="https://factlot.com/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="FactLot LLMs.txt" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="application/ld+json">${jsonLd}</script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap row">
+      <a class="brand" href="${site}/">FactLot API</a>
+      <nav aria-label="API navigation">
+        <ul>
+          <li><a href="/developers/">Developers</a></li>
+          <li><a href="/openapi.json">OpenAPI 3.1</a></li>
+          <li><a href="/openapi-3.0.json">OpenAPI 3.0</a></li>
+          <li><a href="/llms.txt">llms.txt</a></li>
+          <li><a href="/about/">About</a></li>
+          <li><a href="/contact/">Contact</a></li>
+          <li><a href="/privacy">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>FactLot Hosted Commercial Real Estate API &amp; MCP Server</h1>
+    <p>Keyless free tier and production REST + Streamable HTTP MCP server providing 26 deterministic commercial real estate calculators with audit trails, canonical <code>fl:*</code> identifiers, Texas Tax Code §42.26 unequal-appraisal analysis, and 1,099,275 cited public-record parcels across 87 U.S. counties (including 87,717 Harris County HCAD commercial parcels for 2022–2026).</p>
+    <section>
+      <h2>Protocol Endpoints &amp; Machine-Readable Schemas</h2>
+      <ul>
+        <li><strong>Streamable HTTP MCP (63 tools):</strong> <code>POST ${apiBase}/mcp</code> · <a href="/.well-known/mcp.json">/.well-known/mcp.json</a> · Focused packs: <code>?pack=core</code> (20 tools) &amp; <code>?pack=houston</code> (15 tools) · OAuth 2.1: <code>${apiBase}/mcp/signin</code></li>
+        <li><strong>OpenAPI Specifications:</strong> <a href="/openapi.json">${apiBase}/openapi.json</a> (OpenAPI 3.1) · <a href="/openapi-3.0.json">${apiBase}/openapi-3.0.json</a> (OpenAPI 3.0) · <a href="/openapi-3.0.json?profile=bedrock">Bedrock Agents Profile</a></li>
+        <li><strong>Google A2A &amp; Agent Instructions:</strong> <a href="/.well-known/agent.json">/.well-known/agent.json</a> · <a href="/llms.txt">/llms.txt</a> · <a href="/llms-full.txt">/llms-full.txt</a> · <a href="/v1/plans">/v1/plans</a></li>
+      </ul>
+    </section>
+    <section>
+      <h2>Zero-Auth Free Tier, API Versioning &amp; Trust Governance</h2>
+      <p>Call calculators and public-record lookups immediately without an API key (60 requests/min, 25 lookups/day per IP), or mint a self-serve free key at <a href="${site}/account">${site}/account</a>. REST routes are versioned under <code>/v1/</code> and <code>X-API-Version: 2026-12-01</code> with IETF <code>RateLimit-*</code> headers and a 180-day <code>Sunset</code>/<code>Deprecation</code> policy documented in the <a href="/developers/">Developer Portal</a>.</p>
+      <p>Companion platforms: <a href="https://record.factlot.com/">FactLot OS (894-county Layer 1 Registry)</a> and <a href="https://factlease.com/">Fact Lease (Houston &amp; San Antonio Asking Rents)</a>. Operator &amp; legal: <a href="/about/">About FactLot</a> · <a href="/contact/">Contact</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a>.</p>
+    </section>
+  </main>
+</body>
+</html>`;
+      return new Response(apiHtml, {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          vary: "Accept",
+          link: `<${apiBase}/llms.txt>; rel="describedby"; type="text/plain"`,
+          "ratelimit-limit": String(ANONYMOUS_REQUESTS_PER_MINUTE),
+          "ratelimit-remaining": String(ANONYMOUS_REQUESTS_PER_MINUTE - 1),
+          "ratelimit-reset": "60",
+          "ratelimit-policy": `${ANONYMOUS_REQUESTS_PER_MINUTE};w=60`,
+          "x-api-version": "2026-12-01",
+        },
+      });
+    }
     return withHeaders(
       json(200, {
         name: "FactLot",
@@ -1455,7 +1931,16 @@ async function route(
         platform_os: "https://record.factlot.com/",
         contact: CONTACT,
       }),
-      corsHeaders(),
+      {
+        ...corsHeaders(),
+        vary: "Accept",
+        link: `<${apiBase}/llms.txt>; rel="describedby"; type="text/plain"`,
+        "ratelimit-limit": String(ANONYMOUS_REQUESTS_PER_MINUTE),
+        "ratelimit-remaining": String(ANONYMOUS_REQUESTS_PER_MINUTE - 1),
+        "ratelimit-reset": "60",
+        "ratelimit-policy": `${ANONYMOUS_REQUESTS_PER_MINUTE};w=60`,
+        "x-api-version": "2026-12-01",
+      },
     );
   }
   if (path === "/v1/billing/checkout") {
@@ -2063,6 +2548,11 @@ async function route(
   const headers: Record<string, string> = {
     "x-factlot-tier": tier,
     "x-ratelimit-limit": String(perMinute),
+    "ratelimit-limit": String(perMinute),
+    "ratelimit-remaining": String(Math.max(0, perMinute - 1)),
+    "ratelimit-reset": "60",
+    "ratelimit-policy": `${perMinute};w=60`,
+    "x-api-version": "2026-12-01",
   };
   if (refuseRestBatch) {
     noteRefusal(REGISTRY_TOOLS.get(path), parseArgs(restText));
@@ -2248,7 +2738,54 @@ async function route(
           : "3.0",
       modelEnabled(env),
     );
+  else if (
+    request.method === "GET" &&
+    res.status === 200 &&
+    path === "/openapi-3.0.json" &&
+    url.searchParams.get("profile") !== "bedrock"
+  ) {
+    try {
+      const doc = (await res.clone().json()) as {
+        info?: Record<string, unknown>;
+      };
+      if (doc.info) {
+        const curDesc =
+          typeof doc.info.description === "string" ? doc.info.description : "";
+        if (!curDesc.includes("180 days")) {
+          doc.info.description =
+            `${curDesc} Versioning & Deprecation Policy: versioned via /v1/ paths and X-API-Version (2026-12-01); deprecated operations emit Deprecation and RFC 8594 Sunset headers at least 180 days before retirement (https://factlot.com/developers/#versioning).`.trim();
+        }
+        doc.info["x-deprecation-policy"] = {
+          header_versioning: "X-API-Version",
+          current_version: "2026-12-01",
+          sunset_notice_days: 180,
+          headers: ["Deprecation", "Sunset", "Link"],
+          policy_url: "https://factlot.com/developers/#versioning",
+        };
+        const h = new Headers(res.headers);
+        h.delete("content-length");
+        res = new Response(JSON.stringify(doc), {
+          status: res.status,
+          headers: h,
+        });
+      }
+    } catch {
+      // leave res as-is
+    }
+  }
   meterUsage(res.status);
+  // Return a Markdown 404 body when an agent explicitly negotiates Accept: text/markdown on an unknown non-API path.
+  if (
+    res.status === 404 &&
+    !path.startsWith("/v1/") &&
+    !path.startsWith("/mcp") &&
+    prefersMarkdown(request)
+  ) {
+    return markdownNotFoundResponse(apiBase, request.method, path, {
+      ...corsHeaders(),
+      ...headers,
+    });
+  }
   // An unknown path under /v1/ that is a near miss of a real route names the right one.
   if (res.status === 404 && path.startsWith("/v1/"))
     res = await withRouteHint(res, path, apiBase, {
@@ -3027,8 +3564,42 @@ function compactListedTool(tool: unknown, scoped = false): unknown {
   };
 }
 
-/** Scoped MCP tool packs (?pack=houston or ?pack=core) for clients with tool ceilings (Cursor 40-tool cap, Copilot Studio). */
+/** Scoped MCP tool packs (?pack=houston, ?pack=core, or ?pack=calculators) for clients with tool ceilings or deferred tool loading (claude.ai, Cursor 40-tool cap, Copilot Studio). */
+const CALCULATORS_TOOL_SET: ReadonlySet<string> = new Set([
+  "calc_rent_schedule",
+  "calc_net_effective_rent",
+  "calc_compare_proposals",
+  "calc_multifamily_rent_roll",
+  "calc_percentage_rent",
+  "calc_cam_reconciliation",
+  "calc_cam_reconciliation_batch",
+  "calc_capex_recovery",
+  "calc_debt_sizing",
+  "calc_lease_remeasurement_asc842",
+  "calc_prepayment_and_defeasance",
+  "calc_walt",
+  "calc_npv",
+  "calc_irr",
+  "calc_lease_vs_own",
+  "calc_renew_vs_relocate",
+  "calc_hotel_metrics",
+  "calc_dcf_pro_forma",
+  "calc_direct_cap",
+  "calc_amortization_schedule",
+  "calc_equity_waterfall",
+  "calc_exchange_1031",
+  "calc_critical_dates",
+  "calc_reconcile_dcf",
+  "calc_reconcile_cam",
+  "calc_tx_unequal_appraisal",
+  "rules_tx_property_tax_protest_deadline",
+  "rules_tx_property_tax_protest_deadline_batch",
+  "report_create",
+]);
+
 const MCP_TOOL_PACKS: Record<string, ReadonlySet<string>> = {
+  calculators: CALCULATORS_TOOL_SET,
+  calc: CALCULATORS_TOOL_SET,
   houston: new Set([
     "registry_search_address",
     "registry_resolve_parcel",

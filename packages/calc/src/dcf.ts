@@ -5,6 +5,7 @@ import {
   NonNegMoney,
   Trace,
   fmtMoney,
+  fmtNum,
   fmtPct,
   nthRoot,
   parseInput,
@@ -702,6 +703,56 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
   if (!events.some((e) => e.kind !== "in_place"))
     t.warn(
       "No lease rolls within the projection; the result does not depend on the leasing assumptions.",
+    );
+  if (input.exit_cap_rate < 0.01 || input.exit_cap_rate > 0.25)
+    t.warn(
+      `exit_cap_rate is ${fmtPct(input.exit_cap_rate, 3)}, outside the typical 1%–25% commercial cap-rate range; confirm the decimal rate.`,
+    );
+  if (
+    price !== undefined &&
+    price > 0 &&
+    noi1 > 0 &&
+    (noi1 / price > 0.5 || noi1 / price < 0.005)
+  )
+    t.warn(
+      `purchase_price (${fmtMoney(price)}) implies a year-1 going-in cap rate of ${fmtPct(noi1 / price, 2)} on year-1 NOI (${fmtMoney(noi1)}); confirm purchase_price is in full dollars.`,
+    );
+  else if (
+    price !== undefined &&
+    price > 0 &&
+    value > 0 &&
+    (value / price > 10 || price / value > 10)
+  )
+    t.warn(
+      `purchase_price (${fmtMoney(price)}) differs by more than 10× from the discounted value (${fmtMoney(value)}); confirm purchase_price is in full dollars.`,
+    );
+  else if (price !== undefined && price > 0 && price < area)
+    t.warn(
+      `purchase_price (${fmtMoney(price)}) is under $1.00/SF on ${fmtNum(area)} SF; confirm purchase_price is in full dollars (not millions or $/SF).`,
+    );
+  const excessFreeInPlace = input.leases.filter(
+    (l) =>
+      l.months_remaining > 0 &&
+      l.free_rent_months_remaining > l.months_remaining,
+  );
+  if (excessFreeInPlace.length > 0)
+    t.warn(
+      `free_rent_months_remaining exceeds months_remaining on ${excessFreeInPlace.map((l) => l.name).join(", ")}; abatement beyond expiration has no effect.`,
+    );
+  const excessFreeRollover = input.leases.filter((l) => {
+    const term =
+      l.leasing?.lease_term_months ?? input.market_leasing.lease_term_months;
+    const fn =
+      l.leasing?.free_rent_months_new ??
+      input.market_leasing.free_rent_months_new;
+    const fr =
+      l.leasing?.free_rent_months_renewal ??
+      input.market_leasing.free_rent_months_renewal;
+    return fn > term || fr > term;
+  });
+  if (excessFreeRollover.length > 0)
+    t.warn(
+      `Rollover free-rent months exceed lease_term_months on ${excessFreeRollover.map((l) => l.name).join(", ")}; abatement beyond the rollover lease term has no effect.`,
     );
   t.warn(
     "Conventions to confirm against your model: annual periods from monthly lease events; blended rollover assumptions with fractional downtime and free rent (whole months, then a part month for the fraction, not rounded); TI and LC paid when the rollover lease starts; free rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other tools differ in some of these.",

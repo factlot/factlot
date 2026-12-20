@@ -576,6 +576,10 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
     t.warn(
       "The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.",
     );
+  if (proceeds < 0)
+    t.warn(
+      `Net sale proceeds at the horizon are negative (−${fmtMoney(Math.abs(proceeds))}): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale.`,
+    );
 
   return t.result("calc.lease_vs_own", 3, {
     horizon_years: H,

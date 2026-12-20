@@ -112,6 +112,7 @@ const Adjustment = z.strictObject({
     .string()
     .min(1)
     .max(100)
+    .refine((s) => s.trim().length > 0, "label cannot be blank")
     .describe('What the adjustment is for, e.g. "age", "size", "condition".'),
   kind: z
     .enum(["percent", "amount", "psf"])
@@ -128,6 +129,7 @@ const Adjustment = z.strictObject({
     .string()
     .min(1)
     .max(300)
+    .refine((s) => s.trim().length > 0, "reason cannot be blank")
     .describe(
       'Why the adjustment is made, in the caller\'s words (e.g. "comp built 1998, subject 2006"). Required: FactLot never invents an adjustment.',
     ),

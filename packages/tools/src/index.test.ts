@@ -385,6 +385,16 @@ test("a share or ratio rejected as too big says to pass a decimal", () => {
       r.error.issues[0]!.message,
       /shares and ratios are decimals: pass 0\.75 for 75%/,
     );
+  // max_ltv 1.5 is 150% (> 100%), not 1.5%, so it must not advise "pass 0.015 for 1.5%"
+  const r15 = runTool("calc_debt_sizing", {
+    noi: 1000000,
+    value: 15000000,
+    rate_annual: 0.065,
+    amortization_years: 30,
+    max_ltv: 1.5,
+  });
+  assert.ok(!r15.ok);
+  if (!r15.ok) assert.doesNotMatch(r15.error.issues[0]!.message, /pass 0\.015/);
 });
 
 test("portable MCP input schemas restate exclusive bounds", () => {

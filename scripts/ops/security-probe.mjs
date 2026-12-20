@@ -97,7 +97,7 @@ export async function runMultiOriginSecurityProbe(opts = {}) {
       `${targets.factlotApi}/.well-known/mcp.json`,
       false,
     ],
-    ["record.factlot.com /health", `${targets.factlotOs}/health`, false],
+    ["record.factlot.com /", `${targets.factlotOs}/`, true],
     ["factlease.com /", `${targets.factleaseSite}/`, true],
   ]) {
     try {

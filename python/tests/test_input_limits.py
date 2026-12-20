@@ -88,7 +88,7 @@ class NumericEdgeCases(unittest.TestCase):
     def test_irr_long_series_no_crash_and_no_spurious_roots(self):
         flows = [(1 if i % 2 else -1) * (1 + i % 7) for i in range(200)]
         out = CALCULATORS["irr"][0]({"cash_flows": flows})
-        self.assertEqual(out["formula"]["version"], 2)
+        self.assertEqual(out["formula"]["version"], 3)
         self.assertTrue(all(r > -0.9 for r in out["value"]["roots"]))
         self.assertEqual(
             out["warnings"],
