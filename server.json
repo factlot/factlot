@@ -34,7 +34,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/factlot/factlot/releases/download/v0.8.0/factlot-0.8.0.mcpb",
-      "fileSha256": "d3ca65d7f7de22c15f65a6e0bc8289379b4cb32a9ff87d5b6e4b9f8e1c4bb841",
+      "fileSha256": "cbee14d2b81dff24737e9dd98c5cf67e7598eeabc80f1d7f6a0bf6b52e152c49",
       "transport": {
         "type": "stdio"
       }
