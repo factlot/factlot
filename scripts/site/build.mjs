@@ -315,7 +315,7 @@ function layout({
   const ld = [breadcrumb, ...jsonld]
     .map(
       (o) =>
-        `<script type="application/ld+json">\n${JSON.stringify(o, null, 2)}\n</script>`,
+        `<script type="application/ld+json">\n${JSON.stringify(o, null, 2).replaceAll("<", "\\u003c")}\n</script>`,
     )
     .join("\n");
   const crumbHtml = [["/", "FactLot"], ...crumbs.slice(0, -1)]

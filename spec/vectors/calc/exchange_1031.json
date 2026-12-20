@@ -643,6 +643,23 @@
       "expect_error": true
     },
     {
+      "name": "received_date without received true is rejected rather than silently ignored",
+      "input": {
+        "relinquished_transfer_date": "2026-09-15",
+        "relinquished": {
+          "sale_price": 1000000
+        },
+        "identified_properties": [
+          {
+            "name": "Missing Received Flag",
+            "fair_market_value": 1000000,
+            "received_date": "2026-10-15"
+          }
+        ]
+      },
+      "expect_error": true
+    },
+    {
       "name": "return due date before the transfer",
       "input": {
         "relinquished_transfer_date": "2026-10-01",

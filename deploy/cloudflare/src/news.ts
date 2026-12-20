@@ -12,6 +12,11 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "Gold-standard calculator, lease comparable and security hardening audit (release 0.7.0): formula updates to calc.reconcile_cam@3, calc.equity_waterfall@2 and calc.prepayment_and_defeasance@3, hardened lease_comp_validate edge cases across 99-year ground leases and step-downs, and end-to-end Worker, server, PDF and SDK security hardening.",
+    changelog:
+      "Gold-standard calculator, lease comparable and security hardening audit",
+  },
+  {
     text: "Calculator formulas and strict input validation (release 0.6.0): every calculator and rule rejects unknown fields, and 14 calculator formula versions are updated across proposal comparison, ASC 842 remeasurement, 1031 exchange receipt within 45 days, CapEx level-payment recovery, debt sizing, multifamily rent rolls and Texas unequal-appraisal math.",
     changelog:
       "Calculator formulas, numerical stability and strict input validation",

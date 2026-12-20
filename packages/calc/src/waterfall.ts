@@ -308,7 +308,7 @@ export function equityWaterfall(
       const x = -cf;
       capital += x;
       lpC = round(x * s, 2);
-      gpC = round(x - lpC, 2);
+      gpC = round(round(x, 2) - lpC, 2);
       for (let i = 0; i < balances.length; i++)
         balances[i] = (balances[i] as number) + x * s;
     } else if (cf > 0) {
@@ -374,26 +374,31 @@ export function equityWaterfall(
         d = 0;
       }
     }
-    // Cents that foot: the LP's share is rounded and the GP takes the rest of the cash flow;
-    // each tier column is rounded and the last tier paid takes the rest.
-    const rounded = parts.map((x) => round(x, 2));
-    let lastPaid = -1;
-    parts.forEach((x, i) => {
-      if (x > 0) lastPaid = i;
-    });
-    if (lastPaid >= 0) {
-      let others = 0;
-      rounded.forEach((x, i) => {
-        if (i !== lastPaid) others += x;
-      });
-      rounded[lastPaid] = round(cf - others, 2);
+    // Cents that foot: the LP's share is rounded and the GP takes the rest of the rounded cash flow;
+    // tier columns are rounded by monotonic cumulative totals in waterfall payment priority order so
+    // every column is non-negative and each row foots to round(cf, 2).
+    const cfRounded = round(cf, 2);
+    const rounded = new Array<number>(parts.length).fill(0);
+    if (cf > 0) {
+      const orderIdx = [
+        ...(input.distribution_order === "capital_then_pref" ? [1, 0] : [0, 1]),
+        ...Array.from({ length: parts.length - 2 }, (_, i) => i + 2),
+      ];
+      let cum = 0;
+      let prevCumRounded = 0;
+      for (const idx of orderIdx) {
+        cum += parts[idx] as number;
+        const cumRounded = round(cum, 2);
+        rounded[idx] = round(cumRounded - prevCumRounded, 2);
+        prevCumRounded = cumRounded;
+      }
     }
     const lpDist = cf > 0 ? round(lpD, 2) : 0;
-    const gpDist = cf > 0 ? round(cf - lpDist, 2) : 0;
+    const gpDist = cf > 0 ? round(cfRounded - lpDist, 2) : 0;
     const gpPromote = cf > 0 ? round(promote, 2) : 0;
     periods.push({
       period: k,
-      cash_flow: cf,
+      cash_flow: cfRounded,
       lp_contribution: lpC,
       gp_contribution: gpC,
       pref: rounded[0] as number,
@@ -418,7 +423,7 @@ export function equityWaterfall(
 
   t.step(
     "Rounding",
-    "every period's LP distribution is rounded to the cent and the GP receives the rest of the cash flow; tier columns are rounded and the last tier paid in the period takes the rest, so each row foots; totals are row sums",
+    "every period's LP distribution is rounded to the cent and the GP receives the rest of the rounded cash flow; tier columns are rounded by cumulative totals so every column is non-negative and each row foots; totals are row sums",
   );
   const party = (
     contrib: number,
@@ -493,7 +498,7 @@ export function equityWaterfall(
     "Waterfall conventions to confirm against the operating agreement: hurdles are measured on the LP's cash flows with end-of-period timing and effective periodic compounding; the GP's co-investment shares pref, capital and splits pari passu with the LP; the catch-up target is a share of all profit (pref included); distributions are not clawed back.",
   );
 
-  return t.result("calc.equity_waterfall", 1, {
+  return t.result("calc.equity_waterfall", 2, {
     periods,
     lp,
     gp,

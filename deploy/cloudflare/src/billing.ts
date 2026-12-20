@@ -36,6 +36,7 @@ import {
   writeKey,
   type KeyRecord,
 } from "./keys.ts";
+import { readTextCapped } from "./body.ts";
 import { DOCUMENTS_BLOCK } from "./free-document.ts";
 import { modelSubject } from "./limiter.ts";
 import { modelEnabled } from "./model.ts";
@@ -736,27 +737,8 @@ async function readCapped(
   request: Request,
   max: number,
 ): Promise<string | undefined> {
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return undefined;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
+  const text = await readTextCapped(request, max);
+  return text === null ? undefined : text;
 }
 
 interface StripeEvent {
@@ -1184,6 +1166,16 @@ export async function checkoutRoute(
   fetchImpl: typeof fetch = fetch,
   now: () => number = Date.now,
 ): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "POST")
+    return json(
+      405,
+      {
+        error: "MethodNotAllowed",
+        code: "MethodNotAllowed",
+        message: "use GET or POST for checkout",
+      },
+      { allow: "GET, POST" },
+    );
   const isGet = request.method === "GET";
   let plan: unknown = url.searchParams.get("plan");
   let interval: unknown = url.searchParams.get("interval") ?? undefined;
@@ -1191,8 +1183,15 @@ export async function checkoutRoute(
   // search, urn: a parcel), sanitised, so the page after payment links back to it.
   let back = lifecycleEnabled(env) ? readBack(url.searchParams) : undefined;
   if (!isGet) {
+    const rawBody = await readTextCapped(request, 16 * 1024);
+    if (rawBody === null)
+      return json(413, {
+        error: "PayloadTooLarge",
+        code: "PayloadTooLarge",
+        message: "request body exceeds 16384 bytes",
+      });
     try {
-      const body = (await request.json()) as {
+      const body = JSON.parse(rawBody) as {
         plan?: unknown;
         interval?: unknown;
         q?: unknown;

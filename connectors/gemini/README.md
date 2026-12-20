@@ -46,7 +46,7 @@ Add FactLot to `~/.gemini/settings.json`:
       "command": "npx",
       "args": [
         "-y",
-        "https://github.com/factlot/factlot/releases/download/v0.6.0/factlot-mcp-standalone-0.6.0.tgz"
+        "https://github.com/factlot/factlot/releases/download/v0.7.0/factlot-mcp-standalone-0.7.0.tgz"
       ]
     }
   }

@@ -35,9 +35,11 @@ def _chain(fat: list[int], start: int) -> Iterator[int]:
 
 def workbook_stream(data: bytes) -> bytes:
     """The ``Workbook`` (or ``Book``) stream of an OLE2 compound file."""
-    if data[:8] != _MAGIC:
+    if len(data) < 512 or data[:8] != _MAGIC:
         raise ValueError("not an OLE2 compound file")
     shift, mini_shift = struct.unpack_from("<HH", data, 30)
+    if shift not in (9, 12) or mini_shift != 6:
+        raise ValueError(f"invalid OLE2 sector shifts ({shift}, {mini_shift})")
     sector, mini = 1 << shift, 1 << mini_shift
     n_fat, dir_start, _tx, cutoff, minifat_start, n_minifat, difat_start, n_difat = struct.unpack_from("<IIIIIIII", data, 44)
 
@@ -45,10 +47,21 @@ def workbook_stream(data: bytes) -> bytes:
         off = (n + 1) * sector
         return data[off:off + sector]
 
+    max_sectors = max(1, len(data) // sector)
+    if n_difat > max_sectors:
+        raise ValueError("OLE2 DIFAT count exceeds file size")
     difat = list(struct.unpack_from("<109I", data, 76))
     d = difat_start
+    seen_difat: set[int] = set()
     for _ in range(n_difat):
+        if d >= _END:
+            break
+        if d in seen_difat:
+            raise ValueError("cyclic DIFAT chain in OLE2 header")
+        seen_difat.add(d)
         raw = sector_bytes(d)
+        if len(raw) != sector:
+            raise ValueError("truncated DIFAT sector in OLE2 file")
         vals = struct.unpack(f"<{sector // 4}I", raw)
         difat.extend(vals[:-1])
         d = vals[-1]
@@ -56,7 +69,10 @@ def workbook_stream(data: bytes) -> bytes:
     for s in difat[:n_fat] if n_fat <= len(difat) else difat:
         if s >= _END:
             continue
-        fat.extend(struct.unpack(f"<{sector // 4}I", sector_bytes(s)))
+        raw = sector_bytes(s)
+        if len(raw) != sector:
+            raise ValueError("truncated FAT sector in OLE2 file")
+        fat.extend(struct.unpack(f"<{sector // 4}I", raw))
 
     def read_chain(start: int) -> bytes:
         return b"".join(sector_bytes(s) for s in _chain(fat, start))

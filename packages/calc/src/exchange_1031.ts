@@ -107,6 +107,12 @@ export const Exchange1031Input = z
         message: "must not be before relinquished_transfer_date",
       });
     v.identified_properties.forEach((p, i) => {
+      if (p.received_date !== undefined && !p.received)
+        ctx.addIssue({
+          code: "custom",
+          path: ["identified_properties", i, "received"],
+          message: "must be true when received_date is given",
+        });
       if (p.received_date !== undefined && p.received_date < start)
         ctx.addIssue({
           code: "custom",

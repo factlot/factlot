@@ -1,6 +1,6 @@
 {
   "calculator": "calc.equity_waterfall",
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "one period, by hand: 1,000 in, 1,300 out; 8% pref 80, capital 1,000, full catch-up 20 (20% of 100 profit), then 80/20 on 200: promote 60 = 20% of 300 profit; LP 1,116, GP 184",
@@ -211,6 +211,43 @@
         "value.periods.1.gp_promote": 0,
         "value.periods.2.lp_distribution": 540000,
         "value.periods.2.gp_promote": 0
+      },
+      "tolerance": 1e-8
+    },
+    {
+      "name": "multi-bucket cumulative cent rounding never produces a negative residual tier (-0.01) when earlier buckets round up",
+      "input": {
+        "cash_flows": [-100, 114.014],
+        "lp_share": 0.9,
+        "distribution_order": "capital_then_pref",
+        "pref": {
+          "rate_annual": 0.07006
+        },
+        "catch_up": {
+          "gp_share": 1.0,
+          "target_promote": 0.5
+        },
+        "residual_promote": 0.5
+      },
+      "expect": {
+        "value.lp.contributions": 90,
+        "value.gp.contributions": 10,
+        "value.lp.distributions": 96.31,
+        "value.gp.distributions": 17.7,
+        "value.gp.promote": 7.01,
+        "value.lp.irr": 0.07011111,
+        "value.lp.multiple": 1.0701,
+        "value.project_irr": 0.14014,
+        "value.unreturned_capital": 0,
+        "value.unpaid_pref": 0,
+        "value.gp.irr": 0.77,
+        "value.periods.1.lp_distribution": 96.31,
+        "value.periods.1.gp_promote": 7.01,
+        "value.periods.1.cash_flow": 114.01,
+        "value.periods.1.return_of_capital": 100,
+        "value.periods.1.pref": 7.01,
+        "value.periods.1.catch_up": 7.0,
+        "value.periods.1.residual": 0
       },
       "tolerance": 1e-8
     },

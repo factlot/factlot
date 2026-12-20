@@ -6,9 +6,9 @@ import { createServer } from "node:http";
 import { httpServerHandler } from "cloudflare:node";
 import { createHandler } from "@factlot/server";
 import {
-  configureAttestation,
-  configureExchange,
-  configureRegistryRunner,
+  runWithAttestation,
+  runWithExchangeConfig,
+  runWithRegistryRunner,
 } from "@factlot/tools";
 
 import {
@@ -37,8 +37,6 @@ createServer((req, res) => void handler(req, res)).listen(PORT);
 const node = httpServerHandler({ port: PORT }) as {
   fetch(request: Request, env: unknown, ctx: unknown): Promise<Response>;
 };
-
-let boundRegistry: Fetcher | undefined;
 
 type RawEnv = Omit<Env, "RL_ANON" | "RL_CLAIM" | "METER" | "WATCH"> & {
   LIMITER: DurableObjectNamespaceLike;
@@ -75,34 +73,31 @@ export default {
 
   async fetch(request: Request, raw: RawEnv, ctx: unknown): Promise<Response> {
     const env = workerEnv(raw);
-    // The binding is the same object on every request; the runner closes over it.
-    if (raw.REGISTRY && raw.REGISTRY !== boundRegistry) {
-      boundRegistry = raw.REGISTRY;
-      configureRegistryRunner(registryRunner(raw.REGISTRY));
-    }
-    if (raw.EXCHANGE_TOKEN) configureExchange({ token: raw.EXCHANGE_TOKEN });
-    // The attestation key stays in this isolate's memory; without it the tools return no attestation.
-    configureAttestation(
-      raw.ATTESTATION_SIGNING_KEY
-        ? {
-            signingKey: raw.ATTESTATION_SIGNING_KEY,
-            ...(raw.ATTESTATION_KEY_ID
-              ? { keyId: raw.ATTESTATION_KEY_ID }
-              : {}),
-            previousPublicKeys: (raw.ATTESTATION_PREVIOUS_PUBLIC_KEYS ?? "")
-              .split(",")
-              .map((x) => x.trim())
-              .filter(Boolean),
-          }
-        : undefined,
-    );
+    const runner = raw.REGISTRY ? registryRunner(raw.REGISTRY) : undefined;
+    const exchangeCfg = { token: raw.EXCHANGE_TOKEN };
+    const attestationCfg = raw.ATTESTATION_SIGNING_KEY
+      ? {
+          signingKey: raw.ATTESTATION_SIGNING_KEY,
+          ...(raw.ATTESTATION_KEY_ID ? { keyId: raw.ATTESTATION_KEY_ID } : {}),
+          previousPublicKeys: (raw.ATTESTATION_PREVIOUS_PUBLIC_KEYS ?? "")
+            .split(",")
+            .map((x) => x.trim())
+            .filter(Boolean),
+        }
+      : undefined;
     const api: Fetcher = { fetch: (r) => node.fetch(r, raw, ctx) };
     try {
       const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void })
         ?.waitUntil;
-      return await handle(request, env, api, {
-        waitUntil: waitUntil ? (p) => waitUntil.call(ctx, p) : undefined,
-      });
+      return await runWithRegistryRunner(runner, () =>
+        runWithExchangeConfig(exchangeCfg, () =>
+          runWithAttestation(attestationCfg, () =>
+            handle(request, env, api, {
+              waitUntil: waitUntil ? (p) => waitUntil.call(ctx, p) : undefined,
+            }),
+          ),
+        ),
+      );
     } catch (err) {
       // The error name only: messages can carry request content.
       console.error(

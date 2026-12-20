@@ -6,6 +6,7 @@
  * IP addresses, no emails or query strings), and records counts into the existing usage counters
  * (KV + Workers Analytics Engine). No third-party scripts or cookies are loaded.
  */
+import { readBytesCapped } from "./body.ts";
 import type { Env } from "./types.ts";
 import { countEvent } from "./usage.ts";
 
@@ -142,11 +143,11 @@ export async function telemetryRoute(
 
   let bodyText: string;
   try {
-    const buf = await request.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > MAX_BODY_BYTES) {
+    const bytes = await readBytesCapped(request, MAX_BODY_BYTES);
+    if (!bytes || bytes.byteLength === 0) {
       return new Response(null, { status: 204, headers: cors });
     }
-    bodyText = new TextDecoder().decode(buf);
+    bodyText = new TextDecoder().decode(bytes);
   } catch {
     return new Response(null, { status: 204, headers: cors });
   }

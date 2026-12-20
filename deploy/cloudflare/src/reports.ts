@@ -35,6 +35,7 @@ import {
 } from "@factlot/reports";
 
 import { CONTACT, json } from "./billing.ts";
+import { readBytesCapped } from "./body.ts";
 import { hashKey, randomToken } from "./keys.ts";
 import {
   PLANS,
@@ -717,14 +718,8 @@ export async function reportsRest(
       },
       { allow: "POST" },
     );
-  if (Number(request.headers.get("content-length") ?? "0") > o.maxBodyBytes)
-    return json(413, {
-      error: "PayloadTooLarge",
-      code: "PayloadTooLarge",
-      message: "request body over 1 MB",
-    });
-  const buf = new Uint8Array(await request.arrayBuffer());
-  if (buf.byteLength > o.maxBodyBytes)
+  const buf = await readBytesCapped(request, o.maxBodyBytes);
+  if (!buf)
     return json(413, {
       error: "PayloadTooLarge",
       code: "PayloadTooLarge",

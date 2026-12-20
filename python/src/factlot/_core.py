@@ -375,10 +375,12 @@ def input_shape_issue(value: Any, limits: dict[str, int] | None = None) -> dict[
     as TypeScript, so both SDKs report the same issue.
     """
     lim = limits or INPUT_LIMITS
-    stack: list[tuple[Any, str, int]] = [(value, "", 1)]
+    stack: list[tuple[Any, str, int, str | None]] = [(value, "", 1, None)]
     nodes = 0
     while stack:
-        v, path, depth = stack.pop()
+        v, path, depth, key = stack.pop()
+        if key == "__proto__":
+            return {"path": path, "message": 'reserved property name "__proto__"'}
         nodes += 1
         if nodes > lim["max_nodes"]:
             return {"path": "", "message": f"more than {lim['max_nodes']} values"}
@@ -394,9 +396,9 @@ def input_shape_issue(value: Any, limits: dict[str, int] | None = None) -> dict[
             if len(v) > lim["max_array_items"]:
                 return {"path": path, "message": f"more than {lim['max_array_items']} items"}
             for i in range(len(v) - 1, -1, -1):
-                stack.append((v[i], _join(path, i), depth + 1))
+                stack.append((v[i], _join(path, i), depth + 1, None))
             continue
         keys = sorted(str(k) for k in v)
         for k in reversed(keys):
-            stack.append((v[k] if k in v else None, _join(path, k), depth + 1))
+            stack.append((v[k] if k in v else None, _join(path, k), depth + 1, k))
     return None

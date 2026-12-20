@@ -21,6 +21,7 @@ import copy
 import json
 import os
 import re
+import threading
 from datetime import date
 from functools import lru_cache
 from importlib import resources
@@ -282,7 +283,7 @@ def openapi(version: str = "3.1", server_url: str | None = None) -> dict[str, An
 
 class _InputError(ValueError):
     def __init__(self, path: str, message: str) -> None:
-        super().__init__(f"invalid input: {path}: {message}")
+        super().__init__(f"invalid input: {path or '(root)'}: {message}")
         self.issues = [{"path": path, "message": message}]
 
 
@@ -466,34 +467,41 @@ class _NotFound(LookupError):
         self.coverage = coverage
 
 
-_registry_cache: dict[str, Any] = {}
+_registry_lock = threading.Lock()
+_registry_override: str | None = None
+_registry_generation: int = 0
+_registry_cache = threading.local()
 
 
 def configure_registry(path: str | None) -> None:
     """Point registry_* tools at a SQLite file (None: fall back to FACTLOT_REGISTRY_DB)."""
-    _registry_cache.clear()
-    if path is None:
-        _registry_cache.pop("override", None)
-    else:
-        _registry_cache["override"] = path
+    global _registry_override, _registry_generation
+    with _registry_lock:
+        _registry_override = path
+        _registry_generation += 1
+    _registry_cache.__dict__.clear()
 
 
 def _registry():
-    path = _registry_cache.get("override") or os.environ.get("FACTLOT_REGISTRY_DB")
+    with _registry_lock:
+        override = _registry_override
+        gen = _registry_generation
+    path = override or os.environ.get("FACTLOT_REGISTRY_DB")
     if not path:
         raise _RegistryUnavailable(
             "this FactLot server has no registry loaded. Registry tools read a registry file: download one (sample: https://github.com/factlot/fac"
             "tlot/releases/tag/registry-sample-dc-2026-11-07) and run FactLot yourself with FACTLOT_REGISTRY_DB pointing at it. The hosted API at https://api.factlot.com serves the regions listed by registry_coverage.")
-    if _registry_cache.get("path") != path:
+    if getattr(_registry_cache, "path", None) != path or getattr(_registry_cache, "gen", -1) != gen:
         from .registry import Registry
 
         try:
-            _registry_cache["db"] = Registry.open_readonly(path)
+            _registry_cache.db = Registry.open_readonly(path)
         except (FileNotFoundError, OSError):
             # No path or OS message: agents and remote callers see this text (same as TypeScript).
             raise _RegistryUnavailable("cannot open the FactLot Registry configured in FACTLOT_REGISTRY_DB") from None
-        _registry_cache["path"] = path
-    return _registry_cache["db"]
+        _registry_cache.path = path
+        _registry_cache.gen = gen
+    return _registry_cache.db
 
 
 def _limit(args: dict[str, Any]) -> int:
@@ -1000,14 +1008,11 @@ class _LookupUnavailable(Exception):
         self.outcome = outcome
 
 
-_lookup_answered: list[bool] = [False]
-
-
-def _lookup_call(tool: str, args: dict[str, Any]) -> dict[str, Any]:
+def _lookup_call(tool: str, args: dict[str, Any], answered: list[bool]) -> dict[str, Any]:
     out = run_tool(tool, args)
     if _is_error(out) and out["error"] == "RegistryUnavailable":
         raise _LookupUnavailable(out)
-    _lookup_answered[0] = True
+    answered[0] = True
     return out
 
 
@@ -1027,7 +1032,7 @@ def _unavailable_entry(item: dict[str, Any], index: int, message: str) -> dict[s
             "error": {"error": "RegistryUnavailable", "message": message, "issues": []}}
 
 
-def _lookup_item(item: dict[str, Any], index: int) -> dict[str, Any]:
+def _lookup_item(item: dict[str, Any], index: int, answered: list[bool]) -> dict[str, Any]:
     """One item of registry_lookup_batch (``lookupItem`` in TS)."""
     head = _lookup_head(item, index)
     modes = [m for m in _LOOKUP_MODES if m in item]
@@ -1074,7 +1079,7 @@ def _lookup_item(item: dict[str, Any], index: int) -> dict[str, Any]:
         else:
             return fail(_lookup_input_error([{"path": "state_fips", "message": (
                 "required with a 3-digit county_fips; or give a 5-digit county_fips alone")}]))
-        out = _lookup_call("registry_resolve_parcel", args)
+        out = _lookup_call("registry_resolve_parcel", args, answered)
         if _is_error(out):
             return fail(out)
         if not isinstance(out.get("urn"), str):
@@ -1083,7 +1088,7 @@ def _lookup_item(item: dict[str, Any], index: int) -> dict[str, Any]:
     else:
         args = {"address": item["address"], **{k: item[k] for k in _LOOKUP_MODES["address"] if k in item},
                 "limit": LOOKUP_BATCH_SEARCH_LIMIT}
-        out = _lookup_call("registry_search_address", args)
+        out = _lookup_call("registry_search_address", args, answered)
         if _is_error(out):
             return fail(out)
         results = out.get("results") if isinstance(out.get("results"), list) else []
@@ -1125,7 +1130,7 @@ def _lookup_item(item: dict[str, Any], index: int) -> dict[str, Any]:
         urn = str(chosen["urn"])
         match = {"exact": len(exact) == 1, "matches": len(results)}
 
-    got = _lookup_call("registry_get", {"urn": urn})
+    got = _lookup_call("registry_get", {"urn": urn}, answered)
     if _is_error(got):
         if got["error"] == "NotFound":
             return miss(got.get("coverage"), {"error": "NotFound", "message": got["message"], "issues": got["issues"]})
@@ -1143,7 +1148,7 @@ def _lookup_batch(args: dict[str, Any]) -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
     failures = 0
     first: dict[str, Any] | None = None
-    _lookup_answered[0] = False
+    answered = [False]
     for k, item in enumerate(args["items"]):
         if failures >= LOOKUP_UNAVAILABLE_ITEMS_MAX:
             entries.append(_unavailable_entry(item, k, (
@@ -1151,12 +1156,12 @@ def _lookup_batch(args: dict[str, Any]) -> dict[str, Any]:
                 "registry, so the rest were not sent and nothing was counted for them; send them again")))
             continue
         try:
-            entries.append(_lookup_item(item, k))
+            entries.append(_lookup_item(item, k, answered))
         except _LookupUnavailable as e:
             failures += 1
             first = first or e.outcome
             entries.append(_unavailable_entry(item, k, e.outcome["message"]))
-    if first is not None and not _lookup_answered[0]:
+    if first is not None and not answered[0]:
         # No item's call was answered (no registry loaded): the whole call fails, as the single tools do.
         raise _RegistryUnavailable(first["message"])
     count = lambda s: sum(1 for e in entries if e["status"] == s)  # noqa: E731

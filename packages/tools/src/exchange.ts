@@ -26,6 +26,10 @@ export const EXCHANGE_URL =
 /** The most facts the FactLot record takes in one rent roll package (a lease-by-lease roll is larger than an estoppel). */
 export const RENT_ROLL_PACKAGE_FACTS = 600;
 export const EXCHANGE_SITE_URL = "https://cre-record.vercel.app";
+/** Outbound timeout per exchange HTTP call (ms). */
+export const EXCHANGE_TIMEOUT_MS = 15_000;
+/** Maximum bytes accepted from an exchange HTTP response. */
+export const MAX_EXCHANGE_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 export interface ExchangeConfig {
   /** The exchange endpoint (default EXCHANGE_URL, or FACTLOT_EXCHANGE_URL). */
@@ -33,17 +37,26 @@ export interface ExchangeConfig {
   /** Where counterparty links point (default EXCHANGE_SITE_URL, or FACTLOT_EXCHANGE_SITE_URL). */
   siteUrl?: string;
   /** Application token (default FACTLOT_EXCHANGE_TOKEN). With it a package is real, without it a sandbox. */
-  token?: string;
+  token?: string | undefined;
   /** Replaces the global fetch (tests). */
   fetch?: typeof fetch;
 }
 
 let config: ExchangeConfig = {};
+const configStore = new AsyncLocalStorage<{ config: ExchangeConfig }>();
 
 /** Set the exchange endpoint, site, application token or fetch. Pass {} to go back to the defaults. */
 export function configureExchange(next: ExchangeConfig): void {
   config = { ...next };
 }
+
+/** Run `fn` with request-scoped exchange configuration overrides, isolated from concurrent requests. */
+export function runWithExchangeConfig<T>(next: ExchangeConfig, fn: () => T): T {
+  return configStore.run({ config: { ...activeConfig(), ...next } }, fn);
+}
+
+const activeConfig = (): ExchangeConfig =>
+  configStore.getStore()?.config ?? config;
 
 const envOf = (name: string): string | undefined => {
   const p = (globalThis as { process?: { env?: Record<string, string> } })
@@ -52,15 +65,19 @@ const envOf = (name: string): string | undefined => {
   return v ? v : undefined;
 };
 const endpoint = (): string =>
-  config.url ?? envOf("FACTLOT_EXCHANGE_URL") ?? EXCHANGE_URL;
+  activeConfig().url ?? envOf("FACTLOT_EXCHANGE_URL") ?? EXCHANGE_URL;
 const siteUrl = (): string =>
   (
-    config.siteUrl ??
+    activeConfig().siteUrl ??
     envOf("FACTLOT_EXCHANGE_SITE_URL") ??
     EXCHANGE_SITE_URL
   ).replace(/\/$/, "");
-const appToken = (): string | undefined =>
-  config.token ?? envOf("FACTLOT_EXCHANGE_TOKEN");
+const appToken = (): string | undefined => {
+  const scoped = configStore.getStore();
+  if (scoped !== undefined && "token" in scoped.config)
+    return scoped.config.token;
+  return config.token ?? envOf("FACTLOT_EXCHANGE_TOKEN");
+};
 
 /**
  * Who is calling, set by a host that knows (the hosted Worker, after it has checked a FactLot
@@ -361,8 +378,52 @@ export const FactPackageStatusInput = z.object({
 
 // --- platform calls ------------------------------------------------------------------------------
 
+async function readExchangeJson(res: Response): Promise<Json> {
+  const declared = Number(
+    (
+      res as { headers?: { get?: (k: string) => string | null } }
+    ).headers?.get?.("content-length"),
+  );
+  if (Number.isFinite(declared) && declared > MAX_EXCHANGE_RESPONSE_BYTES)
+    throw new Error("exchange response exceeds size limit");
+  const stream = (res as { body?: ReadableStream<Uint8Array> | null }).body;
+  if (stream && typeof stream.getReader === "function") {
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_EXCHANGE_RESPONSE_BYTES) {
+          await reader.cancel().catch(() => {});
+          throw new Error("exchange response exceeds size limit");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(merged)) as Json;
+  }
+  const parsed = (await res.json()) as Json;
+  if (
+    Buffer.byteLength(JSON.stringify(parsed), "utf8") >
+    MAX_EXCHANGE_RESPONSE_BYTES
+  )
+    throw new Error("exchange response exceeds size limit");
+  return parsed;
+}
+
 async function call(body: Json, forwardToken: boolean): Promise<Json> {
-  const f = config.fetch ?? globalThis.fetch;
+  const f = activeConfig().fetch ?? globalThis.fetch;
   const headers: Record<string, string> = {
     "content-type": "application/json",
   };
@@ -374,6 +435,7 @@ async function call(body: Json, forwardToken: boolean): Promise<Json> {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
     });
   } catch {
     throw new ExchangeUnavailableError(
@@ -382,7 +444,7 @@ async function call(body: Json, forwardToken: boolean): Promise<Json> {
   }
   let out: Json;
   try {
-    out = (await res.json()) as Json;
+    out = await readExchangeJson(res);
   } catch {
     throw new ExchangeUnavailableError(
       "the FactLot record's exchange gave an unreadable answer; check fact_package_status before sending again",

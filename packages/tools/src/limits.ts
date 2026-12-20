@@ -38,10 +38,19 @@ export function inputShapeIssue(
   value: unknown,
   limits: ShapeLimits = INPUT_LIMITS,
 ): ShapeIssue | undefined {
-  const stack: [unknown, string, number][] = [[value, "", 1]];
+  const stack: [unknown, string, number, string | undefined][] = [
+    [value, "", 1, undefined],
+  ];
   let nodes = 0;
   while (stack.length > 0) {
-    const [v, path, depth] = stack.pop() as [unknown, string, number];
+    const [v, path, depth, key] = stack.pop() as [
+      unknown,
+      string,
+      number,
+      string | undefined,
+    ];
+    if (key === "__proto__")
+      return { path, message: 'reserved property name "__proto__"' };
     nodes += 1;
     if (nodes > limits.maxNodes)
       return { path: "", message: `more than ${limits.maxNodes} values` };
@@ -62,13 +71,18 @@ export function inputShapeIssue(
       if (v.length > limits.maxArrayItems)
         return { path, message: `more than ${limits.maxArrayItems} items` };
       for (let i = v.length - 1; i >= 0; i--)
-        stack.push([v[i], join(i), depth + 1]);
+        stack.push([v[i], join(i), depth + 1, undefined]);
       continue;
     }
     const keys = Object.keys(v).sort();
     for (let i = keys.length - 1; i >= 0; i--) {
       const k = keys[i] as string;
-      stack.push([(v as Record<string, unknown>)[k], join(k), depth + 1]);
+      stack.push([
+        Object.hasOwn(v, k) ? (v as Record<string, unknown>)[k] : undefined,
+        join(k),
+        depth + 1,
+        k,
+      ]);
     }
   }
   return undefined;
@@ -172,7 +186,8 @@ export function unknownFields(
     // the branch with the fewest problems.
     let fewest: UnknownField[] | undefined;
     for (const b of branches) {
-      const sub = (b.properties as Record<string, JsonSchema>)[k];
+      const props = b.properties as Record<string, JsonSchema>;
+      const sub = Object.hasOwn(props, k) ? props[k] : undefined;
       if (!sub) continue;
       const found = unknownFields(sub, v, at);
       if (!fewest || found.length < fewest.length) fewest = found;
@@ -209,11 +224,29 @@ export function withoutNulls(schema: JsonSchema, value: unknown): unknown {
     return value;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
-    const sub = branches
-      .map((b) => (b.properties as Record<string, JsonSchema>)[k])
-      .find((p) => p !== undefined);
-    if (sub === undefined) out[k] = v;
-    else if (v !== null) out[k] = withoutNulls(sub, v);
+    let sub: JsonSchema | undefined;
+    for (const b of branches) {
+      const props = b.properties as Record<string, JsonSchema>;
+      if (Object.hasOwn(props, k) && props[k] !== undefined) {
+        sub = props[k];
+        break;
+      }
+    }
+    if (sub === undefined) {
+      Object.defineProperty(out, k, {
+        value: v,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    } else if (v !== null) {
+      Object.defineProperty(out, k, {
+        value: withoutNulls(sub, v),
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
   }
   return out;
 }

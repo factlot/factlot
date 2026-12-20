@@ -40,7 +40,7 @@ export const CONVENTIONS = [
   "Normalization: with normalize_by set to an area, each comparable becomes value ÷ its area × the subject's same area, " +
     "rounded to the cent. With none, the comparable's value is used whole.",
   "Percentage adjustments are decimals (0.05 = +5%). sum adds a comparable's percentages and applies 1 + total once; " +
-    "compound multiplies (1 + each). The factor is rounded to 6 decimals, then normalized × factor is rounded to the cent.",
+    "compound multiplies (1 + each). Normalized × full-precision factor is rounded to the cent (percent_factor is reported to 6 decimals).",
   "USD amount adjustments, then $/SF adjustments × the subject's normalizing area, are added after the percentages; " +
     "the adjusted value is rounded to the cent.",
   "The median is Excel's MEDIAN of the adjusted values: the middle value, or for an even count the mean of the two " +

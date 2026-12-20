@@ -99,3 +99,19 @@ export function optionsFromEnv(
   }
   return opts;
 }
+
+/**
+ * Default bind address when `HOST` is unset: loopback (`127.0.0.1`) in open unauthenticated
+ * mode so an unconfigured local server is not exposed to the LAN, or `0.0.0.0` when API keys
+ * are configured.
+ */
+export function defaultBindHost(
+  opts: Pick<FactLotServerOptions, "apiKey" | "apiKeys">,
+  env: Env = process.env,
+): string {
+  if (env.HOST !== undefined) return env.HOST;
+  const hasKeys =
+    Boolean(opts.apiKey) ||
+    (opts.apiKeys !== undefined && opts.apiKeys.length > 0);
+  return hasKeys ? "0.0.0.0" : "127.0.0.1";
+}

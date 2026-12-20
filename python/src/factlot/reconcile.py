@@ -856,7 +856,7 @@ def reconcile_cam(raw: Any) -> Result:
         pairs.append((i, row))
     missing = [nm for i, nm in enumerate(names) if i not in taken]
     t.step("Tenants matched", len(pairs), f"{len(inp['rows'])} rows from the other system, {len(names)} FactLot tenants")
-    t.step("Difference", "FactLot − other, rounded to the cent (shares to 6 decimals)",
+    t.step("Difference", "FactLot − other, rounded to the cent (shares to 8 decimals)",
            f"agrees when |difference| ≤ max({fmt_money(tol_abs)}, {fmt_num(tol_rel)} × |other|); shares within "
            f"{fmt_num(inp['tolerance']['share'])}; true/false lines when equal")
 
@@ -877,8 +877,9 @@ def reconcile_cam(raw: Any) -> Result:
         lines: list[dict[str, Any]] = []
         share_differs = False
         if row["pro_rata_share"] is not None:
-            diff = round_(share - row["pro_rata_share"], 6)
-            ok = abs(diff) <= inp["tolerance"]["share"]
+            raw_diff = share - row["pro_rata_share"]
+            diff = round_(raw_diff, 8)
+            ok = round_(abs(raw_diff), 12) <= inp["tolerance"]["share"]
             share_differs = not ok
             if not ok:
                 share_ratios.append(share / row["pro_rata_share"])
@@ -1035,7 +1036,7 @@ def reconcile_cam(raw: Any) -> Result:
            "system: confirm each in that system's setup and the lease before relying on it. FactLot does not claim parity "
            "with Yardi or any other system.")
     fl_total, ot_total = round_(billed_fl, 2), round_(billed_ot, 2)
-    return t.result("calc.reconcile_cam", 2, {
+    return t.result("calc.reconcile_cam", 3, {
         "system": system,
         "pool": pool,
         "year": base["year"],

@@ -13,6 +13,28 @@ step (`node scripts/release/changelog.mjs release <version>`) moves it under the
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+### Changed
+
+- Gold-standard calculator, lease comparable and security hardening audit (`calc.reconcile_cam@3`, `calc.equity_waterfall@2`, `calc.prepayment_and_defeasance@3`):
+  - `calc_reconcile_cam` (`calc.reconcile_cam@3`, was `@2`): `pro_rata_share` comparison no longer pre-rounds share differences to 6 decimal places before comparing against `tolerance.share`; differences are reported to 8 decimal places and compared at 12 decimal places, eliminating sub-ppm false passes and false failures.
+  - `calc_equity_waterfall` (`calc.equity_waterfall@2`, was `@1`): LP and GP bucket distributions in each period use monotonic cumulative cent rounding in payment priority order and round `periods[k].cash_flow` to cents, preventing a `-0.01` residual on the last active tier when earlier buckets round up while ensuring every row foots to `$0.00`.
+  - `calc_prepayment_and_defeasance` (`calc.prepayment_and_defeasance@3`, was `@2`): scheduled opening balances and maturity balloon use closed-form `remainingBalanceFactor` instead of a 600-step floating-point recurrence, eliminating cent drift and phantom balloons on fully amortizing loans (`amortization_months == remaining_term_months`).
+
+### Fixed
+
+- `lease_comp_validate` (`packages/tools/src/comps.ts`, `factlot.comps`): implied terms from `commencement_date` to `expiration_date` shorter than 1 month (`< 15` days) or above 1,200 months without `term_months`, negative `fixed_psf` step-downs that drive base rent below zero, and compounding escalations that overflow IEEE-754 float64 now report structured `value.*` validation issues (`valid: false`) instead of throwing `CalcInputError` or accepting out-of-range observed terms; `free_rent_months` equal to the term warns on implied terms as well as explicit `term_months` and states `NER is 0` when concessions are zero; `current_rent_psf_yr` outside `$1` to `$500` per SF per year warns on monthly-versus-annual unit slips.
+- `calc_cam_reconciliation`: warns when `admin_fee` applies to a controllable-by-default line matching taxes, insurance or utilities, and rejects cap limits that overflow floating-point range at extreme `years_elapsed` with a structured `CalcInputError`.
+- `calc_exchange_1031`: rejects `identified_properties[i].received_date` unless `received` is `true`, so a receipt date is never silently ignored.
+- `calc_rent_schedule` and `calc_net_effective_rent`: guard against floating-point overflow on extreme compounding escalations over long terms with a structured `escalation.rate` or `escalation.amount` input error in both TypeScript and Python.
+- `calc_compare_proposals` and `factlot.run_tool` (Python): collect all cross-field `usable_sf` / `load_factor` / `unit` issues in `compare_proposals` and format empty root error paths as `(root)` to match TypeScript.
+- Interactive web calculators (`site/try/calculators.js`) and `tx_unequal_appraisal` report conventions: fix KPI bindings on `/calculators/1031-exchange/`, `/calculators/equity-waterfall/` and `/calculators/dcf-pro-forma/`, clarify annual CAM estimates label, and align `packages/reports/src/kinds/tx.ts` convention text with full-precision `percent_factor` cent rounding.
+
+### Security
+
+- Defensive security hardening across packages, Python SDK, MCP/HTTP server and Cloudflare Workers: PDF link URI validation and literal-string breakout escaping (`packages/reports`); prototype-safe, cardinality-capped `UsageMeter` and loopback-by-default bind with DNS-rebinding `Host` and `Origin` checks in open local mode (`@factlot/server`); streaming byte-capped request body readers, pre-body auth checks and telemetry rate-limit isolation (`deploy/cloudflare`); request-scoped `AsyncLocalStorage` isolation for registry, exchange, attestation and Worker `waitUntil`; `__proto__` and `Object.prototype` hardening in `inputShapeIssue`, `withoutNulls` and `unknownFields` (TypeScript and Python); `Origin: null` and cross-site `Sec-Fetch-Site` CSRF rejection on form POST routes; strict `401` with RFC 9728 `WWW-Authenticate` on malformed `/mcp` `Authorization` headers; outbound `AbortSignal.timeout` and bounded response streaming on Exchange fetches; constant-time Web Crypto `timingSafeEqual`; ZIP/XLSX entry-count and streaming decompression caps; `Strict-Transport-Security` on HTTPS Worker responses and JSON-LD script-breakout escaping; CI tracked-secret scanning, runtime `npm audit` and `pip-audit` gates, and `scripts/ops/security-probe.mjs`.
+
 ## [0.6.0] - 2026-12-19
 
 ### Added
@@ -957,7 +979,8 @@ From the security review of 2026-11-03:
   ended (dissolved, revoked, merged, withdrawn), the one still in existence is linked at
   confidence 0.85 (`linked_by_standing`); an unknown status anywhere leaves the name ambiguous.
 
-[Unreleased]: https://github.com/factlot/factlot/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/factlot/factlot/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/factlot/factlot/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/factlot/factlot/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/factlot/factlot/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/factlot/factlot/compare/v0.3.0...v0.4.0

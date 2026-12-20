@@ -188,7 +188,7 @@ async function checkLink(
   const m = TOKEN_RE.exec(token);
   const secret = env.RECOVERY_SIGNING_SECRET;
   if (!m || !secret) return { ok: false, why: "invalid" };
-  if (!sameString(m[2]!, await sign(secret, m[1]!, kind.purpose)))
+  if (!(await sameString(m[2]!, await sign(secret, m[1]!, kind.purpose))))
     return { ok: false, why: "invalid" };
   const hash = await hashKey(m[1]!);
   const raw = await env.KEYS.get(`${kind.prefix}:${hash}`);

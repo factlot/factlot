@@ -33,6 +33,7 @@ import {
 } from "./billing.ts";
 import { CONTACT } from "./contact.ts";
 import { recoveryMessage, sendEmail } from "./email.ts";
+import { timingSafeEqualStrings } from "./timing.ts";
 import {
   base64url,
   deriveStatus,
@@ -94,12 +95,7 @@ export async function sign(
   );
 }
 
-export function sameString(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
+export const sameString = timingSafeEqualStrings;
 
 interface RecoveryRecord {
   subscription: string;
@@ -139,7 +135,7 @@ export async function checkRecoveryToken(
   const m = TOKEN_RE.exec(token);
   const secret = env.RECOVERY_SIGNING_SECRET;
   if (!m || !secret) return { ok: false, why: "invalid" };
-  if (!sameString(m[2]!, await sign(secret, m[1]!)))
+  if (!(await sameString(m[2]!, await sign(secret, m[1]!))))
     return { ok: false, why: "invalid" };
   const hash = await hashKey(m[1]!);
   const raw = await env.KEYS.get(`recover:${hash}`);

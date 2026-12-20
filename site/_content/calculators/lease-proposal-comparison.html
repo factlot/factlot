@@ -8,6 +8,20 @@
   cause a rentable-SF ranking to flip on a usable-SF basis.
 </p>
 
+<h2>Method and conventions</h2>
+<p>
+  Monthly cash flows are discounted in advance at
+  <code>discount_rate_annual &divide; 12</code> and annuitized over each
+  proposal's term (or <code>downtime_months + term_months</code> from the
+  landlord perspective), then divided by rentable SF or usable SF (<code
+    >usable_sf</code
+  >
+  or <code>area_sf &divide; load_factor</code>). For a tenant,
+  <code>tenant_upfront_costs</code> represents out-of-pocket move-in and TI
+  overage costs <em>already net of landlord allowances</em> and is never reduced
+  a second time by <code>ti_allowance_psf</code>.
+</p>
+
 <h2>Houston leasing context</h2>
 <p>
   Built for brokers and tenant reps comparing proposals across

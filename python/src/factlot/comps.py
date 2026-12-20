@@ -15,6 +15,7 @@ from datetime import date
 from typing import Any
 
 from . import docverify
+from ._core import CalcInputError, pow_int
 from .calc import net_effective_rent
 from .facts import (
     _ISO_DATE,
@@ -171,6 +172,11 @@ def lease_comp_value_issues(value: Any) -> list[dict[str, str]]:
                 if abs(term_given - exact) > 1.5:
                     add("term_months", f"term_months {_n(term_given)} does not match commencement_date to "
                                        f"expiration_date (about {implied} months)")
+            elif implied < 1:
+                add("expiration_date", "commencement_date to expiration_date is shorter than 1 month; "
+                                       "give term_months 1 if a full month's rent applies")
+            elif implied > 1200:
+                add("expiration_date", f"commencement_date to expiration_date implies {implied} months (at most 1200)")
             else:
                 term = implied
     early = v.get("early_termination_date") if _day(v.get("early_termination_date")) is not None else None
@@ -183,6 +189,41 @@ def lease_comp_value_issues(value: Any) -> list[dict[str, str]]:
         add("escalation.rate", "an escalation of type percent needs rate (0.03 for 3%)")
     if esc is not None and esc.get("type") == "fixed_psf" and not _num(esc.get("amount")):
         add("escalation.amount", "an escalation of type fixed_psf needs amount (USD per SF per year)")
+    valid_term = int(term) if term is not None and float(term).is_integer() and 1 <= term <= 1200 else None
+    start_rent = v.get("starting_rent_psf_yr") if _num(v.get("starting_rent_psf_yr")) and v["starting_rent_psf_yr"] >= 0 else None
+    area_sf = v["area_sf"] if _num(v.get("area_sf")) and v["area_sf"] > 0 else 1.0
+    every_raw = esc.get("every_months") if esc is not None else None
+    every = int(every_raw) if _num(every_raw) and float(every_raw).is_integer() and every_raw > 0 else 12  # type: ignore[arg-type,operator]
+    if valid_term is not None and start_rent is not None and esc is not None:
+        if esc.get("type") == "fixed_psf" and _num(esc.get("amount")):
+            amt = esc["amount"]
+            k = 0
+            m = 1
+            while m <= valid_term:
+                rate = start_rent + amt * k
+                if not math.isfinite(rate) or not math.isfinite((rate * area_sf) / 12):
+                    add("escalation.amount", f"escalated rent overflows floating-point range in month {m}")
+                    break
+                if rate < 0:
+                    add("escalation.amount", f"base rent becomes negative in month {m}")
+                    break
+                k += 1
+                m += every
+        elif esc.get("type") == "percent" and _num(esc.get("rate")) and -1 < esc["rate"] < 10:
+            esc_r = esc["rate"]
+            k = 0
+            m = 1
+            while m <= valid_term:
+                try:
+                    rate = start_rent * pow_int(1 + esc_r, k)
+                    overflow = not math.isfinite(rate) or not math.isfinite((rate * area_sf) / 12)
+                except OverflowError:
+                    overflow = True
+                if overflow:
+                    add("escalation.rate", f"escalated rent overflows floating-point range in month {m}")
+                    break
+                k += 1
+                m += every
     free = v.get("free_rent_months") if _num(v.get("free_rent_months")) else None
     if free is not None and term is not None and free > term:
         add("free_rent_months", "free_rent_months is longer than the term")
@@ -267,8 +308,26 @@ def validate_lease_comp(args: dict[str, Any], producer: dict[str, str]) -> dict[
     if _num(rent) and (rent > 500 or (0 < rent < 1)):
         warnings.append(f"starting_rent_psf_yr {_n(rent)} is outside the usual 1 to 500 USD per SF per year: "
                         "check it is annual, not monthly")
-    if _num(v.get("free_rent_months")) and _num(v.get("term_months")) and v["free_rent_months"] == v["term_months"]:
-        warnings.append("free_rent_months equals term_months: no base rent is ever payable, so the NER is negative")
+    cur_rent = v.get("current_rent_psf_yr")
+    if _num(cur_rent) and (cur_rent > 500 or (0 < cur_rent < 1)):
+        warnings.append(f"current_rent_psf_yr {_n(cur_rent)} is outside the usual 1 to 500 USD per SF per year: "
+                        "check it is annual, not monthly")
+    resolved_term: int | None = None
+    tm = v.get("term_months")
+    if _num(tm) and float(tm).is_integer() and 1 <= tm <= 1200:  # type: ignore[arg-type,operator]
+        resolved_term = int(tm)  # type: ignore[arg-type]
+    elif _day(v.get("commencement_date")) is not None and _day(v.get("expiration_date")) is not None and _day(v["expiration_date"]) > _day(v["commencement_date"]):  # type: ignore[operator]
+        imp = implied_term_months(v["commencement_date"], v["expiration_date"])
+        if 1 <= imp <= 1200:
+            resolved_term = imp
+    if _num(v.get("free_rent_months")) and resolved_term is not None and v["free_rent_months"] == resolved_term:
+        term_label = "term_months" if _num(tm) else "the implied term"
+        has_costs = any(
+            _num(v.get(ck)) and v[ck] > 0
+            for ck in ("ti_allowance_psf", "leasing_commissions_usd", "other_concessions_usd")
+        )
+        ner_note = "" if "starting_rent_psf_yr" not in v else (", so the NER is negative" if has_costs else ", so the NER is 0")
+        warnings.append(f"free_rent_months equals {term_label}: no base rent is ever payable{ner_note}")
     if _num(v.get("area_sf")) and v["area_sf"] > 5_000_000:
         warnings.append(f"area_sf {_n(v['area_sf'])} is above 5,000,000: check the unit")
 
@@ -281,39 +340,50 @@ def validate_lease_comp(args: dict[str, Any], producer: dict[str, str]) -> dict[
     elif valid:
         term = int(v["term_months"]) if _num(v.get("term_months")) else implied_term_months(
             v["commencement_date"], v["expiration_date"])
-        result = net_effective_rent({
-            "schedule": _ner_schedule(v, term),
-            "ti_allowance_psf": v.get("ti_allowance_psf", 0),
-            "leasing_commissions": v.get("leasing_commissions_usd", 0),
-            "other_concessions": v.get("other_concessions_usd", 0),
-            "discount_rate_annual": discount,
-        })
-        formula = f"{result['formula']['id']}@{result['formula']['version']}"
-        warnings.extend(result["warnings"])
-        if v.get("free_rent_applies_to") == "gross_rent":
-            warnings.append("free rent applies to gross rent, but the NER abates base rent only: the NER is higher "
-                            "than the tenant's true saving")
-        provenance: dict[str, Any] = {"method": "computed", "sources": [], "formula": formula, "producer": producer}
-        if isinstance(fact.get("id"), str):
-            provenance["inputs"] = [fact["id"]]
-        ner_fact: dict[str, Any] = {
-            "subject": fact["subject"],
-            "predicate": "lease.net_effective_rent",
-            "value": {
-                "net_effective_rent_psf": result["value"]["net_effective_rent_psf"],
-                "discounted_net_effective_rent_psf": result["value"]["discounted_net_effective_rent_psf"],
-                "effective_rent_psf": result["value"]["effective_rent_psf"],
+        try:
+            result = net_effective_rent({
+                "schedule": _ner_schedule(v, term),
+                "ti_allowance_psf": v.get("ti_allowance_psf", 0),
+                "leasing_commissions": v.get("leasing_commissions_usd", 0),
+                "other_concessions": v.get("other_concessions_usd", 0),
                 "discount_rate_annual": discount,
-                "term_months": term,
-                "expense_basis": v.get("expense_basis", "unknown"),
-            },
-            "unit": "USD/sf/yr",
-            "as_of": fact["as_of"],
-            "provenance": provenance,
-        }
-        if rights is not None:
-            ner_fact["rights"] = rights
-        ner = {"formula": formula, "fact": ner_fact}
+            })
+            formula = f"{result['formula']['id']}@{result['formula']['version']}"
+            warnings.extend(result["warnings"])
+            if v.get("free_rent_applies_to") == "gross_rent":
+                warnings.append("free rent applies to gross rent, but the NER abates base rent only: the NER is higher "
+                                "than the tenant's true saving")
+            provenance: dict[str, Any] = {"method": "computed", "sources": [], "formula": formula, "producer": producer}
+            if isinstance(fact.get("id"), str):
+                provenance["inputs"] = [fact["id"]]
+            ner_fact: dict[str, Any] = {
+                "subject": fact["subject"],
+                "predicate": "lease.net_effective_rent",
+                "value": {
+                    "net_effective_rent_psf": result["value"]["net_effective_rent_psf"],
+                    "discounted_net_effective_rent_psf": result["value"]["discounted_net_effective_rent_psf"],
+                    "effective_rent_psf": result["value"]["effective_rent_psf"],
+                    "discount_rate_annual": discount,
+                    "term_months": term,
+                    "expense_basis": v.get("expense_basis", "unknown"),
+                },
+                "unit": "USD/sf/yr",
+                "as_of": fact["as_of"],
+                "provenance": provenance,
+            }
+            if rights is not None:
+                ner_fact["rights"] = rights
+            ner = {"formula": formula, "fact": ner_fact}
+        except CalcInputError as err:
+            if err.issues:
+                for ci in err.issues:
+                    cp = ci["path"]
+                    p = f"value.{cp[len('schedule.'):]}" if cp.startswith("schedule.") else (f"value.{cp}" if cp else "value")
+                    issues.append({"path": p, "message": ci["message"]})
+            else:
+                issues.append({"path": "value", "message": str(err)})
+            valid = False
+            warnings.clear()
     out: dict[str, Any] = {"valid": valid, "profile": profile, "issues": issues, "warnings": warnings, "ner": ner}
     if reason:
         out["ner_reason"] = reason

@@ -12,7 +12,7 @@
 
 ```bash
 npx -y @factlot/server               # run directly from npm
-docker run --rm -p 8787:8787 ghcr.io/factlot/factlot:0.6.0   # prebuilt image
+docker run --rm -p 8787:8787 ghcr.io/factlot/factlot:0.7.0   # prebuilt image
 node packages/server/dist/bin.js     # from a source build (npm install && npm run build)
 # PORT=8787; OPEN (no auth) and no request log until configured
 ```

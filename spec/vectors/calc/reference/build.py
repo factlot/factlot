@@ -301,6 +301,12 @@ wf_cases = [
             {"cash_flows": [-1000000, 100000, 600000], "lp_share": 0.9, "pref": {"rate_annual": 0.08},
              "tiers": [{"until_irr": 0.12, "promote": 0.2}], "residual_promote": 0.3},
             {"value.gp.promote": 0}),
+    wf_case("multi-bucket cumulative cent rounding never produces a negative residual tier (-0.01) when earlier buckets round up",
+            {"cash_flows": [-100, 114.014], "lp_share": 0.9, "distribution_order": "capital_then_pref",
+             "pref": {"rate_annual": 0.07006}, "catch_up": {"gp_share": 1.0, "target_promote": 0.50},
+             "residual_promote": 0.50},
+            {"value.periods.1.cash_flow": 114.01, "value.periods.1.return_of_capital": 100,
+             "value.periods.1.pref": 7.01, "value.periods.1.catch_up": 7.0, "value.periods.1.residual": 0}),
 ]
 wf_cases += [
     {"name": "needs a contribution", "input": {"cash_flows": [100, 200], "lp_share": 0.9}, "expect_error": True},
@@ -309,7 +315,7 @@ wf_cases += [
     {"name": "catch-up share must exceed its target", "input": {"cash_flows": [-100, 200], "lp_share": 0.9,
      "catch_up": {"gp_share": 0.2, "target_promote": 0.2}}, "expect_error": True},
 ]
-write("equity_waterfall", wf_cases)
+write("equity_waterfall", wf_cases, version=2)
 
 # --- exchange_1031 ----------------------------------------------------------------------------
 
@@ -447,6 +453,10 @@ ex_cases += [
      "input": {"relinquished_transfer_date": "2026-09-15", "relinquished": {"sale_price": 1000000},
                "identified_properties": [{"name": "Reverse", "fair_market_value": 1000000, "received": True,
                                           "received_date": "2026-09-01"}]}, "expect_error": True},
+    {"name": "received_date without received true is rejected rather than silently ignored",
+     "input": {"relinquished_transfer_date": "2026-09-15", "relinquished": {"sale_price": 1000000},
+               "identified_properties": [{"name": "Missing Received Flag", "fair_market_value": 1000000,
+                                          "received_date": "2026-10-15"}]}, "expect_error": True},
     {"name": "return due date before the transfer", "input": {"relinquished_transfer_date": "2026-10-01",
      "tax_return_due_date": "2026-04-15", "relinquished": {"sale_price": 1000000}}, "expect_error": True},
     {"name": "invalid date", "input": {"relinquished_transfer_date": "2026-02-30",

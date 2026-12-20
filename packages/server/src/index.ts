@@ -43,7 +43,7 @@ import {
 import { RateLimiter } from "./ratelimit.ts";
 import { UsageMeter, type UsageSurface } from "./usage.ts";
 
-export { optionsFromEnv } from "./config.ts";
+export { defaultBindHost, optionsFromEnv } from "./config.ts";
 export type { Env } from "./config.ts";
 export {
   keyPrefix,
@@ -56,7 +56,7 @@ export {
 export type { ApiKey } from "./auth.ts";
 export { RateLimiter } from "./ratelimit.ts";
 export type { RateLimitDecision } from "./ratelimit.ts";
-export { UsageMeter } from "./usage.ts";
+export { MAX_TOOL_KEYS_PER_BUCKET, UsageMeter } from "./usage.ts";
 export type {
   KeyUsage,
   ToolUsage,
@@ -178,8 +178,9 @@ function methodNotAllowed(
   );
 }
 
-function cors(res: ServerResponse): void {
-  res.setHeader("access-control-allow-origin", "*");
+function cors(res: ServerResponse, allowOrigin = "*"): void {
+  res.setHeader("access-control-allow-origin", allowOrigin);
+  if (allowOrigin !== "*") res.setHeader("vary", "Origin");
   res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
   res.setHeader(
     "access-control-allow-headers",
@@ -215,6 +216,18 @@ async function readJson(req: IncomingMessage, limit: number): Promise<unknown> {
 /** A Host value: a DNS name or bracketed IPv6 literal, optional port. Nothing else is echoed. */
 const HOST_RE =
   /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/;
+
+/** Allowed Host and Origin values in unauthenticated local mode (DNS-rebinding & cross-origin guard). */
+const LOOPBACK_HOST_RE = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
+const LOOPBACK_ORIGIN_RE =
+  /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
+
+function rawSingleHeader(
+  value: string | string[] | undefined,
+): string | undefined {
+  if (value === undefined) return undefined;
+  return Array.isArray(value) ? value.join(", ") : value;
+}
 
 function firstHeader(value: string | string[] | undefined): string | undefined {
   const v = Array.isArray(value) ? value[0] : value;
@@ -289,10 +302,37 @@ interface MeteredCall {
   surface: UsageSurface;
 }
 
+const KNOWN_MCP_TOOLS = new Set<string>([
+  ...tools.map((t) => t.name),
+  "search",
+  "fetch",
+  "schema_get",
+]);
+
+const KNOWN_MCP_METHODS = new Set<string>([
+  "initialize",
+  "ping",
+  "server/discover",
+  "tools/list",
+  "tools/call",
+  "resources/list",
+  "resources/read",
+  "resources/templates/list",
+  "resources/subscribe",
+  "resources/unsubscribe",
+  "prompts/list",
+  "prompts/get",
+  "completion/complete",
+  "logging/setLevel",
+  "roots/list",
+  "sampling/createMessage",
+  "elicitation/create",
+]);
+
 /**
  * What a POST /mcp body will call, read from the JSON-RPC envelope before the MCP SDK sees it:
- * `tools/call` is metered under the tool name, other requests as `mcp:<method>`; notifications
- * (no `id`) are not metered.
+ * `tools/call` is metered under the tool name (or `tool:unknown`), other requests as
+ * `mcp:<method>` (or `mcp:unknown`); notifications (no `id`) are not metered.
  */
 function mcpCalls(body: unknown): MeteredCall[] {
   const out: MeteredCall[] = [];
@@ -308,11 +348,17 @@ function mcpCalls(body: unknown): MeteredCall[] {
       typeof params === "object" && params !== null
         ? (params as { name?: unknown }).name
         : undefined;
-    out.push({
-      tool:
-        method === "tools/call" && typeof name === "string"
+    let metered: string;
+    if (method === "tools/call") {
+      metered =
+        typeof name === "string" && KNOWN_MCP_TOOLS.has(name)
           ? name
-          : `mcp:${method}`,
+          : "tool:unknown";
+    } else {
+      metered = KNOWN_MCP_METHODS.has(method) ? `mcp:${method}` : "mcp:unknown";
+    }
+    out.push({
+      tool: metered,
       surface: "mcp",
     });
   }
@@ -369,8 +415,9 @@ export function createHandler(opts: FactLotServerOptions = {}) {
     maxDepth: INPUT_LIMITS.maxDepth + 4,
   };
 
+  const localOpenMode = !authRequired && !opts.publicUrl && !opts.hosted;
+
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    cors(res);
     securityHeaders(res);
     const startedAt = now();
     const startedTick = performance.now();
@@ -416,6 +463,34 @@ export function createHandler(opts: FactLotServerOptions = {}) {
         );
       }
     });
+
+    const rawHost = rawSingleHeader(req.headers.host);
+    const rawOrigin = rawSingleHeader(req.headers.origin);
+    if (localOpenMode) {
+      if (rawHost !== undefined && !LOOPBACK_HOST_RE.test(rawHost.trim())) {
+        send(res, 403, {
+          error: "Forbidden",
+          message:
+            "non-loopback Host header rejected in unauthenticated local mode",
+        });
+        return;
+      }
+      if (
+        rawOrigin !== undefined &&
+        !LOOPBACK_ORIGIN_RE.test(rawOrigin.trim())
+      ) {
+        send(res, 403, {
+          error: "Forbidden",
+          message:
+            "non-loopback Origin header rejected in unauthenticated local mode",
+        });
+        return;
+      }
+    }
+    cors(
+      res,
+      localOpenMode && rawOrigin !== undefined ? rawOrigin.trim() : "*",
+    );
 
     /** Bearer check with a per-IP budget for wrong tokens; false when a response was sent. */
     const authorize = (

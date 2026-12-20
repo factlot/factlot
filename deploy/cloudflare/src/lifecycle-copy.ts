@@ -16,6 +16,7 @@
 import { body } from "./email.ts";
 import { PLANS, priceText, renewalText, type Plan } from "./plans.ts";
 import { hmacSha256Hex } from "./stripe.ts";
+import { timingSafeEqualStrings } from "./timing.ts";
 
 /** The feature is dark unless LIFECYCLE_EMAILS_ENABLED is exactly "true". */
 export function lifecycleEnabled(env: {
@@ -390,8 +391,5 @@ export async function checkConsentProof(
   if (t > now + 60_000 || now - t > CONSENT_WINDOW_MS) return false;
   const expected = await consentProof(secret, sessionId, t);
   if (expected.length !== proof.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++)
-    diff |= expected.charCodeAt(i) ^ proof.charCodeAt(i);
-  return diff === 0;
+  return timingSafeEqualStrings(expected, proof);
 }

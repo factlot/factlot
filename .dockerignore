@@ -11,11 +11,14 @@ site
 registry
 scripts
 connectors
+deploy/
+review-*/
 *.md
 !packages/*/README.md
 # Never send credentials or local state into the build context.
 **/.env
 **/.env.*
+**/.dev.vars*
 **/*.pem
 **/*.key
 **/*.p12

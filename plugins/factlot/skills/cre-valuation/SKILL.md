@@ -59,6 +59,6 @@ Waterfall agreements differ: relay the conventions warning (hurdles on LP cash f
 ## Rules
 
 - Never compute these figures in-context; report the tool's values as returned.
-- Cite the formula ID from `provenance.formula` (`calc.dcf_pro_forma@2`, `calc.direct_cap@1`, `calc.equity_waterfall@1`).
+- Cite the formula ID from `provenance.formula` (`calc.dcf_pro_forma@2`, `calc.direct_cap@1`, `calc.equity_waterfall@2`).
 - Surface every entry in `warnings`, including the conventions warning.
 - If the FactLot MCP tools are unavailable, POST the same arguments to `https://api.factlot.com/v1/calc/<tool name without the calc_ prefix>`.

@@ -24,9 +24,10 @@
   </li>
   <li>
     <code>identified_properties</code> and <code>replacement</code>: identified
-    replacement properties (with optional identification and receipt dates),
-    purchase price, acquisition costs, and new debt to test boot and
-    identification rules.
+    replacement properties (with optional <code>identified_date</code>,
+    <code>received</code>, and <code>received_date</code> when
+    <code>received</code> is true), purchase price, acquisition costs, and new
+    debt to test boot and identification rules.
   </li>
 </ul>
 
@@ -34,8 +35,9 @@
 <ul>
   <li>
     Statutory 45- and 180-day deadlines are straight calendar-day counts and do
-    not shift for weekends, legal holidays, or IRS disaster-relief postponements
-    (IRC &sect;7503).
+    not shift for weekends or legal holidays (IRC &sect;7503 falls outside
+    &sect;1031(a)(3)); IRS disaster-relief postponements under IRC &sect;7508A
+    are not applied automatically.
   </li>
   <li>
     FactLot is software and does not provide tax or legal advice; verify

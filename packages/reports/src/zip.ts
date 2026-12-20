@@ -111,10 +111,21 @@ export async function zip(entries: ZipEntry[]): Promise<Uint8Array> {
   return out;
 }
 
+export const DEFAULT_MAX_ZIP_ENTRIES = 1024;
+export const DEFAULT_MAX_ZIP_BYTES = 32 * 1024 * 1024;
+
+export interface UnzipOptions {
+  maxEntries?: number;
+  maxTotalBytes?: number;
+}
+
 /** Read a ZIP written by `zip` (or any ZIP without ZIP64): entry names and inflated bytes. */
 export async function unzip(
   bytes: Uint8Array,
+  opts: UnzipOptions = {},
 ): Promise<Map<string, Uint8Array>> {
+  const maxEntries = opts.maxEntries ?? DEFAULT_MAX_ZIP_ENTRIES;
+  const maxTotalBytes = opts.maxTotalBytes ?? DEFAULT_MAX_ZIP_BYTES;
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let i = bytes.length - 22; i >= 0; i--)
@@ -124,11 +135,14 @@ export async function unzip(
     }
   if (eocd < 0) throw new Error("not a zip file");
   const count = v.getUint16(eocd + 10, true);
+  if (count > maxEntries)
+    throw new Error(`zip has too many entries (${count} > ${maxEntries})`);
   let p = v.getUint32(eocd + 16, true);
   const out = new Map<string, Uint8Array>();
   const dec = new TextDecoder();
+  let totalBytes = 0;
   for (let n = 0; n < count; n++) {
-    if (v.getUint32(p, true) !== 0x02014b50)
+    if (p < 0 || p + 46 > bytes.length || v.getUint32(p, true) !== 0x02014b50)
       throw new Error("bad central directory");
     const method = v.getUint16(p + 10, true);
     const crc = v.getUint32(p + 16, true);
@@ -137,22 +151,60 @@ export async function unzip(
     const extraLen = v.getUint16(p + 30, true);
     const commentLen = v.getUint16(p + 32, true);
     const local = v.getUint32(p + 42, true);
+    const nextP = p + 46 + nameLen + extraLen + commentLen;
+    if (nextP > bytes.length) throw new Error("bad central directory");
     const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+    if (
+      local < 0 ||
+      local + 30 > bytes.length ||
+      v.getUint32(local, true) !== 0x04034b50
+    )
+      throw new Error("bad local header");
     const lNameLen = v.getUint16(local + 26, true);
     const lExtraLen = v.getUint16(local + 28, true);
     const start = local + 30 + lNameLen + lExtraLen;
+    if (start < 0 || start + size > bytes.length)
+      throw new Error("truncated zip entry");
     const body = bytes.subarray(start, start + size);
     let data: Uint8Array;
-    if (method === 0) data = body.slice();
-    else if (method === 8) {
+    if (method === 0) {
+      totalBytes += size;
+      if (totalBytes > maxTotalBytes)
+        throw new Error("zip exceeds maximum uncompressed size");
+      data = body.slice();
+    } else if (method === 8) {
       const stream = new Blob([body as unknown as ArrayBuffer])
         .stream()
         .pipeThrough(new DecompressionStream("deflate-raw"));
-      data = new Uint8Array(await new Response(stream).arrayBuffer());
+      const reader = stream.getReader();
+      const chunks: Uint8Array[] = [];
+      let entryBytes = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+          entryBytes += value.byteLength;
+          totalBytes += value.byteLength;
+          if (totalBytes > maxTotalBytes) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error("zip exceeds maximum uncompressed size");
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      data = new Uint8Array(entryBytes);
+      let at = 0;
+      for (const c of chunks) {
+        data.set(c, at);
+        at += c.byteLength;
+      }
     } else throw new Error(`unsupported zip method ${method}`);
     if (crc32(data) !== crc) throw new Error(`crc mismatch in ${name}`);
     out.set(name, data);
-    p += 46 + nameLen + extraLen + commentLen;
+    p = nextP;
   }
   return out;
 }

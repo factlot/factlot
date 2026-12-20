@@ -1,6 +1,6 @@
 {
   "calculator": "calc.prepayment_and_defeasance",
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "yield maintenance on an interest-only loan, PV of payments at Treasury flat",
@@ -360,6 +360,22 @@
         "value.total_remaining_payments": 1200000,
         "value.prepayment_premium": 12000,
         "value.total_payoff": 1212000
+      }
+    },
+    {
+      "name": "fully amortizing 360-month loan closed-form balance has zero balloon at maturity without recurrence drift",
+      "input": {
+        "balance": 9397667.21,
+        "note_rate_annual": 0.95,
+        "remaining_term_months": 360,
+        "amortization_months": 360,
+        "prepayment": {
+          "type": "yield_maintenance",
+          "treasury_rate_annual": 0.04
+        }
+      },
+      "expect": {
+        "value.balloon_at_maturity": 0
       }
     },
     {

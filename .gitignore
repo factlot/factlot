@@ -8,5 +8,6 @@ coverage/
 .env.*
 !.env.example
 collected/
+/review-*/
 __pycache__/
 *.pyc

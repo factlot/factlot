@@ -761,11 +761,57 @@
         "value.balance_due": -36785.9,
         "warnings": [
           "Admin fee on controllable lines computed after the cap and added outside it; confirm the lease's order of operations.",
+          "Admin fee charged on utilities; many leases exclude taxes, insurance, and utilities from the fee. Set admin_fee_applies false on lines the lease excludes.",
           "gross_up.target_occupancy not given: the default 0.95 was used; confirm the occupancy the lease grosses up to (commonly 0.95 or 1.0).",
           "No variable flag on real estate taxes: not grossed up (the default is false). Set variable true on lines that vary with occupancy, such as janitorial, utilities and the management fee.",
           "No controllable flag on utilities, management fee: treated as controllable (the default is true), so they count toward the cap. Taxes, insurance and utilities are usually uncontrollable; set controllable on every line."
         ]
       }
+    },
+    {
+      "name": "admin fee on a taxes line left to default controllable true warns that the fee base includes taxes",
+      "input": {
+        "year": 2026,
+        "pro_rata_share": 0.1,
+        "expenses": [
+          {
+            "category": "Taxes",
+            "amount": 1000
+          },
+          {
+            "category": "Janitorial",
+            "amount": 500
+          }
+        ],
+        "admin_fee": {
+          "rate": 0.1
+        }
+      },
+      "expect": {
+        "value.admin_fee": 15,
+        "value.tenant_charge": 165,
+        "warnings.0": "Admin fee charged on Taxes; many leases exclude taxes, insurance, and utilities from the fee. Set admin_fee_applies false on lines the lease excludes."
+      }
+    },
+    {
+      "name": "compounding cap limit that overflows floating-point range is an input error",
+      "input": {
+        "year": 2026,
+        "pro_rata_share": 1,
+        "expenses": [
+          {
+            "category": "CAM",
+            "amount": 1000000
+          }
+        ],
+        "cap": {
+          "method": "compounding_from_base",
+          "rate": 9.99,
+          "reference_amount": 1000000000000,
+          "years_elapsed": 500
+        }
+      },
+      "expect_error": true
     }
   ]
 }

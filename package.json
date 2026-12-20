@@ -41,6 +41,9 @@
     "sync:registry": "node --experimental-strip-types scripts/registry/sync_pack.ts",
     "ops:usage": "node --experimental-strip-types scripts/ops/usage.mjs",
     "ops:funnel": "node --experimental-strip-types scripts/ops/funnel.mjs",
+    "ops:security-probe": "node scripts/ops/security-probe.mjs",
+    "security:secrets": "node scripts/ops/secret-scan.mjs",
+    "security:check": "node scripts/ops/secret-scan.mjs && npm run typecheck && node --experimental-strip-types --conditions=factlot-source --import ./scripts/test/workers-stub.mjs --test scripts/ops/security-invariants.test.ts scripts/ops/security-probe.test.ts packages/reports/src/security.test.ts packages/tools/src/security.test.ts packages/server/src/security.test.ts deploy/cloudflare/src/security.test.ts",
     "test:hosted": "node --experimental-strip-types scripts/e2e/hosted.ts",
     "test:connectors:live": "node --experimental-strip-types --conditions=factlot-source scripts/conformance/live.ts"
   },

@@ -1896,6 +1896,345 @@
         "warnings": [],
         "ner": null
       }
+    },
+    {
+      "name": "99-year ground lease implied from dates derives NER cleanly",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "discount_rate_annual": 0.06,
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "new",
+            "property_type": "land",
+            "area_sf": 50000,
+            "area_basis": "gross",
+            "commencement_date": "2026-01-01",
+            "expiration_date": "2124-12-31",
+            "starting_rent_psf_yr": 12,
+            "escalation": {
+              "type": "none"
+            },
+            "free_rent_months": 0,
+            "ti_allowance_psf": 9.9,
+            "expense_basis": "ground",
+            "confirming_party": "landlord_broker",
+            "verification": "party_confirmed",
+            "state": "TX"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "reported",
+            "sources": [
+              {
+                "document_id": "firm:ground-lease-99"
+              }
+            ]
+          },
+          "rights": {
+            "ai_use": "permitted",
+            "redistribution": "attribution_required"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "issues": [],
+        "warnings": [],
+        "ner.formula": "calc.net_effective_rent@1",
+        "ner.fact.value": {
+          "net_effective_rent_psf": 11.9,
+          "discounted_net_effective_rent_psf": 11.4074,
+          "effective_rent_psf": 12,
+          "discount_rate_annual": 0.06,
+          "term_months": 1188,
+          "expense_basis": "ground"
+        }
+      }
+    },
+    {
+      "name": "implied term shorter than 1 month without term_months is invalid",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "profile": "observed",
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "holdover",
+            "area_sf": 5000,
+            "commencement_date": "2026-02-01",
+            "expiration_date": "2026-02-14",
+            "current_rent_psf_yr": 36,
+            "confirming_party": "landlord",
+            "verification": "party_confirmed"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "reported",
+            "sources": [
+              {
+                "document_id": "firm:holdover-1"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "issues": [
+          {
+            "path": "value.expiration_date",
+            "message": "commencement_date to expiration_date is shorter than 1 month; give term_months 1 if a full month's rent applies"
+          }
+        ],
+        "warnings": [],
+        "ner": null
+      }
+    },
+    {
+      "name": "implied term above 1200 months without term_months is invalid",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "profile": "observed",
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "new",
+            "property_type": "land",
+            "area_sf": 50000,
+            "commencement_date": "2026-01-01",
+            "expiration_date": "2130-12-31",
+            "current_rent_psf_yr": 12,
+            "expense_basis": "ground",
+            "confirming_party": "public_record",
+            "verification": "public_record"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "public_record",
+            "sources": [
+              {
+                "document_id": "firm:long-ground-1"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "issues": [
+          {
+            "path": "value.expiration_date",
+            "message": "commencement_date to expiration_date implies 1260 months (at most 1200)"
+          }
+        ],
+        "warnings": [],
+        "ner": null
+      }
+    },
+    {
+      "name": "negative fixed_psf step-down driving rent below zero reports a value issue instead of throwing",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "amendment",
+            "property_type": "office",
+            "area_sf": 10000,
+            "commencement_date": "2026-01-01",
+            "term_months": 60,
+            "starting_rent_psf_yr": 10,
+            "escalation": {
+              "type": "fixed_psf",
+              "amount": -5,
+              "every_months": 12
+            },
+            "free_rent_months": 0,
+            "ti_allowance_psf": 0,
+            "expense_basis": "full_service",
+            "confirming_party": "landlord_broker",
+            "verification": "party_confirmed"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "reported",
+            "sources": [
+              {
+                "document_id": "firm:deal-stepdown"
+              }
+            ]
+          },
+          "rights": {
+            "ai_use": "permitted",
+            "redistribution": "attribution_required"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "issues": [
+          {
+            "path": "value.escalation.amount",
+            "message": "base rent becomes negative in month 37"
+          }
+        ],
+        "warnings": [],
+        "ner": null
+      }
+    },
+    {
+      "name": "compounding escalation overflowing float range reports a value issue instead of throwing",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "new",
+            "property_type": "office",
+            "area_sf": 10000,
+            "commencement_date": "2026-01-01",
+            "term_months": 1200,
+            "starting_rent_psf_yr": 40,
+            "escalation": {
+              "type": "percent",
+              "rate": 0.99,
+              "every_months": 1
+            },
+            "free_rent_months": 0,
+            "ti_allowance_psf": 0,
+            "expense_basis": "full_service",
+            "confirming_party": "landlord_broker",
+            "verification": "party_confirmed"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "reported",
+            "sources": [
+              {
+                "document_id": "firm:deal-overflow"
+              }
+            ]
+          },
+          "rights": {
+            "ai_use": "permitted",
+            "redistribution": "attribution_required"
+          }
+        }
+      },
+      "expect": {
+        "valid": false,
+        "issues": [
+          {
+            "path": "value.escalation.rate",
+            "message": "escalated rent overflows floating-point range in month 1014"
+          }
+        ],
+        "warnings": [],
+        "ner": null
+      }
+    },
+    {
+      "name": "free rent equal to implied term with zero concessions warns that NER is 0",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "new",
+            "property_type": "office",
+            "area_sf": 10000,
+            "commencement_date": "2026-01-01",
+            "expiration_date": "2026-12-31",
+            "starting_rent_psf_yr": 40,
+            "escalation": {
+              "type": "none"
+            },
+            "free_rent_months": 12,
+            "ti_allowance_psf": 0,
+            "expense_basis": "full_service",
+            "confirming_party": "landlord_broker",
+            "verification": "party_confirmed"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "reported",
+            "sources": [
+              {
+                "document_id": "firm:deal-free12"
+              }
+            ]
+          },
+          "rights": {
+            "ai_use": "permitted",
+            "redistribution": "attribution_required"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "issues": [],
+        "warnings": [
+          "free_rent_months equals the implied term: no base rent is ever payable, so the NER is 0"
+        ],
+        "ner.fact.value": {
+          "net_effective_rent_psf": 0,
+          "discounted_net_effective_rent_psf": 0,
+          "effective_rent_psf": 0,
+          "discount_rate_annual": 0.08,
+          "term_months": 12,
+          "expense_basis": "full_service"
+        }
+      }
+    },
+    {
+      "name": "observed current_rent_psf_yr outside 1 to 500 warns on unit slip",
+      "tool": "lease_comp_validate",
+      "arguments": {
+        "profile": "observed",
+        "fact": {
+          "subject": "fl:lease:01jbx3k8q2v7m9c4t6w8y0a2b4",
+          "predicate": "lease.comp",
+          "value": {
+            "comp_type": "renewal",
+            "property_type": "office",
+            "area_sf": 10000,
+            "commencement_date": "2026-01-01",
+            "term_months": 60,
+            "current_rent_psf_yr": 0.5,
+            "expense_basis": "full_service",
+            "confirming_party": "public_record",
+            "verification": "public_record"
+          },
+          "as_of": "2026-10-01",
+          "provenance": {
+            "method": "public_record",
+            "sources": [
+              {
+                "document_id": "firm:obs-low"
+              }
+            ]
+          },
+          "rights": {
+            "ai_use": "permitted",
+            "redistribution": "permitted"
+          }
+        }
+      },
+      "expect": {
+        "valid": true,
+        "issues": [],
+        "warnings": [
+          "current_rent_psf_yr 0.5 is outside the usual 1 to 500 USD per SF per year: check it is annual, not monthly"
+        ],
+        "ner": null
+      }
     }
   ]
 }

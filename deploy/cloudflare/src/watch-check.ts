@@ -47,6 +47,7 @@ import type { DurableObjectNamespaceLike } from "./limiter.ts";
 import { WATCH_LIMITS, watchEnabled, type PlanId } from "./plans.ts";
 import { sign } from "./recovery.ts";
 import { REGISTRY_RUN_URL, withholdFacts } from "./registry.ts";
+import { timingSafeEqualStrings } from "./timing.ts";
 import type { Env, Fetcher, WatchService } from "./types.ts";
 import { forgetWatch } from "./watch-forget.ts";
 import {
@@ -448,10 +449,7 @@ async function linkId(
   const m = /^([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!m) return undefined;
   const expected = await sign(secret, m[1]!, purpose);
-  let diff = 0;
-  for (let i = 0; i < expected.length; i++)
-    diff |= expected.charCodeAt(i) ^ m[2]!.charCodeAt(i);
-  return diff === 0 ? m[1] : undefined;
+  return (await timingSafeEqualStrings(expected, m[2]!)) ? m[1] : undefined;
 }
 
 /** The stop link's token for an alert id: `<id>.<HMAC>`. */

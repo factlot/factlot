@@ -45,7 +45,7 @@ export type { ResourceContext, ResourceData } from "./resources.ts";
 export { RESOURCE_DATA } from "./resource-data.ts";
 
 export const SERVER_NAME = "factlot";
-export const SERVER_VERSION = "0.6.0";
+export const SERVER_VERSION = "0.7.0";
 
 /** The Texas unequal-appraisal recipe, in order, for agents that see the whole tool list at once. */
 export const TX_PACKET_INSTRUCTIONS = [

@@ -22,7 +22,7 @@ import {
   type RGB,
 } from "pdf-lib";
 
-import { stripControls } from "./format.ts";
+import { escapePdfString, safePdfUri, stripControls } from "./format.ts";
 import { ReportInputError } from "./validate.ts";
 
 const PAGE_W = 612; // US Letter, portrait; a landscape page swaps the two
@@ -39,7 +39,6 @@ export const WIDE_TABLE_COLUMNS = 10;
 const NUMERIC = /^[-+(]?-?\$?-?[\d,]*\.?\d+(?:%|x|\/SF|\))?$/;
 /** Characters after which a long word may break (identifiers, URLs, paths). */
 const BREAK_AFTER = /(?<=[_\-/.:;,?&=#@|])/;
-const URL = /^https?:\/\/\S+$/;
 /** An ISO date, kept on one line. */
 const DATE = /^\d{4}-\d{2}-\d{2}[,;.)]?$/;
 
@@ -644,8 +643,7 @@ export class PdfWriter {
       lines.forEach((ls, i) => {
         const align = columns[i]!.align ?? "left";
         const room = widths[i]! - 2 * pad;
-        const uri =
-          raw && URL.test((raw[i] ?? "").trim()) ? raw[i]!.trim() : "";
+        const uri = raw ? safePdfUri(raw[i] ?? "") : "";
         ls.forEach((line, k) => {
           let csz = sz;
           let w = this.width(line, csz, font);
@@ -805,7 +803,9 @@ export class PdfWriter {
       p.ops = [];
       if (p.links.length) {
         const annots = ctx.obj([]) as PDFArray;
-        for (const l of p.links)
+        for (const l of p.links) {
+          const safe = safePdfUri(l.uri);
+          if (!safe) continue;
           annots.push(
             ctx.register(
               ctx.obj({
@@ -816,12 +816,13 @@ export class PdfWriter {
                 A: {
                   Type: "Action",
                   S: "URI",
-                  URI: PDFString.of(l.uri),
+                  URI: PDFString.of(escapePdfString(safe)),
                 },
               }),
             ),
           );
-        p.page.node.set(PDFName.of("Annots"), annots);
+        }
+        if (annots.size() > 0) p.page.node.set(PDFName.of("Annots"), annots);
       }
     }
     const m = this.meta;

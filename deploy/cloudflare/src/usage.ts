@@ -32,6 +32,8 @@
  *
  * Counting never throws and never changes a response.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import type { Env } from "./types.ts";
 import {
   newSketch,
@@ -44,6 +46,8 @@ export const USAGE_KEY_PREFIX = "usage:v1:";
 export const USAGE_TTL_SECONDS = 40 * 24 * 60 * 60;
 export const FLUSH_MS = 30_000;
 export const MAX_KEYS = 1200;
+/** Separate cap for unauthenticated web_* telemetry counters so they cannot evict API/billing keys into overflow. */
+export const MAX_WEB_KEYS = 300;
 
 export type EventName =
   | "req"
@@ -220,8 +224,10 @@ export function statusClass(status: number): string {
 interface DayState {
   day: string;
   counters: Map<string, number>;
+  webKeys: number;
   callers: Map<string, Uint8Array>;
   dirty: boolean;
+  kv?: Env["KEYS"];
 }
 
 interface Runtime {
@@ -234,6 +240,10 @@ const runtime: Runtime = {
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 };
+
+const waitUntilStore = new AsyncLocalStorage<{
+  waitUntil: ((p: Promise<unknown>) => void) | undefined;
+}>();
 
 let isolateId: string | undefined;
 let state: DayState | undefined;
@@ -259,17 +269,31 @@ export function resetUsageForTests(over: Partial<Runtime> = {}): void {
   runtime.waitUntil = over.waitUntil;
 }
 
-/** The request's waitUntil, kept so a flush can run after the response. */
+/** The request's waitUntil, kept so a flush can run after the response (standalone/tests). */
 export function setUsageWaitUntil(
   waitUntil: ((p: Promise<unknown>) => void) | undefined,
 ): void {
   if (waitUntil) runtime.waitUntil = waitUntil;
 }
 
+/** Run `fn` with the current request's `waitUntil` isolated in AsyncLocalStorage. */
+export function runWithUsageWaitUntil<T>(
+  waitUntil: ((p: Promise<unknown>) => void) | undefined,
+  fn: () => T,
+): T {
+  return waitUntilStore.run({ waitUntil }, fn);
+}
+
 function current(): DayState {
   const day = dayOf(runtime.now());
   if (!state || state.day !== day) {
-    state = { day, counters: new Map(), callers: new Map(), dirty: false };
+    state = {
+      day,
+      counters: new Map(),
+      webKeys: 0,
+      callers: new Map(),
+      dirty: false,
+    };
     lastFlush = 0;
   }
   return state;
@@ -294,20 +318,33 @@ function counterKey(name: string, dims: string[]): string {
 }
 
 function bump(s: DayState, key: string, n: number): void {
-  const k =
-    s.counters.has(key) || s.counters.size < MAX_KEYS ? key : "overflow";
+  let k: string;
+  if (s.counters.has(key)) {
+    k = key;
+  } else if (key.startsWith("web_")) {
+    if (s.webKeys < MAX_WEB_KEYS && s.counters.size < MAX_KEYS) {
+      k = key;
+      s.webKeys += 1;
+    } else {
+      k = "web_overflow";
+      if (!s.counters.has(k)) s.webKeys += 1;
+    }
+  } else {
+    k = s.counters.size < MAX_KEYS ? key : "overflow";
+  }
   s.counters.set(k, (s.counters.get(k) ?? 0) + n);
   s.dirty = true;
 }
 
 // ---- Writing -------------------------------------------------------------------------------
 
-async function flush(env: Env, s: DayState): Promise<void> {
-  if (!s.dirty) return;
+async function flush(s: DayState): Promise<void> {
+  const kv = s.kv;
+  if (!s.dirty || !kv) return;
   s.dirty = false;
   lastFlush = runtime.now();
   try {
-    await env.KEYS.put(
+    await kv.put(
       `${USAGE_KEY_PREFIX}${s.day}:${isolate()}`,
       JSON.stringify(snapshot(s)),
       { expirationTtl: USAGE_TTL_SECONDS },
@@ -319,22 +356,26 @@ async function flush(env: Env, s: DayState): Promise<void> {
 }
 
 function track(p: Promise<unknown>): void {
-  if (runtime.waitUntil) {
+  const safe = p.catch(() => {});
+  const scoped = waitUntilStore.getStore();
+  const wu = scoped !== undefined ? scoped.waitUntil : runtime.waitUntil;
+  if (wu) {
     try {
-      runtime.waitUntil(p);
+      wu(safe);
       return;
     } catch {
-      // a finished request's context: let the promise run on its own
+      // a finished request's context: safe promise handles any rejection
     }
   }
-  void p;
+  void safe;
 }
 
 /** Writes now when FLUSH_MS has passed since the last write, otherwise once, later. */
 function schedule(env: Env, s: DayState): void {
+  s.kv = env.KEYS;
   const wait = FLUSH_MS - (runtime.now() - lastFlush);
   if (wait <= 0) {
-    track(flush(env, s));
+    track(flush(s));
     return;
   }
   if (timerSet) return;
@@ -342,7 +383,7 @@ function schedule(env: Env, s: DayState): void {
   track(
     runtime.sleep(Math.min(wait, FLUSH_MS)).then(async () => {
       timerSet = false;
-      await flush(env, s);
+      await flush(s);
     }),
   );
 }

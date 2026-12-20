@@ -23,7 +23,7 @@ import {
   type RGB,
 } from "pdf-lib";
 
-import { stripControls } from "./format.ts";
+import { escapePdfString, safePdfUri, stripControls } from "./format.ts";
 import { MAX_PDF_LINES, REPLACE, capText } from "./pdf.ts";
 import { ReportInputError } from "./validate.ts";
 
@@ -45,7 +45,6 @@ const BOTTOM = MB + 16;
 const NUMERIC = /^[-+(]?-?\$?-?[\d,]*\.?\d+(?:%|x|\/SF|\))?$/;
 /** Characters after which a long word may break (identifiers, URLs, paths). */
 const BREAK_AFTER = /(?<=[_\-/.:;,?&=#@|])/;
-const URL_CELL = /^https?:\/\/\S+$/;
 /** An ISO date or a long date's pieces, kept on one line. */
 const DATE_WORD = /^\d{4}-\d{2}-\d{2}[,;.)]?$/;
 /** Smallest text a table shrinks to so its numbers fit their columns. */
@@ -1181,7 +1180,7 @@ export class InstitutionalWriter {
         const sz = t.sizeOf(i);
         const font = t.fontOf(i, isBold);
         const room = widths[i]! - 2 * padX;
-        const uri = URL_CELL.test((raw[i] ?? "").trim()) ? raw[i]!.trim() : "";
+        const uri = safePdfUri(raw[i] ?? "");
         ls.forEach((l, k) => {
           let csz = sz;
           let w = this.width(l, csz, font);
@@ -1315,7 +1314,9 @@ export class InstitutionalWriter {
       p.ops = [];
       if (p.links.length) {
         const annots = ctx.obj([]) as PDFArray;
-        for (const l of p.links)
+        for (const l of p.links) {
+          const safe = safePdfUri(l.uri);
+          if (!safe) continue;
           annots.push(
             ctx.register(
               ctx.obj({
@@ -1323,11 +1324,16 @@ export class InstitutionalWriter {
                 Subtype: "Link",
                 Rect: l.rect.map((x) => Math.round(x * 100) / 100),
                 Border: [0, 0, 0],
-                A: { Type: "Action", S: "URI", URI: PDFString.of(l.uri) },
+                A: {
+                  Type: "Action",
+                  S: "URI",
+                  URI: PDFString.of(escapePdfString(safe)),
+                },
               }),
             ),
           );
-        p.page.node.set(PDFName.of("Annots"), annots);
+        }
+        if (annots.size() > 0) p.page.node.set(PDFName.of("Annots"), annots);
       }
     }
     this.doc.setTitle(this.clean(m.title), { showInWindowTitleBar: true });

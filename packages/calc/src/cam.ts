@@ -418,6 +418,11 @@ export function camReconciliation(
               `${fmtMoney(ref)} × (1 + ${fmtNum(rate)} × ${years})`,
             ]
           : [ref * (1 + rate), `${fmtMoney(ref)} × (1 + ${fmtNum(rate)})`];
+    if (!Number.isFinite(limit))
+      throw new CalcInputError(
+        "invalid input: cap: cap limit overflows floating-point range",
+        [{ path: "cap", message: "cap limit overflows floating-point range" }],
+      );
     capLimit = t.step(`Cap limit (${method})`, round(limit, 2), formula, "USD");
     if (prorated)
       capLimit = t.step(
@@ -542,6 +547,17 @@ export function camReconciliation(
       t.warn(
         "Admin fee base includes uncontrollable lines; many leases exclude taxes, insurance, and utilities from the fee. Set admin_fee_applies false on lines the lease excludes.",
       );
+    else {
+      const onTaxInsUtil = adjusted.filter(
+        (e) =>
+          e.admin_fee_applies &&
+          /\btax(?:es)?\b|insur|utilit/i.test(e.category),
+      );
+      if (onTaxInsUtil.length)
+        t.warn(
+          `Admin fee charged on ${onTaxInsUtil.map((e) => e.category).join(", ")}; many leases exclude taxes, insurance, and utilities from the fee. Set admin_fee_applies false on lines the lease excludes.`,
+        );
+    }
   }
   for (const w of camDefaultWarnings(
     raw,

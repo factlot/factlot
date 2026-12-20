@@ -7,7 +7,7 @@
  * every shared comp carries a derived NER with its formula ID. python/src/factlot/comps.py is the
  * same code in Python; spec/vectors/lease_comps.json pins both.
  */
-import { netEffectiveRent } from "@factlot/calc";
+import { CalcInputError, netEffectiveRent, powInt } from "@factlot/calc";
 import type { NetEffectiveRentInput } from "@factlot/calc";
 import { LeaseComp } from "@factlot/schema";
 import { z } from "zod";
@@ -134,6 +134,17 @@ export function leaseCompValueIssues(value: unknown): Issue[] {
             path: "term_months",
             message: `term_months ${termGiven} does not match commencement_date to expiration_date (about ${implied} months)`,
           });
+      } else if (implied < 1) {
+        out.push({
+          path: "expiration_date",
+          message:
+            "commencement_date to expiration_date is shorter than 1 month; give term_months 1 if a full month's rent applies",
+        });
+      } else if (implied > 1200) {
+        out.push({
+          path: "expiration_date",
+          message: `commencement_date to expiration_date implies ${implied} months (at most 1200)`,
+        });
       } else {
         term = implied;
       }
@@ -164,6 +175,59 @@ export function leaseCompValueIssues(value: unknown): Issue[] {
       message:
         "an escalation of type fixed_psf needs amount (USD per SF per year)",
     });
+  const validTerm =
+    term !== undefined && Number.isInteger(term) && term >= 1 && term <= 1200
+      ? term
+      : undefined;
+  const startRent =
+    isNum(v.starting_rent_psf_yr) && v.starting_rent_psf_yr >= 0
+      ? v.starting_rent_psf_yr
+      : undefined;
+  const areaSf = isNum(v.area_sf) && v.area_sf > 0 ? v.area_sf : 1;
+  const every =
+    esc &&
+    isNum(esc.every_months) &&
+    Number.isInteger(esc.every_months) &&
+    esc.every_months > 0
+      ? esc.every_months
+      : 12;
+  if (validTerm !== undefined && startRent !== undefined && esc !== undefined) {
+    if (esc.type === "fixed_psf" && isNum(esc.amount)) {
+      for (let k = 0, m = 1; m <= validTerm; k++, m += every) {
+        const rate = startRent + esc.amount * k;
+        if (!Number.isFinite(rate) || !Number.isFinite((rate * areaSf) / 12)) {
+          out.push({
+            path: "escalation.amount",
+            message: `escalated rent overflows floating-point range in month ${m}`,
+          });
+          break;
+        }
+        if (rate < 0) {
+          out.push({
+            path: "escalation.amount",
+            message: `base rent becomes negative in month ${m}`,
+          });
+          break;
+        }
+      }
+    } else if (
+      esc.type === "percent" &&
+      isNum(esc.rate) &&
+      esc.rate > -1 &&
+      esc.rate < 10
+    ) {
+      for (let k = 0, m = 1; m <= validTerm; k++, m += every) {
+        const rate = startRent * powInt(1 + esc.rate, k);
+        if (!Number.isFinite(rate) || !Number.isFinite((rate * areaSf) / 12)) {
+          out.push({
+            path: "escalation.rate",
+            message: `escalated rent overflows floating-point range in month ${m}`,
+          });
+          break;
+        }
+      }
+    }
+  }
   const free = isNum(v.free_rent_months) ? v.free_rent_months : undefined;
   if (free !== undefined && term !== undefined && free > term)
     out.push({
@@ -306,17 +370,52 @@ export function validateLeaseComp(
       `starting_rent_psf_yr ${v.starting_rent_psf_yr} is outside the usual 1 to 500 USD per SF per year: check it is annual, not monthly`,
     );
   if (
-    isNum(v.free_rent_months) &&
-    isNum(v.term_months) &&
-    v.free_rent_months === v.term_months
+    isNum(v.current_rent_psf_yr) &&
+    (v.current_rent_psf_yr > 500 ||
+      (v.current_rent_psf_yr > 0 && v.current_rent_psf_yr < 1))
   )
     warnings.push(
-      "free_rent_months equals term_months: no base rent is ever payable, so the NER is negative",
+      `current_rent_psf_yr ${v.current_rent_psf_yr} is outside the usual 1 to 500 USD per SF per year: check it is annual, not monthly`,
     );
+  let resolvedTerm: number | undefined;
+  if (
+    isNum(v.term_months) &&
+    Number.isInteger(v.term_months) &&
+    v.term_months >= 1 &&
+    v.term_months <= 1200
+  ) {
+    resolvedTerm = v.term_months;
+  } else if (
+    isDate(v.commencement_date) &&
+    isDate(v.expiration_date) &&
+    dayNumber(v.expiration_date) > dayNumber(v.commencement_date)
+  ) {
+    const imp = impliedTermMonths(v.commencement_date, v.expiration_date);
+    if (imp >= 1 && imp <= 1200) resolvedTerm = imp;
+  }
+  if (
+    isNum(v.free_rent_months) &&
+    resolvedTerm !== undefined &&
+    v.free_rent_months === resolvedTerm
+  ) {
+    const termLabel = isNum(v.term_months) ? "term_months" : "the implied term";
+    const hasCosts =
+      numberOr0(v.ti_allowance_psf) > 0 ||
+      numberOr0(v.leasing_commissions_usd) > 0 ||
+      numberOr0(v.other_concessions_usd) > 0;
+    const nerNote = !has("starting_rent_psf_yr")
+      ? ""
+      : hasCosts
+        ? ", so the NER is negative"
+        : ", so the NER is 0";
+    warnings.push(
+      `free_rent_months equals ${termLabel}: no base rent is ever payable${nerNote}`,
+    );
+  }
   if (isNum(v.area_sf) && v.area_sf > 5_000_000)
     warnings.push(`area_sf ${v.area_sf} is above 5,000,000: check the unit`);
 
-  const valid = issues.length === 0;
+  let valid = issues.length === 0;
   let ner: Json | null = null;
   let nerReason: string | undefined;
   if (valid && !has("starting_rent_psf_yr")) {
@@ -329,44 +428,65 @@ export function validateLeaseComp(
           v.commencement_date as string,
           v.expiration_date as string,
         );
-    const result = netEffectiveRent({
-      schedule: nerSchedule(v, term) as NetEffectiveRentInput["schedule"],
-      ti_allowance_psf: numberOr0(v.ti_allowance_psf),
-      leasing_commissions: numberOr0(v.leasing_commissions_usd),
-      other_concessions: numberOr0(v.other_concessions_usd),
-      discount_rate_annual,
-    });
-    const formula = `${result.formula.id}@${result.formula.version}`;
-    warnings.push(...result.warnings);
-    if (v.free_rent_applies_to === "gross_rent")
-      warnings.push(
-        "free rent applies to gross rent, but the NER abates base rent only: the NER is higher than the tenant's true saving",
-      );
-    const nerValue: Json = {
-      net_effective_rent_psf: result.value.net_effective_rent_psf,
-      discounted_net_effective_rent_psf:
-        result.value.discounted_net_effective_rent_psf,
-      effective_rent_psf: result.value.effective_rent_psf,
-      discount_rate_annual,
-      term_months: term,
-      expense_basis: v.expense_basis ?? "unknown",
-    };
-    const nerFact: Json = {
-      subject: fact.subject,
-      predicate: "lease.net_effective_rent",
-      value: nerValue,
-      unit: "USD/sf/yr",
-      as_of: fact.as_of,
-      provenance: {
-        method: "computed",
-        sources: [],
-        formula,
-        producer,
-        ...(typeof fact.id === "string" ? { inputs: [fact.id] } : {}),
-      },
-      ...(rights ? { rights } : {}),
-    };
-    ner = { formula, fact: nerFact };
+    try {
+      const result = netEffectiveRent({
+        schedule: nerSchedule(v, term) as NetEffectiveRentInput["schedule"],
+        ti_allowance_psf: numberOr0(v.ti_allowance_psf),
+        leasing_commissions: numberOr0(v.leasing_commissions_usd),
+        other_concessions: numberOr0(v.other_concessions_usd),
+        discount_rate_annual,
+      });
+      const formula = `${result.formula.id}@${result.formula.version}`;
+      warnings.push(...result.warnings);
+      if (v.free_rent_applies_to === "gross_rent")
+        warnings.push(
+          "free rent applies to gross rent, but the NER abates base rent only: the NER is higher than the tenant's true saving",
+        );
+      const nerValue: Json = {
+        net_effective_rent_psf: result.value.net_effective_rent_psf,
+        discounted_net_effective_rent_psf:
+          result.value.discounted_net_effective_rent_psf,
+        effective_rent_psf: result.value.effective_rent_psf,
+        discount_rate_annual,
+        term_months: term,
+        expense_basis: v.expense_basis ?? "unknown",
+      };
+      const nerFact: Json = {
+        subject: fact.subject,
+        predicate: "lease.net_effective_rent",
+        value: nerValue,
+        unit: "USD/sf/yr",
+        as_of: fact.as_of,
+        provenance: {
+          method: "computed",
+          sources: [],
+          formula,
+          producer,
+          ...(typeof fact.id === "string" ? { inputs: [fact.id] } : {}),
+        },
+        ...(rights ? { rights } : {}),
+      };
+      ner = { formula, fact: nerFact };
+    } catch (err) {
+      if (err instanceof CalcInputError) {
+        if (err.issues.length > 0) {
+          for (const ci of err.issues) {
+            const p = ci.path.startsWith("schedule.")
+              ? `value.${ci.path.slice("schedule.".length)}`
+              : ci.path
+                ? `value.${ci.path}`
+                : "value";
+            issues.push({ path: p, message: ci.message });
+          }
+        } else {
+          issues.push({ path: "value", message: err.message });
+        }
+        valid = false;
+        warnings.length = 0;
+      } else {
+        throw err;
+      }
+    }
   }
   return {
     valid,

@@ -49,7 +49,7 @@ The AI-use and redistribution rights are the fact's own `rights` (`ai_use`, `red
 ## `lease_comp_validate`
 
 One tool (MCP, REST `/v1/comps/validate`, every provider format, and `factlot.run_tool` in
-Python), the same answers in both languages (`spec/vectors/lease_comps.json`, 32 cases, and 300 more
+Python), the same answers in both languages (`spec/vectors/lease_comps.json`, 39 cases, and 300 more
 in the differential test):
 
 1. the fact goes through `fact_validate` (schema, citation, rights, date order);

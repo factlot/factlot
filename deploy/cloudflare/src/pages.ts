@@ -116,6 +116,7 @@ ${scripts ? `<script nonce="${nonce}">${scripts}</script>` : ""}
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
       "x-frame-options": "DENY",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
       "content-security-policy": csp,
     },
   });

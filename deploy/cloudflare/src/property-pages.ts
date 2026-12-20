@@ -225,6 +225,7 @@ function text(
     headers: {
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "no-store",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
       ...headers,
     },
   });
@@ -257,6 +258,7 @@ function htmlResponse(status: number, html: string): Response {
       "referrer-policy": "strict-origin-when-cross-origin",
       "x-content-type-options": "nosniff",
       "x-frame-options": "DENY",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
     },
   });
 }
@@ -268,6 +270,7 @@ function xmlResponse(xml: string): Response {
       "content-type": "application/xml; charset=utf-8",
       "cache-control": CACHE_OK,
       "x-content-type-options": "nosniff",
+      "strict-transport-security": "max-age=31536000; includeSubDomains",
     },
   });
 }
@@ -291,6 +294,10 @@ async function robots(
   const headers = new Headers(res.headers);
   headers.delete("content-length");
   headers.set("content-type", "text/plain; charset=utf-8");
+  headers.set(
+    "strict-transport-security",
+    "max-age=31536000; includeSubDomains",
+  );
   return bodyless(
     request.method === "HEAD",
     new Response(out, { status: 200, headers }),

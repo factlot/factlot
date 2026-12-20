@@ -165,6 +165,12 @@ def _build_months(s: dict[str, Any], t: Trace | None = None) -> list[dict[str, A
     months = []
     for m in range(1, s["term_months"] + 1):
         rate = rate_for(m)
+        if not math.isfinite(rate) or not math.isfinite((rate * s["area_sf"]) / 12):
+            err_path = "escalation.rate" if esc["type"] == "percent" else "escalation.amount"
+            raise CalcInputError(
+                f"invalid input: {err_path}: escalated rent overflows floating-point range in month {m}",
+                [{"path": err_path, "message": f"escalated rent overflows floating-point range in month {m}"}],
+            )
         if rate < 0:
             per = _unit_labels(s["unit"])[1]
             raise CalcInputError(
@@ -871,6 +877,8 @@ def cam_reconciliation(raw: Any) -> Result:
             limit, formula = ref * (1 + rate * years), f"{fmt_money(ref)} × (1 + {fmt_num(rate)} × {years})"
         else:
             limit, formula = ref * (1 + rate), f"{fmt_money(ref)} × (1 + {fmt_num(rate)})"
+        if not math.isfinite(limit):
+            fail("cap", "cap limit overflows floating-point range")
         cap_limit = t.step(f"Cap limit ({method})", round_(limit, 2), formula, "USD")
         if prorated:
             cap_limit = t.step("Cap limit prorated for occupancy", round_(cap_limit * f, 2),
@@ -929,6 +937,15 @@ def cam_reconciliation(raw: Any) -> Result:
         if any(not e["controllable"] and e["admin_fee_applies"] for e in adjusted):
             t.warn("Admin fee base includes uncontrollable lines; many leases exclude taxes, insurance, and utilities "
                    "from the fee. Set admin_fee_applies false on lines the lease excludes.")
+        else:
+            on_tax_ins_util = [
+                e["category"]
+                for e in adjusted
+                if e["admin_fee_applies"] and re.search(r"\btax(?:es)?\b|insur|utilit", e["category"], re.IGNORECASE)
+            ]
+            if on_tax_ins_util:
+                t.warn(f"Admin fee charged on {', '.join(on_tax_ins_util)}; many leases exclude taxes, insurance, and "
+                       "utilities from the fee. Set admin_fee_applies false on lines the lease excludes.")
     for w in _cam_default_warnings(d, expenses, cap is not None, factor):
         t.warn(w)
     charge = t.step("Tenant CAM charge", round_(max(0, capped + fee_outside + unctrl_share + fee_unctrl - deduction), 2),
@@ -1902,12 +1919,8 @@ def prepayment_and_defeasance(raw: Any) -> Result:
     pmt = t.step("Monthly payment", round_(payment, 2),
                  f"interest-only: {fmt_money(B)} × {fmt_pct(note_rate, 4)} ÷ 12" if A == 0
                  else f"{fmt_money(B)} × i ÷ (1 − (1 + i)^−{A}), i = {fmt_pct(note_rate, 4)} ÷ 12", "USD")
-    openings = []
-    bal = B
-    for _k in range(1, n + 1):
-        openings.append(bal)
-        bal = bal + bal * i - payment
-    balloon_raw = max(0, bal)
+    openings = [B if A == 0 else B * remaining_balance_factor(i, A, k - 1) for k in range(1, n + 1)]
+    balloon_raw = B if A == 0 else B * remaining_balance_factor(i, A, n)
     balloon = t.step("Balloon at maturity", round_(balloon_raw, 2), f"scheduled balance after {n} payments", "USD")
     pays = [payment + balloon_raw if idx == n - 1 else payment for idx in range(n)]
     total_pay = 0.0
@@ -1993,7 +2006,7 @@ def prepayment_and_defeasance(raw: Any) -> Result:
                     f"{fmt_money(B)} balance + {fmt_money(premium)} premium + {fmt_money(accrued)} accrued interest", "USD")
     ratio = t.step("Effective cost", round_(premium / B, 6),
                    f"{fmt_money(premium)} ÷ {fmt_money(B)} = {fmt_pct(premium / B, 3)} of balance")
-    return t.result("calc.prepayment_and_defeasance", 2, {
+    return t.result("calc.prepayment_and_defeasance", 3, {
         "prepayment_type": kind,
         "monthly_payment": pmt,
         "balloon_at_maturity": balloon,
@@ -2219,12 +2232,6 @@ def compare_proposals(raw: Any) -> Result:
         sched = _schedule_input(pd["schedule"], join(p, "schedule"))
         usf = number(pd, "usable_sf", p, optional=True, gt=0)
         load = number(pd, "load_factor", p, optional=True, ge=1, le=3)
-        if usf is not None and load is not None:
-            fail(join(p, "load_factor"), "give usable_sf or load_factor, not both")
-        if usf is not None and usf > sched["area_sf"]:
-            fail(join(p, "usable_sf"), "usable_sf cannot exceed schedule.area_sf (rentable)")
-        if area_basis == "usable" and usf is None and load is None:
-            fail(join(p, "usable_sf"), "area_basis usable needs usable_sf or load_factor")
         proposals.append({
             "name": string(pd, "name", p, min_len=1, max_len=200),
             "schedule": sched,
@@ -2238,19 +2245,37 @@ def compare_proposals(raw: Any) -> Result:
             "tenant_upfront_costs": _money(pd, "tenant_upfront_costs", p),
             "downtime_months": number(pd, "downtime_months", p, default=0, integer=True, ge=0, le=120),
         })
+    issues: list[dict[str, str]] = []
     if len({p["name"] for p in proposals}) != len(proposals):
-        fail("proposals", "proposal names must be unique")
+        issues.append({"path": "proposals", "message": "proposal names must be unique"})
     unit0 = proposals[0]["schedule"]["unit"] or "sf"
     if unit0 != "sf" and area_basis == "usable":
-        fail("area_basis", f"area_basis usable applies to square feet only, not {unit0}")
+        issues.append({"path": "area_basis", "message": f"area_basis usable applies to square feet only, not {unit0}"})
     for i, pr in enumerate(proposals):
         u = pr["schedule"]["unit"] or "sf"
         if u != unit0:
-            fail(join(join(join("proposals", i), "schedule"), "unit"),
-                 f"every proposal must use the same unit; the first uses {unit0}, this one {u}")
+            issues.append({
+                "path": join(join(join("proposals", i), "schedule"), "unit"),
+                "message": f"every proposal must use the same unit; the first uses {unit0}, this one {u}",
+            })
         if u != "sf" and (pr["usable_sf"] is not None or pr["load_factor"] is not None):
-            fail(join(join("proposals", i), "usable_sf" if pr["usable_sf"] is not None else "load_factor"),
-                 f"usable_sf and load_factor apply to square feet only, not {u}")
+            issues.append({
+                "path": join(join("proposals", i), "usable_sf" if pr["usable_sf"] is not None else "load_factor"),
+                "message": f"usable_sf and load_factor apply to square feet only, not {u}",
+            })
+        if pr["usable_sf"] is not None and pr["load_factor"] is not None:
+            issues.append({"path": join(join("proposals", i), "load_factor"), "message": "give usable_sf or load_factor, not both"})
+        if pr["usable_sf"] is not None and pr["usable_sf"] > pr["schedule"]["area_sf"]:
+            issues.append({"path": join(join("proposals", i), "usable_sf"),
+                           "message": "usable_sf cannot exceed schedule.area_sf (rentable)"})
+        if area_basis == "usable" and pr["usable_sf"] is None and pr["load_factor"] is None:
+            issues.append({"path": join(join("proposals", i), "usable_sf"),
+                           "message": "area_basis usable needs usable_sf or load_factor"})
+    if issues:
+        raise CalcInputError(
+            "invalid input: " + "; ".join(f"{i['path']}: {i['message']}" for i in issues),
+            issues,
+        )
 
     t = Trace()
     tenant = perspective == "tenant"
@@ -3030,7 +3055,7 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "capex_recovery": (capex_recovery, "calc.capex_recovery", 2),
     "debt_sizing": (debt_sizing, "calc.debt_sizing", 4),
     "lease_remeasurement_asc842": (lease_remeasurement_asc842, "calc.lease_remeasurement_asc842", 3),
-    "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 2),
+    "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 3),
     "walt": (walt, "calc.walt", 1),
     "npv": (npv, "calc.npv", 1),
     "irr": (irr, "calc.irr", 2),
@@ -3040,10 +3065,10 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "dcf_pro_forma": (dcf_pro_forma, "calc.dcf_pro_forma", 2),
     "direct_cap": (direct_cap, "calc.direct_cap", 1),
     "amortization_schedule": (amortization_schedule, "calc.amortization_schedule", 2),
-    "equity_waterfall": (equity_waterfall, "calc.equity_waterfall", 1),
+    "equity_waterfall": (equity_waterfall, "calc.equity_waterfall", 2),
     "exchange_1031": (exchange_1031, "calc.exchange_1031", 3),
     "critical_dates": (critical_dates, "calc.critical_dates", 2),
     "reconcile_dcf": (reconcile_dcf, "calc.reconcile_dcf", 2),
-    "reconcile_cam": (reconcile_cam, "calc.reconcile_cam", 2),
+    "reconcile_cam": (reconcile_cam, "calc.reconcile_cam", 3),
     "tx_unequal_appraisal": (tx_unequal_appraisal, "calc.tx_unequal_appraisal", 2),
 }

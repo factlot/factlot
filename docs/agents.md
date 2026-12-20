@@ -119,7 +119,7 @@ One MCP request may make at most 500 registry service calls (an item counts 2).
 ## MCP resources and prompts
 
 The hosted MCP server at `https://api.factlot.com/mcp` and the local stdio server (from release
-v0.6.0) offer read-only resources and prompts besides the tools. Reading them needs no key and uses
+v0.7.0) offer read-only resources and prompts besides the tools. Reading them needs no key and uses
 no registry lookup.
 
 | Resource                                                    | What it holds                                                                                                                                                                    |

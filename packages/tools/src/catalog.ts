@@ -2,6 +2,8 @@
  * The FactLot tool catalog: one list of tools, with identical names, inputs, and
  * outputs on every surface (MCP, REST, OpenAPI, and each AI provider's function calling).
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { ATTESTED_TOOLS, attestResult } from "./attestation.ts";
 import { CalcInputError, IsoDate, calculators, rulePacks } from "@factlot/calc";
 import {
@@ -104,7 +106,7 @@ import {
   withRateHints,
 } from "./limits.ts";
 
-export const CATALOG_VERSION = "0.6.0";
+export const CATALOG_VERSION = "0.7.0";
 
 export interface ToolSpec {
   name: string;
@@ -1485,6 +1487,9 @@ export type RegistryRunner = (
 ) => Promise<ToolOutcome>;
 
 let registryRunner: RegistryRunner | undefined;
+const registryRunnerStore = new AsyncLocalStorage<{
+  runner: RegistryRunner | undefined;
+}>();
 
 /** Send registry tools to a runner instead of a local file (undefined: back to the local file). */
 export function configureRegistryRunner(
@@ -1493,9 +1498,22 @@ export function configureRegistryRunner(
   registryRunner = runner;
 }
 
+/** Run `fn` with a request-scoped registry runner, isolated from concurrent requests. */
+export function runWithRegistryRunner<T>(
+  runner: RegistryRunner | undefined,
+  fn: () => T,
+): T {
+  return registryRunnerStore.run({ runner }, fn);
+}
+
+function activeRegistryRunner(): RegistryRunner | undefined {
+  const scoped = registryRunnerStore.getStore();
+  return scoped !== undefined ? scoped.runner : registryRunner;
+}
+
 /** Whether registry tools can answer here: a registry runner, or a registry file. */
 export function registryAvailable(): boolean {
-  return registryRunner !== undefined || registryPath() !== undefined;
+  return activeRegistryRunner() !== undefined || registryPath() !== undefined;
 }
 
 /**
@@ -1531,9 +1549,10 @@ export async function runToolAsync(
 ): Promise<ToolOutcome> {
   const c = checkInput(name, args);
   if ("error" in c) return c.error;
-  if (c.tool.requires === "registry" && registryRunner) {
+  const activeRunner = activeRegistryRunner();
+  if (c.tool.requires === "registry" && activeRunner) {
     try {
-      return withCalcArgs(name, await registryRunner(name, inputFor(c)));
+      return withCalcArgs(name, await activeRunner(name, inputFor(c)));
     } catch {
       return {
         ok: false,

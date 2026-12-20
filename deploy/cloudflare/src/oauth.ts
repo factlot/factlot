@@ -52,7 +52,13 @@ import {
   refreshIfStale,
   type BillingDeps,
 } from "./billing.ts";
+import {
+  isCrossOriginFormPost,
+  readBytesCapped,
+  readTextCapped,
+} from "./body.ts";
 import { sendEmail } from "./email.ts";
+import { timingSafeEqualStrings } from "./timing.ts";
 import {
   base64url,
   deriveStatus,
@@ -157,7 +163,7 @@ export function signInResourceMetadataUrl(env: Env): string {
  */
 export function wwwAuthenticate(
   env: Env,
-  error?: { code: "invalid_token"; description: string },
+  error?: { code: "invalid_token" | "invalid_request"; description: string },
   /** The challenge for /mcp/signin: its own metadata, whose resource is the sign-in URL. */
   signIn = false,
 ): string {
@@ -298,8 +304,14 @@ export function registrationPolicy({
       description: "client_name must be a string of at most 100 characters",
     };
   const uris = clientMetadata.redirect_uris;
-  if (Array.isArray(uris) && uris.length > 10)
-    return { description: "at most 10 redirect_uris" };
+  if (Array.isArray(uris)) {
+    if (uris.length > 10) return { description: "at most 10 redirect_uris" };
+    for (const u of uris)
+      if (typeof u !== "string" || u.length > 512)
+        return {
+          description: "each redirect_uri must be at most 512 characters",
+        };
+  }
   return undefined;
 }
 
@@ -666,10 +678,10 @@ export async function oauthRoute(
 
   if (path === "/token" || path === "/register") {
     if (request.method === "POST") {
-      const [subject, perMinute] =
+      const [subject, perMinute, maxBytes] =
         path === "/token"
-          ? ["oauthtoken", TOKEN_REQUESTS_PER_MINUTE]
-          : ["oauthregister", REGISTRATIONS_PER_MINUTE];
+          ? ["oauthtoken", TOKEN_REQUESTS_PER_MINUTE, 16 * 1024]
+          : ["oauthregister", REGISTRATIONS_PER_MINUTE, 32 * 1024];
       const hit = await env.METER.hit(
         `${subject}:${await address()}`,
         perMinute,
@@ -681,6 +693,20 @@ export async function oauthRoute(
           "too many requests from this address; retry in 60 seconds",
           { "retry-after": "60" },
         );
+      const rawBody = await readBytesCapped(request, maxBytes);
+      if (rawBody === null)
+        return oauthError(
+          413,
+          "invalid_request",
+          `request body exceeds ${maxBytes} bytes`,
+        );
+      const headers = new Headers(request.headers);
+      headers.delete("content-length");
+      request = new Request(request.url, {
+        method: request.method,
+        headers,
+        body: rawBody,
+      });
     }
   }
 
@@ -709,21 +735,18 @@ export async function oauthRoute(
   );
 }
 
-/** A form POST from another origin cannot drive these pages. */
+/** A form POST from another origin (including sandboxed Origin: null or cross-site Sec-Fetch-Site) cannot drive these pages. */
 function crossOrigin(request: Request, url: URL): boolean {
-  const origin = request.headers.get("origin");
-  return !!origin && origin !== "null" && origin !== url.origin;
+  return isCrossOriginFormPost(request, url);
 }
 
 async function readForm(
   request: Request,
   max: number,
 ): Promise<URLSearchParams | undefined> {
-  if (Number(request.headers.get("content-length") ?? "0") > max)
-    return undefined;
-  const buf = new Uint8Array(await request.arrayBuffer());
-  if (buf.byteLength > max) return undefined;
-  return new URLSearchParams(new TextDecoder().decode(buf));
+  const text = await readTextCapped(request, max);
+  if (text === null) return undefined;
+  return new URLSearchParams(text);
 }
 
 function viewKey(handle: string): Promise<string> {
@@ -963,7 +986,9 @@ async function restartTarget(
     target.hash
   )
     return undefined;
-  return sameString(await hashKey(target.search), rec.q) ? target : undefined;
+  return (await timingSafeEqualStrings(await hashKey(target.search), rec.q))
+    ? target
+    : undefined;
 }
 
 /** The consent transaction a post answers. */
@@ -1006,7 +1031,9 @@ async function restartTxn(
   );
   if (opened instanceof Response) return opened;
   const same =
-    !!browser && !!rec.b && sameString(await hashKey(browser), rec.b);
+    !!browser &&
+    !!rec.b &&
+    (await timingSafeEqualStrings(await hashKey(browser), rec.b));
   const bind = [...opened.headers]
     .filter(([k]) => k.toLowerCase() === "set-cookie")
     .map(([, v]) => v.split(";")[0]!.trim())
@@ -1280,13 +1307,6 @@ async function signLink(secret: string, id: string): Promise<string> {
   );
 }
 
-function sameString(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 /**
  * After the answer: find the subscriptions of that email (recovery's Stripe lookup), and email
  * one link per subscription that continues this sign-in. Never logs the address or a link.
@@ -1356,6 +1376,23 @@ async function emailLinkRoute(
     request.method !== "POST"
   )
     return json(405, { error: "MethodNotAllowed" }, { allow: "GET, POST" });
+  if (request.method === "POST" && crossOrigin(request, url))
+    return oauthMessagePage(
+      403,
+      "Can't connect",
+      "This form only works on its own page.",
+    );
+  const address = await addressSubject(
+    clientAddress(request),
+    now(),
+    env.IP_HASH_SALT,
+  );
+  if (!(await env.RL_ANON.limit({ key: `oauth-authorize:${address}` })).success)
+    return oauthMessagePage(
+      429,
+      "Too many tries",
+      "Wait a minute, then try again.",
+    );
   const secret = env.RECOVERY_SIGNING_SECRET;
   const m = LINK_RE.exec(token);
   const invalid = () =>
@@ -1365,28 +1402,8 @@ async function emailLinkRoute(
       "This sign-in link is not valid, has expired (links last 10 minutes) or was already used. Start again from your app.",
     );
   if (recoveryState(env) !== "on" || !secret || !m) return invalid();
-  if (!sameString(m[2]!, await signLink(secret, m[1]!))) return invalid();
-  if (request.method === "POST") {
-    if (crossOrigin(request, url))
-      return oauthMessagePage(
-        403,
-        "Can't connect",
-        "This form only works on its own page.",
-      );
-    const address = await addressSubject(
-      clientAddress(request),
-      now(),
-      env.IP_HASH_SALT,
-    );
-    if (
-      !(await env.RL_ANON.limit({ key: `oauth-authorize:${address}` })).success
-    )
-      return oauthMessagePage(
-        429,
-        "Too many tries",
-        "Wait a minute, then try again.",
-      );
-  }
+  if (!(await timingSafeEqualStrings(m[2]!, await signLink(secret, m[1]!))))
+    return invalid();
   const linkHash = await hashKey(m[1]!);
   const linkKey = `${KV_PREFIX}link:${linkHash}`;
   const raw = await env.KEYS.get(linkKey);

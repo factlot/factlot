@@ -32,6 +32,7 @@ import {
   type LookupItem,
 } from "@factlot/tools";
 
+import { isCrossOriginFormPost, readTextCapped } from "./body.ts";
 import { exchangeAccountId, exchangeTestReason } from "./exchange-account.ts";
 import {
   callsDocumentTool,
@@ -149,7 +150,7 @@ import {
   noteCaller,
   recordRequest,
   regionDim,
-  setUsageWaitUntil,
+  runWithUsageWaitUntil,
   type CallerKind,
 } from "./usage.ts";
 import { telemetryRoute } from "./telemetry.ts";
@@ -289,11 +290,16 @@ export function retiredLookupRedirect(site: string, path: string): Response {
   });
 }
 
+const HSTS_HEADER = "max-age=31536000; includeSubDomains";
+
 function withContentSignal(res: Response, request: Request): Response {
-  if (res.headers.has("content-signal") || res.status === 101) return res;
+  if (res.status === 101) return res;
+  const needSignal = !res.headers.has("content-signal");
   let signal = CONTENT_SIGNAL;
+  let isHttps = false;
   try {
     const u = new URL(request.url);
+    isHttps = u.protocol === "https:";
     const host = u.hostname.toLowerCase();
     const p = u.pathname;
     if (
@@ -312,13 +318,17 @@ function withContentSignal(res: Response, request: Request): Response {
   } catch {
     signal = CONTENT_SIGNAL;
   }
+  const needHsts = isHttps && !res.headers.has("strict-transport-security");
+  if (!needSignal && !needHsts) return res;
   try {
-    res.headers.set("content-signal", signal);
+    if (needSignal) res.headers.set("content-signal", signal);
+    if (needHsts) res.headers.set("strict-transport-security", HSTS_HEADER);
     return res;
   } catch {
     // Immutable headers (an asset or a fetched answer): copy them.
     const headers = new Headers(res.headers);
-    headers.set("content-signal", signal);
+    if (needSignal) headers.set("content-signal", signal);
+    if (needHsts) headers.set("strict-transport-security", HSTS_HEADER);
     return new Response(res.body, {
       status: res.status,
       statusText: res.statusText,
@@ -981,10 +991,8 @@ async function readBody(
   request: Request,
   max: number,
 ): Promise<string | undefined> {
-  if (Number(request.headers.get("content-length") ?? "0") > max)
-    return undefined;
-  const buf = new Uint8Array(await request.arrayBuffer());
-  return buf.byteLength > max ? undefined : new TextDecoder().decode(buf);
+  const text = await readTextCapped(request, max);
+  return text === null ? undefined : text;
 }
 
 // --- Routes -------------------------------------------------------------------------------------
@@ -1038,7 +1046,9 @@ export async function handle(
   api: Fetcher,
   opts: HandleOptions = {},
 ): Promise<Response> {
-  const res = await handleRequest(request, env, api, opts);
+  const res = await runWithUsageWaitUntil(opts.waitUntil, () =>
+    handleRequest(request, env, api, opts),
+  );
   return withContentSignal(res, request);
 }
 
@@ -1063,7 +1073,6 @@ async function handleRequest(
   }
   if (path === "/mcp" && request.method === "POST")
     request = acceptingJson(request);
-  setUsageWaitUntil(opts.waitUntil);
   const seen = (status: number) =>
     recordRequest(env, { host: url.host, path: url.pathname, status });
   try {
@@ -1170,14 +1179,14 @@ async function route(
   // Billing pages for people (any host). Both reach Stripe, so both count against the
   // per-address free-tier budget: a crawler following "Start Pro" cannot open sessions in bulk.
   if (path === "/billing/checkout" || path === "/billing/success") {
-    // The success page redeems the checkout session (shows the one-time key), so only a real GET
-    // may reach it: a HEAD from a link prefetcher or preview bot must not spend the key.
-    if (path === "/billing/success" && request.method !== "GET")
+    // Both browser billing pages are GET-only: POST checkout lives at /v1/billing/checkout, and
+    // HEAD on /billing/success from a link prefetcher must not redeem the one-time key.
+    if (request.method !== "GET")
       return apiError(
         405,
         "MethodNotAllowed",
         "GET this page",
-        "GET /billing/success",
+        `GET ${path}`,
         {},
         { allow: "GET" },
       );
@@ -1339,6 +1348,16 @@ async function route(
 
   // First-party visitor & conversion funnel telemetry on both factlot.com and api.factlot.com.
   if (path === "/v1/telemetry") {
+    if (request.method === "POST") {
+      const ok = await metered(
+        env.RL_ANON.limit({ key: `telemetry:${await addressKey()}` }),
+      );
+      if (!ok.success)
+        return new Response(null, {
+          status: 429,
+          headers: { ...corsHeaders(), "retry-after": "60" },
+        });
+    }
     return telemetryRoute(request, env, corsHeaders());
   }
 
@@ -1566,16 +1585,20 @@ async function route(
   const authHeader = request.headers.get("authorization");
   const token = bearer(authHeader);
   // A header that is present but not "Bearer <token>" (a "Token ..." scheme, a bare key, "Bearer"
-  // alone) used to fall through to the free tier, hiding the mistake. Refuse it, unless /mcp got
-  // something shaped like an OAuth token (that route keeps its own handling). This answer does
-  // not spend the rejected-key budget (authfail): the caller has not tried a key yet, and fixing
-  // the header must not meet a lockout.
-  if (
-    token === undefined &&
-    authHeader !== null &&
-    authHeader.trim() !== "" &&
-    !(path === "/mcp" && isOAuthToken(authHeader.trim().split(/\s+/).pop()!))
-  )
+  // alone) used to fall through to the free tier, hiding the mistake. Refuse it with 401 (with
+  // RFC 9728 WWW-Authenticate on /mcp, and the OAuth sign-in message when an OAuth-shaped token
+  // was sent without "Bearer "). This answer does not spend the rejected-key budget (authfail):
+  // the caller has not tried a key yet, and fixing the header must not meet a lockout.
+  if (token === undefined && authHeader !== null && authHeader.trim() !== "") {
+    if (path === "/mcp" && isOAuthToken(authHeader.trim().split(/\s+/).pop()!))
+      return unauthorized(path, env, true);
+    const challenge =
+      path === "/mcp"
+        ? wwwAuthenticate(env, {
+            code: "invalid_request",
+            description: "The Authorization header must use the Bearer scheme",
+          })
+        : 'Bearer realm="factlot"';
     return errorResponse(
       path,
       401,
@@ -1587,8 +1610,9 @@ async function route(
           'the Authorization header must be "Bearer <your FactLot key>" (one space, no other scheme). Free use needs no header at all.',
         next: "send Authorization: Bearer <key>, or remove the header for the free tier",
       },
-      { "www-authenticate": 'Bearer realm="factlot"' },
+      { "www-authenticate": challenge },
     );
+  }
   let paid: PaidCaller | undefined;
   // An OAuth access token (header-less clients, /mcp only): a subscription or a free connection.
   let oauth: OAuthCaller | undefined;
@@ -2103,13 +2127,20 @@ async function route(
   // and the client address is Cloudflare's.
   const exchangeAccount = await exchangeAccountId(paid, freeKey);
   const forward = async (body?: string): Promise<Response> => {
-    const run =
-      freeDocSubject !== undefined && callsDocumentTool(path, body)
-        ? await startFreeDocument(env, freeDocSubject, now)
-        : undefined;
-    // The request may have to run twice (see below): keep its body to run it again.
-    if (run && body === undefined && request.method === "POST")
-      body = await request.clone().text();
+    const mayRunFreeDoc =
+      freeDocSubject !== undefined && callsDocumentTool(path, body);
+    // The request may have to run twice (see below): cap and keep its body to run it again.
+    if (mayRunFreeDoc && body === undefined && request.method === "POST") {
+      body = await readBody(request, MAX_BODY_BYTES);
+      if (body === undefined)
+        return errorResponse(path, 413, -32600, {
+          error: "PayloadTooLarge",
+          message: "request body over 1 MB",
+        });
+    }
+    const run = mayRunFreeDoc
+      ? await startFreeDocument(env, freeDocSubject, now)
+      : undefined;
     const res = await forwardOnce(body, run?.host);
     if (!run) return res;
     const done = await run.finish(res.status < 400);
@@ -3261,9 +3292,8 @@ async function accountRoute(
       {},
       { allow: "GET, POST" },
     );
-  // A form on another site cannot drive this page (it would need the key anyway).
-  const origin = request.headers.get("origin");
-  if (origin && origin !== "null" && origin !== url.origin)
+  // A form on another site (including sandboxed Origin: null) cannot drive this page.
+  if (isCrossOriginFormPost(request, url))
     return formPage(403, "This form only works on its own page.");
   const address = await addressSubject(
     clientAddress(request),
@@ -3445,32 +3475,31 @@ async function recoverRoute(
       { allow: "GET, POST" },
     );
   const ropts = { fetchImpl: opts.fetchImpl, now, defer: deferWith(opts) };
+  if (request.method === "POST" && isCrossOriginFormPost(request, url))
+    return accountFormPage(
+      403,
+      "This form only works on its own page.",
+      recoveryState(env),
+      freeKeyEnabled(env),
+      { lifecycle: lifecycleEnabled(env) },
+    );
+  const address = await addressSubject(
+    clientAddress(request),
+    now(),
+    env.IP_HASH_SALT,
+  );
+  if (
+    !(await metered(env.RL_ANON.limit({ key: `recover:${address}` }))).success
+  )
+    return accountFormPage(
+      429,
+      "Too many tries from this address. Wait a minute.",
+      recoveryState(env),
+      freeKeyEnabled(env),
+      { lifecycle: lifecycleEnabled(env) },
+    );
   let body: string | undefined;
   if (request.method === "POST") {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== "null" && origin !== url.origin)
-      return accountFormPage(
-        403,
-        "This form only works on its own page.",
-        recoveryState(env),
-        freeKeyEnabled(env),
-        { lifecycle: lifecycleEnabled(env) },
-      );
-    const address = await addressSubject(
-      clientAddress(request),
-      now(),
-      env.IP_HASH_SALT,
-    );
-    if (
-      !(await metered(env.RL_ANON.limit({ key: `recover:${address}` }))).success
-    )
-      return accountFormPage(
-        429,
-        "Too many tries from this address. Wait a minute.",
-        recoveryState(env),
-        freeKeyEnabled(env),
-        { lifecycle: lifecycleEnabled(env) },
-      );
     body = await readBody(request, 4 * 1024);
     if (body === undefined)
       return accountFormPage(
@@ -3538,25 +3567,21 @@ async function freeKeyRoute(
       lifecycle: lifecycleEnabled(env),
     });
   if (request.method === "POST" || request.method === "DELETE") {
-    const origin = request.headers.get("origin");
     const jsonBody = (request.headers.get("content-type") ?? "").includes(
       "application/json",
     );
     // The site pages (/account/free-key*) check Origin for every body; only the JSON API
     // paths (/v1/keys/free*), meant for programs, skip it for JSON.
-    if (
-      (!jsonBody || !isApi) &&
-      origin &&
-      origin !== "null" &&
-      origin !== url.origin
-    )
+    if ((!jsonBody || !isApi) && isCrossOriginFormPost(request, url))
       return formPage(403, "This form only works on its own page.");
-    if (
-      !(await metered(env.RL_ANON.limit({ key: `freekey:${address}` }))).success
-    )
-      return isApi
-        ? rateLimited(path, ANONYMOUS_REQUESTS_PER_MINUTE, "anonymous")
-        : formPage(429, "Too many tries from this address. Wait a minute.");
+  }
+  if (
+    !(await metered(env.RL_ANON.limit({ key: `freekey:${address}` }))).success
+  )
+    return isApi
+      ? rateLimited(path, ANONYMOUS_REQUESTS_PER_MINUTE, "anonymous")
+      : formPage(429, "Too many tries from this address. Wait a minute.");
+  if (request.method === "POST" || request.method === "DELETE") {
     if (request.method === "DELETE")
       return freeKeyDeleteWithKeyRoute(env, request, fopts);
     if (token === undefined) {

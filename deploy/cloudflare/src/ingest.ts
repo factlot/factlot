@@ -628,16 +628,21 @@ async function pageText(
       pages: doc.text.replace(/\r\n?/g, "\n").split("\f"),
       source: "text",
     };
+  const now = deps.now ?? Date.now;
+  const pdfClock = () => ({
+    deadline: Math.min(deadline, now() + INGEST_LIMITS.pdfParseMs),
+    now,
+  });
   if (doc.pdf_base64 !== undefined) {
     const bytes = decodeBase64(doc.pdf_base64);
     // Hash first: pdf.js takes over (detaches) the buffer it is given.
     const sha256 = await sha256Hex(bytes);
-    return { pages: await pdfPages(bytes), sha256, source: "pdf" };
+    return { pages: await pdfPages(bytes, pdfClock()), sha256, source: "pdf" };
   }
   const { bytes, contentType } = await fetchDocument(doc.url!, deadline, deps);
   if (isPdfBytes(bytes)) {
     const sha256 = await sha256Hex(bytes);
-    return { pages: await pdfPages(bytes), sha256, source: "url" };
+    return { pages: await pdfPages(bytes, pdfClock()), sha256, source: "url" };
   }
   if (contentType.startsWith("text/plain"))
     return {

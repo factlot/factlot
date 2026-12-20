@@ -36,6 +36,41 @@ export function stripControls(s: string): string {
     "",
   );
 }
+
+const SAFE_PDF_URI_RE = /^https?:\/\/[\x21-\x7e]+$/;
+
+/**
+ * Validate a URL before turning it into a PDF /URI link annotation: printable ASCII only,
+ * valid http(s) URL with a non-empty hostname. Returns "" when invalid (rendered as plain text).
+ */
+export function safePdfUri(raw: string): string {
+  const cleaned = stripControls(raw).trim();
+  if (!SAFE_PDF_URI_RE.test(cleaned)) return "";
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return "";
+  }
+  if (
+    (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+    !parsed.hostname
+  ) {
+    return "";
+  }
+  return cleaned;
+}
+
+/**
+ * Escape a string for a PDF literal string token `(...)` (ISO 32000-1 §7.3.4.2): pdf-lib's
+ * `PDFString.of` wraps raw characters in `(...)` without escaping `\`, `(`, `)`, `\r` or `\n`,
+ * so unescaped delimiters could otherwise break out into the surrounding `/Action` dictionary.
+ */
+export function escapePdfString(s: string): string {
+  return s
+    .replace(/[\u0000-\u001f\u007f-\u00ff]/g, "")
+    .replace(/[\\()]/g, (ch) => `\\${ch}`);
+}
 /* eslint-enable no-control-regex */
 
 function group(int: string): string {

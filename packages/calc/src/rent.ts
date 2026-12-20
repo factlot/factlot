@@ -198,6 +198,22 @@ export function buildMonths(
   const months: RentMonth[] = [];
   for (let m = 1; m <= input.term_months; m++) {
     const rate = rateFor(m);
+    if (
+      !Number.isFinite(rate) ||
+      !Number.isFinite((rate * input.area_sf) / 12)
+    ) {
+      const errPath =
+        esc.type === "percent" ? "escalation.rate" : "escalation.amount";
+      throw new CalcInputError(
+        `invalid input: ${errPath}: escalated rent overflows floating-point range in month ${m}`,
+        [
+          {
+            path: errPath,
+            message: `escalated rent overflows floating-point range in month ${m}`,
+          },
+        ],
+      );
+    }
     if (rate < 0)
       throw new CalcInputError(
         `invalid input: escalation.amount: base rent becomes negative in month ${m} (${round(rate, 4)}/${unitLabels(input.unit).per}/yr)`,

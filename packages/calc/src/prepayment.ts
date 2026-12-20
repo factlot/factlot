@@ -10,6 +10,7 @@ import {
   nthRoot,
   parseInput,
   powInt,
+  remainingBalanceFactor,
   round,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
@@ -272,14 +273,12 @@ export function prepaymentAndDefeasance(
     "USD",
   );
 
-  // Scheduled opening balances and payments for months 1..n; the balloon rides on month n.
+  // Scheduled opening balances and payments for months 1..n in closed form; the balloon rides on month n.
   const openings: number[] = [];
-  let bal = B;
   for (let k = 1; k <= n; k++) {
-    openings.push(bal);
-    bal = bal + bal * i - payment;
+    openings.push(A === 0 ? B : B * remainingBalanceFactor(i, A, k - 1));
   }
-  const balloonRaw = Math.max(0, bal);
+  const balloonRaw = A === 0 ? B : B * remainingBalanceFactor(i, A, n);
   const balloon = t.step(
     "Balloon at maturity",
     round(balloonRaw, 2),
@@ -445,7 +444,7 @@ export function prepaymentAndDefeasance(
     `${fmtMoney(premium)} ÷ ${fmtMoney(B)} = ${fmtPct(premium / B, 3)} of balance`,
   );
 
-  return t.result("calc.prepayment_and_defeasance", 2, {
+  return t.result("calc.prepayment_and_defeasance", 3, {
     prepayment_type: p.type,
     monthly_payment: pmt,
     balloon_at_maturity: balloon,

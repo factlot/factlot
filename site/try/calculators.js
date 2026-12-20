@@ -160,14 +160,26 @@
       else if (v.grossed_up_expenses != null)
         kpis.push(["Grossed-Up Pool", fmtMoney(v.grossed_up_expenses)]);
     } else if (slug === "1031-exchange") {
-      if (v.identification_deadline)
-        kpis.push(["45-Day ID Deadline", v.identification_deadline]);
-      if (v.exchange_period_end)
-        kpis.push(["180-Day Close Deadline", v.exchange_period_end]);
-      if (v.total_boot != null)
-        kpis.push(["Total Taxable Boot", fmtMoney(v.total_boot)]);
-      if (v.deferred_gain != null)
-        kpis.push(["Deferred Gain", fmtMoney(v.deferred_gain)]);
+      if (v.deadlines && v.deadlines.identification_deadline)
+        kpis.push(["45-Day ID Deadline", v.deadlines.identification_deadline]);
+      if (v.deadlines && v.deadlines.exchange_deadline)
+        kpis.push(["180-Day Close Deadline", v.deadlines.exchange_deadline]);
+      if (v.exchange && v.exchange.total_boot != null)
+        kpis.push(["Total Taxable Boot", fmtMoney(v.exchange.total_boot)]);
+      if (
+        v.exchange &&
+        v.exchange.realized_gain != null &&
+        v.exchange.boot_limited_gain != null
+      )
+        kpis.push([
+          "Deferred Gain",
+          fmtMoney(
+            Math.max(
+              0,
+              v.exchange.realized_gain - v.exchange.boot_limited_gain,
+            ),
+          ),
+        ]);
     } else if (slug === "walt") {
       if (v.walt_years != null)
         kpis.push(["WALT (Years)", v.walt_years.toFixed(2) + " yrs"]);
@@ -186,8 +198,8 @@
         kpis.push(["Unlevered IRR", fmtPct(v.unlevered_irr)]);
       if (v.exit && v.exit.net_sale_proceeds != null)
         kpis.push(["Net Reversion", fmtMoney(v.exit.net_sale_proceeds)]);
-      else if (v.going_in_cap_rate != null)
-        kpis.push(["Going-In Cap Rate", fmtPct(v.going_in_cap_rate)]);
+      else if (v.going_in_cap_rate_on_value != null)
+        kpis.push(["Going-In Cap Rate", fmtPct(v.going_in_cap_rate_on_value)]);
     } else if (slug === "equity-waterfall") {
       if (v.lp && v.lp.distributions != null)
         kpis.push(["LP Distributions", fmtMoney(v.lp.distributions)]);
@@ -195,8 +207,8 @@
         kpis.push(["GP Distributions", fmtMoney(v.gp.distributions)]);
       if (v.lp && v.lp.multiple != null)
         kpis.push(["LP Equity Multiple", v.lp.multiple.toFixed(2) + "x"]);
-      if (v.lp && v.lp.irr_annual != null)
-        kpis.push(["LP Annual IRR", fmtPct(v.lp.irr_annual)]);
+      if (v.lp && v.lp.irr != null)
+        kpis.push(["LP Annual IRR", fmtPct(v.lp.irr)]);
       else if (v.gp && v.gp.multiple != null)
         kpis.push(["GP Equity Multiple", v.gp.multiple.toFixed(2) + "x"]);
     } else if (slug === "renew-vs-relocate") {
@@ -987,7 +999,7 @@
       '<label>Actual Occupancy (%)<input type="number" data-field="occ" value="80" step="1" /></label>' +
       '<label>Gross-Up Target (%)<input type="number" data-field="target" value="95" step="1" /></label>' +
       '<label>Controllable Cap (%/yr)<input type="number" data-field="cap" value="5" step="0.5" /></label>' +
-      '<label>Monthly Estimates Paid ($/yr)<input type="number" data-field="est" value="60000" step="1000" /></label>' +
+      '<label>Annual Estimates Paid ($/yr)<input type="number" data-field="est" value="60000" step="1000" /></label>' +
       "</div>" +
       '<div class="fl-actions">' +
       '<button type="button" class="button primary" data-run>Reconcile CAM Balance</button>' +

@@ -1,6 +1,6 @@
 {
   "calculator": "calc.reconcile_cam",
-  "version": 2,
+  "version": 3,
   "notes": "SYNTHETIC. No Yardi or other export was available; every 'other system' here was built by examples/reconciliation/tie_out.py from FactLot's own CAM output with one convention changed on purpose. The expected causes are the planted ones.",
   "cases": [
     {
@@ -998,6 +998,92 @@
         "value.all_within_tolerance": true,
         "value.tenants_compared": 2,
         "value.tenants_within_tolerance": 2
+      }
+    },
+    {
+      "name": "SYNTHETIC small: pro_rata_share raw diff 3.3e-7 with tolerance.share 0 is not masked by 6-dp pre-rounding",
+      "input": {
+        "cam": {
+          "year": 2026,
+          "expenses": [
+            {
+              "category": "CAM",
+              "amount": 1000000,
+              "controllable": true,
+              "variable": false
+            }
+          ],
+          "tenants": [
+            {
+              "name": "Suite 100",
+              "pro_rata_share": 0.33333333,
+              "estimates_paid": 0
+            }
+          ]
+        },
+        "other": {
+          "tenants": [
+            {
+              "tenant": "Suite 100",
+              "pro_rata_share": 0.333333,
+              "billed_amount": 333333.33
+            }
+          ]
+        },
+        "tolerance": {
+          "absolute": 1,
+          "relative": 0,
+          "share": 0
+        }
+      },
+      "expect": {
+        "value.all_within_tolerance": false,
+        "value.cells_outside_tolerance": 1,
+        "value.tenants.0.lines.0.difference": 3.3e-7,
+        "value.tenants.0.lines.0.within_tolerance": false
+      }
+    },
+    {
+      "name": "SYNTHETIC small: pro_rata_share raw diff 6e-7 within tolerance.share 8e-7 is not inflated to 1e-6",
+      "input": {
+        "cam": {
+          "year": 2026,
+          "expenses": [
+            {
+              "category": "CAM",
+              "amount": 1000000,
+              "controllable": true,
+              "variable": false
+            }
+          ],
+          "tenants": [
+            {
+              "name": "Suite 100",
+              "pro_rata_share": 0.1234566,
+              "estimates_paid": 0
+            }
+          ]
+        },
+        "other": {
+          "tenants": [
+            {
+              "tenant": "Suite 100",
+              "pro_rata_share": 0.123456,
+              "billed_amount": 123456.6
+            }
+          ]
+        },
+        "tolerance": {
+          "absolute": 1,
+          "relative": 0,
+          "share": 8e-7
+        }
+      },
+      "expect": {
+        "value.all_within_tolerance": true,
+        "value.cells_outside_tolerance": 0,
+        "value.tenants.0.lines.0.difference": 6e-7,
+        "value.tenants.0.lines.0.within_tolerance": true
       }
     },
     {

@@ -5,7 +5,7 @@ Two tools put FactLot's numbers next to another system's and say where they diff
 | Tool                 | Formula                | Compares                                                                                                                                       |
 | -------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `calc_reconcile_dcf` | `calc.reconcile_dcf@2` | `calc_dcf_pro_forma` (`calc.dcf_pro_forma@2`) with the other system's annual cash-flow lines, and optionally its value, unlevered IRR and sale |
-| `calc_reconcile_cam` | `calc.reconcile_cam@2` | `calc_cam_reconciliation_batch` with the other system's per-tenant CAM results for one expense pool                                            |
+| `calc_reconcile_cam` | `calc.reconcile_cam@3` | `calc_cam_reconciliation_batch` with the other system's per-tenant CAM results for one expense pool                                            |
 
 Each returns, per line and year (or per tenant and line), FactLot's amount, the other amount, the
 difference and whether it is within your tolerance, plus a `likely_cause` for each difference drawn
@@ -276,8 +276,8 @@ differential test runs random tie-outs through both. Regenerate with
 - Annual lines only: no monthly comparison, no per-lease or per-tenant DCF detail.
 - The tools see only the numbers you pass. They cannot read the other system's settings, so every
   cause is inferred from a pattern in the numbers.
-- Only the patterns listed above are recognised, the first match per line is reported, and two
-  differences at once can mask each other.
+- Only the patterns listed above are recognised, the first match per DCF line (or every matching
+  single-change CAM rerun) is reported, and two differences at once can mask each other.
 - CAM: one pool per call; per-expense-line tenant shares are not compared.
 - A tie-out shows where two models agree on the same inputs. It does not show that either is right
   for the lease or the market.

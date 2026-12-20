@@ -280,7 +280,7 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
   );
   t.step(
     "Difference",
-    "FactLot − other, rounded to the cent (shares to 6 decimals)",
+    "FactLot − other, rounded to the cent (shares to 8 decimals)",
     `agrees when |difference| ≤ max(${fmtMoney(tolAbs)}, ${fmtNum(tolRel)} × |other|); shares within ${fmtNum(input.tolerance.share)}; true/false lines when equal`,
   );
 
@@ -334,8 +334,9 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
     };
     let shareDiffers = false;
     if (row.pro_rata_share !== undefined) {
-      const diff = round(one.pro_rata_share - row.pro_rata_share, 6);
-      const ok = Math.abs(diff) <= input.tolerance.share;
+      const rawDiff = one.pro_rata_share - row.pro_rata_share;
+      const diff = round(rawDiff, 8);
+      const ok = round(Math.abs(rawDiff), 12) <= input.tolerance.share;
       shareDiffers = !ok;
       if (!ok) shareRatios.push(one.pro_rata_share / row.pro_rata_share);
       lines.push({
@@ -580,7 +581,7 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
     "Likely causes are hypotheses drawn from FactLot's own documented CAM conventions, not findings about the other system: confirm each in that system's setup and the lease before relying on it. FactLot does not claim parity with Yardi or any other system.",
   );
 
-  return t.result("calc.reconcile_cam", 2, {
+  return t.result("calc.reconcile_cam", 3, {
     system,
     pool,
     year: cam.year,

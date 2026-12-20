@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // FactLot remote connector. Environment:
-//   PORT (default 8787), HOST (default 0.0.0.0)
+//   PORT (default 8787), HOST (default 127.0.0.1 when open, 0.0.0.0 when API keys are set)
 //   FACTLOT_API_KEY                 optional; one shared key (name "default")
 //   FACTLOT_API_KEYS                optional; "key1:tenant-a,key2:tenant-b"
 //   FACTLOT_API_KEYS_FILE           optional; JSON array of {key, name, rate_limit_per_minute?}
@@ -14,11 +14,15 @@
 //   FACTLOT_AUTH_FAILURES_PER_IP_PER_MINUTE  optional; rejected tokens per IP before 429 (default 30)
 // Any key configured makes /mcp and /v1/* require `Authorization: Bearer <key>`. With no key the
 // server is OPEN: anyone who can reach the port can call every tool.
-import { createFactLotServer, keyPrefix, optionsFromEnv } from "./index.ts";
+import {
+  createFactLotServer,
+  defaultBindHost,
+  keyPrefix,
+  optionsFromEnv,
+} from "./index.ts";
 import type { FactLotServerOptions } from "./index.ts";
 
 const port = Number(process.env.PORT ?? 8787);
-const host = process.env.HOST ?? "0.0.0.0";
 let opts: FactLotServerOptions;
 try {
   opts = optionsFromEnv(process.env);
@@ -28,6 +32,7 @@ try {
   );
   process.exit(1);
 }
+const host = defaultBindHost(opts, process.env);
 
 // Warnings go to stderr so they reach operators whatever FACTLOT_LOG says.
 const configured = opts.apiKeys ?? [];

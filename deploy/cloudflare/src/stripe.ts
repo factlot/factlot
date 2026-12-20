@@ -99,17 +99,12 @@ export function stripeClient(
   };
 }
 
+import { timingSafeEqualStrings } from "./timing.ts";
+
 function hex(buf: ArrayBuffer): string {
   return [...new Uint8Array(buf)]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 export async function hmacSha256Hex(
@@ -150,5 +145,8 @@ export async function verifyStripeSignature(
   if (t === undefined || !Number.isFinite(t) || sigs.length === 0) return false;
   if (Math.abs(nowSeconds - t) > toleranceSeconds) return false;
   const expected = await hmacSha256Hex(secret, `${t}.${payload}`);
-  return sigs.some((s) => constantTimeEqual(s, expected));
+  const results = await Promise.all(
+    sigs.map((s) => timingSafeEqualStrings(s, expected)),
+  );
+  return results.some(Boolean);
 }

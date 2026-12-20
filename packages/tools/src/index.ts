@@ -12,11 +12,14 @@ export * from "./catalog.ts";
 export {
   ExchangeUnavailableError,
   configureExchange,
+  runWithExchangeConfig,
   runWithExchangeCaller,
   currentExchangeCaller,
   type ExchangeCaller,
   EXCHANGE_URL,
   EXCHANGE_SITE_URL,
+  EXCHANGE_TIMEOUT_MS,
+  MAX_EXCHANGE_RESPONSE_BYTES,
   type ExchangeConfig,
 } from "./exchange.ts";
 export {
@@ -29,6 +32,7 @@ export {
   factsInInput,
   attestationEnabled,
   configureAttestation,
+  runWithAttestation,
   publishedAttestationKeys,
   verifyAttestation,
   type AttestationConfig,

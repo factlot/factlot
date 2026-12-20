@@ -24,6 +24,7 @@ import { parse } from "@factlot/id";
 
 import { regionOf } from "./account-tools.ts";
 import { json, maskEmail } from "./billing.ts";
+import { isCrossOriginFormPost, readTextCapped } from "./body.ts";
 import { escapeHtml } from "./html.ts";
 import { meterSubject, randomToken, type KeyRecord } from "./keys.ts";
 import { messagePage, page } from "./pages.ts";
@@ -1110,8 +1111,14 @@ export async function watchRestRoute(
       },
       { allow: "POST" },
     );
-  const text = await request.text();
-  if (text.length > 64 * 1024)
+  if (!caller) {
+    await request.body?.cancel().catch(() => {});
+    countEvent(env, "plan_required", ["watch", kind]);
+    const denied = watchPlanRequired();
+    return json(denied.status, denied.body);
+  }
+  const text = await readTextCapped(request, 64 * 1024);
+  if (text === null)
     return json(413, {
       error: "PayloadTooLarge",
       code: "PayloadTooLarge",
@@ -1381,6 +1388,12 @@ export async function watchConfirmRoute(
       405,
       { error: "MethodNotAllowed", message: "GET or POST" },
       { allow: "GET, POST" },
+    );
+  if (isCrossOriginFormPost(request, new URL(request.url)))
+    return messagePage(
+      403,
+      "Cross-origin form submission",
+      "Submit this confirmation form from FactLot directly.",
     );
   const raw = await env.KEYS.get(`${CONFIRM_KV_PREFIX}${id}`);
   const pending = ((): { subscription?: unknown; email?: unknown } => {

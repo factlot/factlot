@@ -25,6 +25,7 @@
  * The signed message is the UTF-8 bytes of ATTESTATION_PREFIX + canonical JSON of the statement.
  * The Record's exchange function (cre-record/functions/exchange) holds the same verification.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { webcrypto } from "node:crypto";
 
@@ -68,32 +69,50 @@ export interface PublishedKey {
   status: "current" | "previous";
 }
 
-interface Loaded {
+interface LoadedKey {
   key: webcrypto.CryptoKey;
   kid: string;
   x: string;
   previous: PublishedKey[];
+}
+
+interface Loaded extends LoadedKey {
   now: () => Date;
 }
 
+const MAX_LOADED_KEYS = 8;
 let configured: AttestationConfig | undefined;
-let loaded: { sig: string; value: Promise<Loaded> } | undefined;
+const loadedCache = new Map<string, Promise<LoadedKey>>();
+const attestationStore = new AsyncLocalStorage<{
+  config: AttestationConfig | undefined;
+}>();
 const sigOf = (c: AttestationConfig): string =>
   JSON.stringify([c.signingKey, c.keyId ?? null, c.previousPublicKeys ?? []]);
 
-/** Set the service's signing key (the hosted Worker does this from its secret). Pass undefined to remove it. */
+/** Set the service's signing key (standalone / tests). Pass undefined to remove it. */
 export function configureAttestation(
   next: AttestationConfig | undefined,
 ): void {
   configured = next && next.signingKey.trim() ? { ...next } : undefined;
-  // The loaded key is reused while the configuration is unchanged (the Worker sets it per request).
-  if (!configured || (loaded && loaded.sig !== sigOf(configured)))
-    loaded = undefined;
 }
 
-/** Whether this process can sign attestations. */
+/** Run `fn` with a request-scoped attestation signing configuration, isolated from concurrent requests. */
+export function runWithAttestation<T>(
+  next: AttestationConfig | undefined,
+  fn: () => T,
+): T {
+  const normalized = next && next.signingKey.trim() ? { ...next } : undefined;
+  return attestationStore.run({ config: normalized }, fn);
+}
+
+function activeConfig(): AttestationConfig | undefined {
+  const scoped = attestationStore.getStore();
+  return scoped !== undefined ? scoped.config : configured;
+}
+
+/** Whether this process can sign attestations in the current context. */
 export function attestationEnabled(): boolean {
-  return configured !== undefined;
+  return activeConfig() !== undefined;
 }
 
 const b64url = (b: Uint8Array): string => Buffer.from(b).toString("base64url");
@@ -112,47 +131,55 @@ function derOf(text: string): Uint8Array {
 }
 
 async function load(): Promise<Loaded> {
-  const c = configured;
+  const c = activeConfig();
   if (!c) throw new Error("no attestation signing key is configured");
-  if (loaded && loaded.sig === sigOf(c)) return loaded.value;
-  const value = (async (): Promise<Loaded> => {
-    const subtle = globalThis.crypto.subtle;
-    const key = await subtle.importKey(
-      "pkcs8",
-      derOf(c.signingKey),
-      { name: "Ed25519" },
-      true,
-      ["sign"],
-    );
-    const jwk = (await subtle.exportKey("jwk", key)) as { x?: string };
-    if (!jwk.x) throw new Error("the attestation signing key is not Ed25519");
-    const raw = Buffer.from(jwk.x, "base64url");
-    const kid = c.keyId?.trim() || sha256Of(raw).slice(0, 16);
-    const previous: PublishedKey[] = [];
-    for (const rx of c.previousPublicKeys ?? []) {
-      const r = Buffer.from(rx, "base64url");
-      if (r.length !== 32) continue;
-      previous.push({
-        kid: sha256Of(r).slice(0, 16),
-        alg: "Ed25519",
-        x: rx,
-        status: "previous",
-      });
+  const sig = sigOf(c);
+  let value = loadedCache.get(sig);
+  if (!value) {
+    if (loadedCache.size >= MAX_LOADED_KEYS) {
+      const oldest = loadedCache.keys().next().value;
+      if (oldest !== undefined) loadedCache.delete(oldest);
     }
-    return { key, kid, x: jwk.x, previous, now: c.now ?? (() => new Date()) };
-  })();
-  loaded = { sig: sigOf(c), value };
-  value.catch(() => {
-    if (loaded?.value === value) loaded = undefined;
-  });
-  return value;
+    value = (async (): Promise<LoadedKey> => {
+      const subtle = globalThis.crypto.subtle;
+      const key = await subtle.importKey(
+        "pkcs8",
+        derOf(c.signingKey),
+        { name: "Ed25519" },
+        true,
+        ["sign"],
+      );
+      const jwk = (await subtle.exportKey("jwk", key)) as { x?: string };
+      if (!jwk.x) throw new Error("the attestation signing key is not Ed25519");
+      const raw = Buffer.from(jwk.x, "base64url");
+      const kid = c.keyId?.trim() || sha256Of(raw).slice(0, 16);
+      const previous: PublishedKey[] = [];
+      for (const rx of c.previousPublicKeys ?? []) {
+        const r = Buffer.from(rx, "base64url");
+        if (r.length !== 32) continue;
+        previous.push({
+          kid: sha256Of(r).slice(0, 16),
+          alg: "Ed25519",
+          x: rx,
+          status: "previous",
+        });
+      }
+      return { key, kid, x: jwk.x, previous };
+    })();
+    loadedCache.set(sig, value);
+    value.catch(() => {
+      if (loadedCache.get(sig) === value) loadedCache.delete(sig);
+    });
+  }
+  const keyData = await value;
+  return { ...keyData, now: c.now ?? (() => new Date()) };
 }
 const sha256Of = (b: Uint8Array): string =>
   createHash("sha256").update(b).digest("hex");
 
 /** The public keys to publish at ATTESTATION_KEYS_PATH: the current key and any previous ones. Empty without a key. */
 export async function publishedAttestationKeys(): Promise<PublishedKey[]> {
-  if (!configured) return [];
+  if (!activeConfig()) return [];
   const l = await load();
   return [
     { kid: l.kid, alg: "Ed25519", x: l.x, status: "current" },
@@ -263,7 +290,7 @@ export async function attestResult(
   const items = out.package_items;
   if (!Array.isArray(items) || items.length === 0 || !items.every(isObj))
     return out;
-  if (!configured) {
+  if (!activeConfig()) {
     if (currentExchangeCaller()?.hosted === true)
       return { ...out, attestation: null, attestation_note: NO_KEY_NOTE };
     return out;

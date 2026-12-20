@@ -269,7 +269,7 @@ def waterfall(flows, lp_share, ppy=1, pref=None, compounding="compound", order="
         if cf < 0:
             C += -cf
             row["lp_c"] = r2(-cf * s)
-            row["gp_c"] = -cf - row["lp_c"]
+            row["gp_c"] = r2(-cf) - row["lp_c"]
             B = [b + (-cf) * s for b in B]
         left = cf if cf > 0 else D(0)
 
@@ -324,12 +324,23 @@ def waterfall(flows, lp_share, ppy=1, pref=None, compounding="compound", order="
             row["parts"][-1] = left
             lp((1 - rp) * left * s)
         if cf > 0:
+            cf_r = r2(cf)
             row["lp_dist"] = r2(row["lp_d"])
-            row["gp_dist"] = cf - row["lp_dist"]
+            row["gp_dist"] = cf_r - row["lp_dist"]
             row["gp_promote"] = r2(row["promote"])
+            order_idx = ([1, 0] if order == "capital_then_pref" else [0, 1]) + list(range(2, len(row["parts"])))
+            rounded_parts = [D(0)] * len(row["parts"])
+            cum = D(0)
+            prev_r = D(0)
+            for idx in order_idx:
+                cum += row["parts"][idx]
+                cum_r = r2(cum)
+                rounded_parts[idx] = cum_r - prev_r
+                prev_r = cum_r
+            row["parts"] = rounded_parts
         else:
             row["lp_dist"] = row["gp_dist"] = row["gp_promote"] = D(0)
-        row["parts"] = [r2(x) for x in row["parts"]]
+            row["parts"] = [D(0)] * len(row["parts"])
         out.append(row)
     lp_net = [r["lp_dist"] - r["lp_c"] for r in out]
     gp_net = [r["gp_dist"] - r["gp_c"] for r in out]

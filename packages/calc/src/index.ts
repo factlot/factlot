@@ -183,7 +183,7 @@ export const calculators = {
   },
   prepayment_and_defeasance: {
     id: "calc.prepayment_and_defeasance",
-    version: 2,
+    version: 3,
     title: "Loan prepayment premium and defeasance",
     description:
       "Prepayment premium, total payoff, and cost as a share of balance for a fixed-rate amortizing or interest-only loan under yield maintenance (PV of remaining payments or rate differential, with a minimum and an explicit discounting convention), a step-down schedule, a flat percentage, or defeasance (cost of the securities portfolio that funds the remaining payments plus stated costs).",
@@ -273,7 +273,7 @@ export const calculators = {
   },
   equity_waterfall: {
     id: "calc.equity_waterfall",
-    version: 1,
+    version: 2,
     title: "LP/GP equity distribution waterfall",
     description:
       "Split periodic project equity cash flows between LP and GP: preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR, and a residual split. Returns per-period LP and GP contributions and distributions (with the GP's promote) that foot to the cent, and LP, GP, and project IRRs and multiples, with the conventions to confirm against the operating agreement.",
@@ -309,7 +309,7 @@ export const calculators = {
   },
   reconcile_cam: {
     id: "calc.reconcile_cam",
-    version: 2,
+    version: 3,
     title: "Tie out CAM reconciliations against another system's results",
     description:
       "Reconcile FactLot's CAM reconciliation for one expense pool with another system's per-tenant results (Yardi or any other; parity is not claimed and is untested against a real export): give the calc_cam_reconciliation_batch input plus, per tenant, what the other system reported (share, gross-up, cap limit and reduction, admin fee, base-year or stop deduction, billed amount, estimates, balance; billed_amount required) and a tolerance. Returns per tenant and line FactLot's amount, the other amount, the difference and whether it is within tolerance, total_billed across matched tenant pairs, tenants missing on either side, and likely causes worded as hypotheses to check: a different pro rata share (and, when every share differs by one factor, the pool's denominator), or a FactLot rerun that matches the other system with lines left to the default controllable: true set uncontrollable, the cap's base year one year off, the other cap method, the other gross-up target or no gross-up, the admin fee before or after and within or outside the cap, or no fee on uncontrollable lines; and differing estimates paid.",

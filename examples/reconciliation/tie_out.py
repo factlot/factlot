@@ -408,7 +408,7 @@ def build() -> tuple[dict[str, bytes], dict[str, dict]]:
     vectors = {
         "reconcile_dcf.json": {"calculator": "calc.reconcile_dcf", "version": 2, "notes": DCF_NOTES,
                                "cases": dcf_vectors + EXTRA_DCF},
-        "reconcile_cam.json": {"calculator": "calc.reconcile_cam", "version": 2, "notes": CAM_NOTES,
+        "reconcile_cam.json": {"calculator": "calc.reconcile_cam", "version": 3, "notes": CAM_NOTES,
                                "cases": cam_vectors + EXTRA_CAM},
     }
     return files, vectors
@@ -615,6 +615,49 @@ def _small_cam() -> list[dict]:
     _assert(run("calc_reconcile_cam", inp_two)["value"], expect_two, "two tenants differing only in punctuation")
     out.append({"name": "SYNTHETIC small: two distinct tenants whose names normalize identically match by exact name",
                 "input": inp_two, "expect": expect_two})
+    # Raw pro_rata_share difference evaluated before display rounding against tolerance.share:
+    # (1) 0.33333333 vs 0.333333 (raw diff 3.3e-7) with tolerance.share = 0 must report outside tolerance (difference 3.3e-7).
+    inp_share_strict = {
+        "cam": {
+            "year": 2026,
+            "expenses": [{"category": "CAM", "amount": 1000000, "controllable": True, "variable": False}],
+            "tenants": [{"name": "Suite 100", "pro_rata_share": 0.33333333, "estimates_paid": 0}],
+        },
+        "other": {
+            "tenants": [{"tenant": "Suite 100", "pro_rata_share": 0.333333, "billed_amount": 333333.33}],
+        },
+        "tolerance": {"absolute": 1, "relative": 0, "share": 0},
+    }
+    expect_share_strict = {
+        "value.all_within_tolerance": False,
+        "value.cells_outside_tolerance": 1,
+        "value.tenants.0.lines.0.difference": 0.00000033,
+        "value.tenants.0.lines.0.within_tolerance": False,
+    }
+    _assert(run("calc_reconcile_cam", inp_share_strict)["value"], expect_share_strict, "share tolerance strict 0")
+    out.append({"name": "SYNTHETIC small: pro_rata_share raw diff 3.3e-7 with tolerance.share 0 is not masked by 6-dp pre-rounding",
+                "input": inp_share_strict, "expect": expect_share_strict})
+    # (2) 0.1234566 vs 0.1234560 (raw diff 6e-7) with tolerance.share = 8e-7 must report within tolerance.
+    inp_share_ok = {
+        "cam": {
+            "year": 2026,
+            "expenses": [{"category": "CAM", "amount": 1000000, "controllable": True, "variable": False}],
+            "tenants": [{"name": "Suite 100", "pro_rata_share": 0.1234566, "estimates_paid": 0}],
+        },
+        "other": {
+            "tenants": [{"tenant": "Suite 100", "pro_rata_share": 0.123456, "billed_amount": 123456.6}],
+        },
+        "tolerance": {"absolute": 1, "relative": 0, "share": 0.0000008},
+    }
+    expect_share_ok = {
+        "value.all_within_tolerance": True,
+        "value.cells_outside_tolerance": 0,
+        "value.tenants.0.lines.0.difference": 0.0000006,
+        "value.tenants.0.lines.0.within_tolerance": True,
+    }
+    _assert(run("calc_reconcile_cam", inp_share_ok)["value"], expect_share_ok, "share tolerance 8e-7")
+    out.append({"name": "SYNTHETIC small: pro_rata_share raw diff 6e-7 within tolerance.share 8e-7 is not inflated to 1e-6",
+                "input": inp_share_ok, "expect": expect_share_ok})
     out += [
         {"name": "the same tenant twice", "input": {"cam": CAM, "other": {"tenants": [
             {"tenant": "Suite 100", "billed_amount": 1}, {"tenant": "Suite 100", "billed_amount": 2}]}}, "expect_error": True},

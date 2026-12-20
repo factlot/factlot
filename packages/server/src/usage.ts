@@ -56,6 +56,9 @@ export interface UsageReport {
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
+/** Cap distinct tool keys tracked per (hour, key) bucket so unauthenticated traffic cannot grow memory without bound. */
+export const MAX_TOOL_KEYS_PER_BUCKET = 256;
+
 export interface UsageMeterOptions {
   /** Append one JSON line per call to this file. */
   file?: string;
@@ -95,7 +98,11 @@ export class UsageMeter {
       byTool = new Map();
       bucket.set(event.key, byTool);
     }
-    const counts = byTool.get(event.tool) ?? {
+    const toolKey =
+      byTool.has(event.tool) || byTool.size < MAX_TOOL_KEYS_PER_BUCKET
+        ? event.tool
+        : "other";
+    const counts = byTool.get(toolKey) ?? {
       calls: 0,
       errors: 0,
       duration_ms: 0,
@@ -103,14 +110,14 @@ export class UsageMeter {
     counts.calls += 1;
     if (event.status >= 400) counts.errors += 1;
     counts.duration_ms += event.durationMs;
-    byTool.set(event.tool, counts);
+    byTool.set(toolKey, counts);
 
     const file = this.#file;
     if (file) {
       const line = `${JSON.stringify({
         time: new Date(event.time).toISOString(),
         key: event.key,
-        tool: event.tool,
+        tool: toolKey,
         surface: event.surface,
         status: event.status,
         duration_ms: event.durationMs,
@@ -145,24 +152,36 @@ export class UsageMeter {
   }
 
   #window(startMs: number, endMs: number, key?: string): UsageWindow {
-    const keys: Record<string, KeyUsage> = {};
+    const acc = new Map<
+      string,
+      {
+        calls: number;
+        errors: number;
+        duration_ms: number;
+        tools: Map<string, ToolUsage>;
+      }
+    >();
     for (const [hour, bucket] of this.#buckets) {
       const hourStart = hour * HOUR_MS;
       if (hourStart < startMs || hourStart >= endMs) continue;
       for (const [name, byTool] of bucket) {
         if (key !== undefined && name !== key) continue;
-        const total = (keys[name] ??= {
-          calls: 0,
-          errors: 0,
-          duration_ms: 0,
-          tools: {},
-        });
-        for (const [tool, counts] of byTool) {
-          const t = (total.tools[tool] ??= {
+        let total = acc.get(name);
+        if (!total) {
+          total = {
             calls: 0,
             errors: 0,
             duration_ms: 0,
-          });
+            tools: new Map(),
+          };
+          acc.set(name, total);
+        }
+        for (const [tool, counts] of byTool) {
+          let t = total.tools.get(tool);
+          if (!t) {
+            t = { calls: 0, errors: 0, duration_ms: 0 };
+            total.tools.set(tool, t);
+          }
           t.calls += counts.calls;
           t.errors += counts.errors;
           t.duration_ms += counts.duration_ms;
@@ -171,6 +190,29 @@ export class UsageMeter {
           total.duration_ms += counts.duration_ms;
         }
       }
+    }
+    const keys: Record<string, KeyUsage> = {};
+    for (const [name, total] of acc) {
+      const toolsObj: Record<string, ToolUsage> = {};
+      for (const [tool, t] of total.tools) {
+        Object.defineProperty(toolsObj, tool, {
+          value: t,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+      Object.defineProperty(keys, name, {
+        value: {
+          calls: total.calls,
+          errors: total.errors,
+          duration_ms: total.duration_ms,
+          tools: toolsObj,
+        },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return {
       start: new Date(startMs).toISOString(),

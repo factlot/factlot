@@ -55,7 +55,9 @@
  * Nothing here logs an address, link or key.
  */
 import { billingDeps, siteUrl, type BillingDeps } from "./billing.ts";
+import { isCrossOriginFormPost } from "./body.ts";
 import { sendEmail } from "./email.ts";
+import { timingSafeEqualStrings } from "./timing.ts";
 import {
   DUE_AFTER_DAYS,
   DUE_UNTIL_DAYS,
@@ -251,13 +253,6 @@ function promoContext(
 const STOP_PURPOSE = "factlot-lifecycle-stop";
 const STOP_TOKEN = /^([0-9a-f]{64})\.([0-9a-f]{64})$/;
 
-function sameString(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 async function stopSignature(secret: string, h: string): Promise<string> {
   return hmacSha256Hex(secret, `${STOP_PURPOSE}|${h}`);
 }
@@ -276,7 +271,10 @@ export async function checkStopToken(
   const m = STOP_TOKEN.exec(token);
   const secret = env.RECOVERY_SIGNING_SECRET;
   if (!m || !secret) return undefined;
-  return sameString(m[2]!, await stopSignature(secret, m[1]!))
+  return (await timingSafeEqualStrings(
+    m[2]!,
+    await stopSignature(secret, m[1]!),
+  ))
     ? m[1]
     : undefined;
 }
@@ -883,9 +881,8 @@ export async function lifecycleRoute(
         status: 405,
         headers: { allow: "GET, HEAD, POST" },
       });
-    // Like the consent form: any Origin but this page's own, "null" included, is refused.
-    const origin = request.headers.get("origin");
-    if (origin && origin !== url.origin)
+    // Like the consent form: any Origin but this page's own, "null" included, or a cross-site Sec-Fetch-Site, is refused.
+    if (isCrossOriginFormPost(request, url))
       return stopFormPage(403, "This form only works on its own page.");
     const body = new URLSearchParams(opts.body ?? "");
     const email = (body.get("email") ?? "").trim();
@@ -959,8 +956,7 @@ async function paidConsentRoute(
   opts: LifecycleRouteOptions,
 ): Promise<Response> {
   const form = new URLSearchParams(opts.body ?? "");
-  const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin)
+  if (isCrossOriginFormPost(request, url))
     return messagePage(
       403,
       "Optional emails",

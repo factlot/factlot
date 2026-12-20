@@ -794,7 +794,7 @@ def equity_waterfall(raw: Any) -> Result:
             x = -cf
             state["capital"] += x
             lp_c = round_(x * s, 2)
-            gp_c = round_(x - lp_c, 2)
+            gp_c = round_(round_(x, 2) - lp_c, 2)
             for i in range(len(balances)):
                 balances[i] = balances[i] + x * s
         elif cf > 0:
@@ -858,25 +858,26 @@ def equity_waterfall(raw: Any) -> Result:
                 parts[3 + len(tiers)] = x
                 pay_lp((1 - residual) * x * s)
                 rem[0] = 0
-        # Cents that foot: the LP's share is rounded and the GP takes the rest of the cash flow; each
-        # tier column is rounded and the last tier paid takes the rest.
-        rounded = [round_(x, 2) for x in parts]
-        last_paid = -1
-        for i, x in enumerate(parts):
-            if x > 0:
-                last_paid = i
-        if last_paid >= 0:
-            others = 0.0
-            for i, x in enumerate(rounded):
-                if i != last_paid:
-                    others += x
-            rounded[last_paid] = round_(cf - others, 2)
+        # Cents that foot: the LP's share is rounded and the GP takes the rest of the rounded cash flow;
+        # tier columns are rounded by monotonic cumulative totals in waterfall payment priority order so
+        # every column is non-negative and each row foots to round_(cf, 2).
+        cf_rounded = round_(cf, 2)
+        rounded = [0.0] * len(parts)
+        if cf > 0:
+            order_idx = ([1, 0] if order == "capital_then_pref" else [0, 1]) + list(range(2, len(parts)))
+            cum = 0.0
+            prev_cum_rounded = 0.0
+            for idx in order_idx:
+                cum += parts[idx]
+                cum_rounded = round_(cum, 2)
+                rounded[idx] = round_(cum_rounded - prev_cum_rounded, 2)
+                prev_cum_rounded = cum_rounded
         lp_dist = round_(acc["lp"], 2) if cf > 0 else 0
-        gp_dist = round_(cf - lp_dist, 2) if cf > 0 else 0
+        gp_dist = round_(cf_rounded - lp_dist, 2) if cf > 0 else 0
         gp_promote = round_(acc["promote"], 2) if cf > 0 else 0
         periods.append({
             "period": k,
-            "cash_flow": cf,
+            "cash_flow": cf_rounded,
             "lp_contribution": lp_c,
             "gp_contribution": gp_c,
             "pref": rounded[0],
@@ -899,8 +900,8 @@ def equity_waterfall(raw: Any) -> Result:
         gp_net.append(round_(gp_dist - gp_c, 2))
 
     t.step("Rounding",
-           "every period's LP distribution is rounded to the cent and the GP receives the rest of the cash flow; tier "
-           "columns are rounded and the last tier paid in the period takes the rest, so each row foots; totals are "
+           "every period's LP distribution is rounded to the cent and the GP receives the rest of the rounded cash flow; "
+           "tier columns are rounded by cumulative totals so every column is non-negative and each row foots; totals are "
            "row sums")
 
     def party(contrib: float, dist: float, net: list[float], who: str) -> dict[str, Any]:
@@ -952,7 +953,7 @@ def equity_waterfall(raw: Any) -> Result:
            "capital and splits pari passu with the LP; the catch-up target is a share of all profit (pref included); "
            "distributions are not clawed back.")
 
-    return t.result("calc.equity_waterfall", 1, {
+    return t.result("calc.equity_waterfall", 2, {
         "periods": periods,
         "lp": lp,
         "gp": gp,
@@ -1014,6 +1015,8 @@ def exchange_1031(raw: Any) -> Result:
     if due is not None and due < start:
         fail("tax_return_due_date", "must not be before relinquished_transfer_date")
     for i, p in enumerate(props):
+        if p["received_date"] is not None and not p["received"]:
+            fail(f"identified_properties.{i}.received", "must be true when received_date is given")
         if p["received_date"] is not None and p["received_date"] < start:
             fail(f"identified_properties.{i}.received_date", "must not be before relinquished_transfer_date")
 

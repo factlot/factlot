@@ -229,6 +229,21 @@
         }
       },
       "expect_error": true
+    },
+    {
+      "name": "monthly compounding escalation overflowing float64 is a clean input error",
+      "input": {
+        "commencement_date": "2026-01-01",
+        "term_months": 1200,
+        "area_sf": 10000,
+        "starting_rent_psf_annual": 40,
+        "escalation": {
+          "type": "percent",
+          "rate": 0.99,
+          "every_months": 1
+        }
+      },
+      "expect_error": true
     }
   ]
 }

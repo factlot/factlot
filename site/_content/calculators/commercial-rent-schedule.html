@@ -7,6 +7,19 @@
   rows (<code>include_monthly</code>).
 </p>
 
+<h2>Method and conventions</h2>
+<p>
+  Lease months run sequentially from <code>commencement_date</code> through
+  <code>term_months</code> (calendar-month clamping in shorter months, with
+  <code>expiration_date</code> equal to commencement plus
+  <code>term_months</code> minus one day). Each month's scheduled rent is
+  <code>area_sf &times; annual_rate &divide; 12</code> rounded to the cent half
+  away from zero (set <code>round_rate_to_cents</code> when the lease rounds the
+  escalated $/SF/yr rate before multiplying by area); escalations must leave
+  base rent non-negative in every month. Months listed in
+  <code>abated_months</code> abate 100% of that month's base rent.
+</p>
+
 <h2>Inputs that matter</h2>
 <ul>
   <li>
