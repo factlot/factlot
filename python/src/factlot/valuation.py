@@ -1160,7 +1160,7 @@ def exchange_1031(raw: Any) -> Result:
         total_boot = t.step("Total boot", round_(cash_boot + mortgage_boot, 2), "cash boot + mortgage boot", "USD")
         trade_down = t.step("Trade-down", round_(max(0, realized - rep["purchase_price"]), 2),
                             f"max(0, {fmt_money(realized)} amount realized − {fmt_money(rep['purchase_price'])} "
-                            "replacement price)", "USD")
+                            "replacement contract price, excluding acquisition costs)", "USD")
         gain = limited = None
         if rel["adjusted_basis"] is not None:
             gain = t.step("Realized gain", round_(realized - rel["adjusted_basis"], 2),

@@ -366,7 +366,7 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
     const tradeDown = t.step(
       "Trade-down",
       round(Math.max(0, realized - rep.purchase_price), 2),
-      `max(0, ${fmtMoney(realized)} amount realized − ${fmtMoney(rep.purchase_price)} replacement price)`,
+      `max(0, ${fmtMoney(realized)} amount realized − ${fmtMoney(rep.purchase_price)} replacement contract price, excluding acquisition costs)`,
       "USD",
     );
     let gain: number | null = null;
