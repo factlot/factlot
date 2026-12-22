@@ -115,7 +115,7 @@ jobs:
           PYPI_TRUSTED_PUBLISHING: ${{ vars.PYPI_TRUSTED_PUBLISHING }}
         run: |
           missing=""
-          [ -n "$NPM_TOKEN" ] || missing="$missing\n  - repository secret NPM_TOKEN (an npm granular access token for the @factlot org)"
+          # NPM_TOKEN is optional: all 6 @factlot/* packages are wired to GitHub Actions OIDC Trusted Publishing
           [ "$PYPI_TRUSTED_PUBLISHING" = "ready" ] || missing="$missing\n  - repository variable PYPI_TRUSTED_PUBLISHING=ready (set it once the PyPI trusted publisher for this workflow exists)"
           if [ -n "$missing" ]; then
             if [ "$EVENT" = "push" ]; then
@@ -203,6 +203,7 @@ jobs:
       - name: Pack the npm tarballs (what `npm publish` would upload)
         run: |
           mkdir -p release/npm
+          if [ -n "$NPM_TOKEN_OPT" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN_OPT"; else unset NODE_AUTH_TOKEN; rm -f ~/.npmrc "$NPM_CONFIG_USERCONFIG"; fi
           for p in schema id calc tools mcp server; do
             npm pack "./packages/$p" --pack-destination release/npm
           done
@@ -262,11 +263,14 @@ jobs:
           node-version: 22
           cache: npm
           registry-url: https://registry.npmjs.org
+      - name: Ensure npm >= 11.5 for GitHub Actions OIDC Trusted Publishing
+        if: ${{ secrets.NPM_TOKEN == '' }}
+        run: npm install -g npm@latest
       - run: npm ci
       - run: npm run build
       - name: Publish in dependency order
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN_OPT: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           for p in schema id calc tools mcp server; do
