@@ -1,6 +1,6 @@
 """The FactLot Python SDK, fully offline: give a model the tool definitions, run its calls locally.
 
-    pip install "git+https://github.com/factlot/factlot.git@v0.8.0#subdirectory=python"
+    pip install "git+https://github.com/factlot/factlot.git@v0.9.0#subdirectory=python"
     python3 examples/local_tools.py
 """
 

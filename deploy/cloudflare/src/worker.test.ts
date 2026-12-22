@@ -12,6 +12,7 @@ import { createHandler } from "@factlot/server";
 import {
   TX_EQUITY_NOTICE,
   TX_EQUITY_RULE,
+  anthropicTools,
   configureAttestation,
   configureRegistry,
   configureRegistryRunner,
@@ -14192,5 +14193,89 @@ describe("Meter.freeDocument: the account's one free document", () => {
     clock.t += 800 * 24 * 3600_000;
     m.cleanup();
     assert.ok(m.freeDocument({ op: "status" }).used);
+  });
+});
+
+describe("MCP tools/list calculator schema fidelity and 250 KB connector budget", () => {
+  it("keeps full nested schemas and untruncated descriptions on all calculators while staying under 250 KB", async () => {
+    const e = env();
+    e.RL_ANON = new CountingLimit(100);
+    const catalogTools = anthropicTools().map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.input_schema,
+    }));
+    const realListApi = {
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { tools: structuredClone(catalogTools) },
+          }),
+          { headers: { "content-type": "application/json" } },
+        ),
+    };
+    const res = await call(e, realListApi, "/mcp", {
+      body: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+    });
+    assert.equal(res.status, 200);
+    const rawText = await res.text();
+    const byteLen = Buffer.byteLength(rawText, "utf8");
+    assert.ok(
+      byteLen < 245_000,
+      `expected tools/list < 245 KB, got ${byteLen} bytes`,
+    );
+    const parsed = JSON.parse(rawText) as {
+      result: {
+        tools: Array<{
+          name: string;
+          description: string;
+          inputSchema: Record<string, unknown>;
+        }>;
+      };
+    };
+    const listed = parsed.result.tools;
+    const calcs = listed.filter(
+      (t) => t.name.startsWith("calc_") || t.name.startsWith("rules_"),
+    );
+    assert.equal(calcs.length, 28);
+    for (const tool of listed) {
+      assert.ok(
+        !tool.description.endsWith("…") && !tool.description.endsWith("..."),
+        `${tool.name} description ends with ellipsis`,
+      );
+    }
+    const byName = new Map(calcs.map((t) => [t.name, t]));
+    const proposalsItem = (
+      byName.get("calc_compare_proposals")?.inputSchema.properties as Record<
+        string,
+        { items?: { properties?: Record<string, unknown> } }
+      >
+    )?.proposals?.items?.properties;
+    assert.ok(
+      proposalsItem?.schedule && proposalsItem?.ti_allowance_psf,
+      "calc_compare_proposals retains nested proposals[].schedule and ti_allowance_psf",
+    );
+    const dcfLeasesItem = (
+      byName.get("calc_dcf_pro_forma")?.inputSchema.properties as Record<
+        string,
+        { items?: { properties?: Record<string, unknown> } }
+      >
+    )?.leases?.items?.properties;
+    assert.ok(
+      dcfLeasesItem?.rent_psf_annual && dcfLeasesItem?.months_remaining,
+      "calc_dcf_pro_forma retains nested leases[] fields",
+    );
+    const camExpensesItem = (
+      byName.get("calc_cam_reconciliation")?.inputSchema.properties as Record<
+        string,
+        { items?: { properties?: Record<string, unknown> } }
+      >
+    )?.expenses?.items?.properties;
+    assert.ok(
+      camExpensesItem?.category && camExpensesItem?.controllable,
+      "calc_cam_reconciliation retains nested expenses[] fields",
+    );
   });
 });

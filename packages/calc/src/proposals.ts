@@ -461,6 +461,10 @@ export function compareProposals(
     t.warn(
       "downtime_months applies to the landlord perspective only; ignored for the tenant.",
     );
+  if (tenant && input.proposals.some((p) => p.ti_allowance_psf > 0))
+    t.warn(
+      "ti_allowance_psf applies to the landlord perspective only and is not subtracted in the tenant view; pass tenant buildout costs net of allowances in tenant_upfront_costs.",
+    );
   if (
     (raw as { discount_rate_annual?: unknown }).discount_rate_annual ===
     undefined

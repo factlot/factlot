@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "factlot"
-version = "0.8.0"
+version = "0.9.0"
 description = "An open fact layer for commercial real estate AI agents: deterministic calculators, FactLot IDs, and fact validation."
 readme = "README.md"
 license = "Apache-2.0"

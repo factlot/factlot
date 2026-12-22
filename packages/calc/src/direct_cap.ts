@@ -202,6 +202,21 @@ export function directCap(raw: DirectCapInput): CalcResult<DirectCap> {
       );
   }
 
+  if (
+    input.cap_rate !== undefined &&
+    (input.cap_rate < 0.01 || input.cap_rate > 0.25)
+  )
+    t.warn(
+      `cap_rate is ${fmtPct(input.cap_rate, 3)}, outside the typical 1%–25% commercial cap-rate range; confirm the decimal rate.`,
+    );
+  if (
+    input.price !== undefined &&
+    implied !== null &&
+    (implied < 0.005 || implied > 0.5)
+  )
+    t.warn(
+      `price (${fmtMoney(input.price)}) implies a cap rate of ${fmtPct(implied, 2)} on capitalized income (${fmtMoney(income)}); confirm price is in full dollars.`,
+    );
   if (input.noi_basis === undefined)
     t.warn(
       "noi_basis not given: a cap rate applies only to NOI on the same basis (trailing 12, forward 12, or stabilized); state which one the market evidence uses.",

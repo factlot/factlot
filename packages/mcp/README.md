@@ -39,10 +39,10 @@ Connect directly to `https://api.factlot.com/mcp` in Claude Custom Connectors, C
 ### Option 3 — Docker or Claude Desktop Extension (`.mcpb`)
 
 ```bash
-docker run --rm -i ghcr.io/factlot/factlot:0.8.0 node packages/mcp/dist/bin.js
+docker run --rm -i ghcr.io/factlot/factlot:0.9.0 node packages/mcp/dist/bin.js
 ```
 
-Or download `factlot-0.8.0.mcpb` from [GitHub Releases](https://github.com/factlot/factlot/releases).
+Or download `factlot-0.9.0.mcpb` from [GitHub Releases](https://github.com/factlot/factlot/releases).
 
 ## Greater Houston CRE & Texas Coverage
 

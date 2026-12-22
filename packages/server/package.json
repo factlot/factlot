@@ -1,6 +1,6 @@
 {
   "name": "@factlot/server",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Remote FactLot commercial real estate (CRE) connector: Streamable HTTP MCP endpoint, REST API, and OpenAPI for Houston HCAD facts and 26 CRE calculators.",
   "license": "Apache-2.0",
   "author": "FactLot <robert@factlot.com> (https://factlot.com)",
@@ -58,8 +58,8 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@factlot/mcp": "0.8.0",
-    "@factlot/tools": "0.8.0",
+    "@factlot/mcp": "0.9.0",
+    "@factlot/tools": "0.9.0",
     "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "bin": {

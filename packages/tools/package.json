@@ -1,6 +1,6 @@
 {
   "name": "@factlot/tools",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "FactLot commercial real estate (CRE) AI tool catalog: Houston HCAD registry and 26 CRE calculator tools with native definitions for Claude, OpenAI, Gemini, Bedrock, Mistral, and OpenAPI.",
   "license": "MIT",
   "author": "FactLot <robert@factlot.com> (https://factlot.com)",
@@ -60,9 +60,9 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@factlot/calc": "0.8.0",
-    "@factlot/id": "0.8.0",
-    "@factlot/schema": "0.8.0",
+    "@factlot/calc": "0.9.0",
+    "@factlot/id": "0.9.0",
+    "@factlot/schema": "0.9.0",
     "zod": "^4.6.7"
   }
 }

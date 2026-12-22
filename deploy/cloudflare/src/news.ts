@@ -12,6 +12,11 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "Tangential double-root IRR detection and full calculator MCP schemas (release 0.9.0): calc.irr@4 detects exact and off-grid tangential multiple roots at stationary points of NPV'(r) = 0, hosted MCP tools/list preserves full nested schemas and descriptions on every calculator under the 250 KB cap, calc_direct_cap warns on extreme cap rates, and calc_compare_proposals warns when ti_allowance_psf is supplied in the tenant view.",
+    changelog:
+      "Tangential double-root IRR detection and full calculator MCP schemas",
+  },
+  {
     text: "Month-end lease schedules, close-root IRR bracketing and calculator MCP pack (release 0.8.0): formula updates to calc.rent_schedule@2 (end-of-month period boundaries and step-down warnings) and calc.irr@3 (0.1% grid plus Rolle derivative subdivision for closely spaced roots), ASC 842 zero-ROU regrowth warnings, late §25.19 protest notices and /mcp?pack=calculators.",
     changelog: "Gold-standard and edge-case calculator audit",
   },

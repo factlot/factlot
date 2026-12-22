@@ -3479,12 +3479,40 @@ function withHostedIndexEntries(
  * `listed` at the end of a tools/list result (the last page, when the list is paged).
  */
 /**
- * Compact a hosted MCP tool definition so tools/list (71+ tools) stays comfortably under the
- * Claude Connectors Directory 250 KB total payload cap and shallow nesting limit, while keeping
- * every top-level parameter, type, enum, required field, and annotation intact. Full nested
- * schemas remain available via `schema_get` and `factlot://schemas/tools`, and the server
- * validates every call against the full schema.
+ * Format listed MCP tools so tools/list stays comfortably under the Claude Connectors Directory
+ * 250 KB payload cap while keeping 100% of every calculator, statutory rule, and comparable
+ * tool's full description and full nested inputSchema intact (zero description truncation and
+ * zero stripped nested properties). Non-calculator document/package/report tools summarize long
+ * multi-paragraph descriptions at clean sentence boundaries without trailing ellipses.
  */
+function firstSentences(s: string, limit: number): string {
+  const clean = s.replace(/(?:…|\.\.\.)\s*$/, ".").trim();
+  if (clean.length <= limit) return clean;
+  const cut = clean.slice(0, limit);
+  for (const sep of [". ", "; "]) {
+    const idx = cut.lastIndexOf(sep);
+    if (idx >= 40) return `${cut.slice(0, idx).replace(/[,;:\s.…]+$/, "")}.`;
+  }
+  const firstDot = clean.indexOf(". ");
+  if (firstDot > 0 && firstDot <= limit + 80) {
+    return `${clean.slice(0, firstDot).replace(/[,;:\s.…]+$/, "")}.`;
+  }
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 30 ? cut.slice(0, space) : cut).replace(/[,;:\s.…]+$/, "")}.`;
+}
+
+function cleanFullMcpSchema(node: unknown): unknown {
+  if (!node || typeof node !== "object") return node;
+  if (Array.isArray(node)) return node.map(cleanFullMcpSchema);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    if (k === "$schema" || k === "propertyNames") continue;
+    if (k === "additionalProperties" && v === false) continue;
+    out[k] = cleanFullMcpSchema(v);
+  }
+  return out;
+}
+
 function compactMcpSchema(node: unknown, depth = 0, maxDepth = 2): unknown {
   if (!node || typeof node !== "object") return node;
   if (Array.isArray(node))
@@ -3500,10 +3528,7 @@ function compactMcpSchema(node: unknown, depth = 0, maxDepth = 2): unknown {
     else if (rec.items) out.type = "array";
     else out.type = "object";
     if (typeof rec.description === "string") {
-      out.description =
-        rec.description.length > 90
-          ? `${rec.description.slice(0, 87).trimEnd()}…`
-          : rec.description;
+      out.description = firstSentences(rec.description, 90);
     }
     if (out.type === "array") {
       const itemType =
@@ -3521,7 +3546,7 @@ function compactMcpSchema(node: unknown, depth = 0, maxDepth = 2): unknown {
     if (k === "$schema" || k === "propertyNames") continue;
     if (k === "additionalProperties" && v === false) continue;
     if (k === "description" && typeof v === "string") {
-      out[k] = v.length > 100 ? `${v.slice(0, 97).trimEnd()}…` : v;
+      out[k] = firstSentences(v, 95);
       continue;
     }
     if (k === "properties" && v && typeof v === "object") {
@@ -3546,20 +3571,35 @@ function compactMcpSchema(node: unknown, depth = 0, maxDepth = 2): unknown {
   return out;
 }
 
+function isFullSchemaTool(name: string): boolean {
+  return (
+    name.startsWith("calc_") ||
+    name.startsWith("rules_") ||
+    name.startsWith("lease_comp_")
+  );
+}
+
 function compactListedTool(tool: unknown, scoped = false): unknown {
   if (!tool || typeof tool !== "object") return tool;
   const t = tool as Record<string, unknown>;
-  const maxDesc = scoped ? 600 : 220;
-  const maxDepth = scoped ? 4 : 2;
+  const name = typeof t.name === "string" ? t.name : "";
+  if (scoped || isFullSchemaTool(name)) {
+    return {
+      ...t,
+      ...(t.inputSchema !== undefined
+        ? { inputSchema: cleanFullMcpSchema(t.inputSchema) }
+        : {}),
+    };
+  }
   const desc =
-    typeof t.description === "string" && t.description.length > maxDesc
-      ? `${t.description.slice(0, maxDesc - 3).trimEnd()}…`
+    typeof t.description === "string"
+      ? firstSentences(t.description, 220)
       : t.description;
   return {
     ...t,
     ...(desc !== undefined ? { description: desc } : {}),
     ...(t.inputSchema !== undefined
-      ? { inputSchema: compactMcpSchema(t.inputSchema, 0, maxDepth) }
+      ? { inputSchema: compactMcpSchema(t.inputSchema, 0, 2) }
       : {}),
   };
 }
@@ -3649,7 +3689,17 @@ async function withAccountTools(
   listed: unknown[],
   pack?: string | null,
 ): Promise<Response> {
-  const answer = (body: unknown) => withHeaders(json(200, body), corsHeaders());
+  const answer = (body: unknown, compact = false) =>
+    compact
+      ? new Response(JSON.stringify(body), {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+            ...corsHeaders(),
+          },
+        })
+      : withHeaders(json(200, body), corsHeaders());
   if (res.status === 202 && answers.length > 0)
     return answer(batch ? answers : answers[0]);
   if (
@@ -3665,6 +3715,7 @@ async function withAccountTools(
   }
   const allowedPack = pack ? MCP_TOOL_PACKS[pack.toLowerCase()] : undefined;
   const inner = Array.isArray(parsed) ? parsed : [parsed];
+  let compactedList = false;
   for (const m of inner as {
     id?: unknown;
     result?: {
@@ -3675,6 +3726,7 @@ async function withAccountTools(
   }[]) {
     if (!listIds.includes(m?.id)) continue;
     if (Array.isArray(m.result?.tools) && !m.result.nextCursor) {
+      compactedList = true;
       m.result.tools.push(...listed);
       const filtered = allowedPack
         ? m.result.tools.filter(
@@ -3691,7 +3743,7 @@ async function withAccountTools(
     } else withHostedIndexEntries(m.result?.contents?.[0], listed);
   }
   const all = [...inner, ...answers];
-  return answer(batch ? all : all[0]);
+  return answer(batch ? all : all[0], compactedList);
 }
 
 /** /v1/account, /v1/account/usage and the key-management endpoints, for a live key. */

@@ -6,6 +6,7 @@ import {
   compareProposals,
   criticalDates,
   dcfProForma,
+  directCap,
   equityWaterfall,
   exchange1031,
   hotelMetrics,
@@ -57,12 +58,26 @@ test("audit H1: compareProposals tenant view does not double-count ti_allowance_
   );
 });
 
-test("audit M1: irr finds both 0% and 1% roots in [-100, 201, -101] and warns", () => {
+test("audit M1: irr finds both 0% and 1% roots in [-100, 201, -101] and exact tangential double roots", () => {
   const res = irr({ cash_flows: [-100, 201, -101] });
-  assert.equal(res.formula.version, 3);
+  assert.equal(res.formula.version, 4);
   assert.deepEqual(res.value.roots, [0, 0.01]);
   assert.equal(res.value.irr_periodic, 0);
   assert.ok(res.warnings.some((w) => w.includes("Multiple IRRs exist")));
+
+  // Dec 21 re-run: exact tangential double root at 10% (-1000 + 2200/1.1 - 1210/1.21 = 0)
+  const double10 = irr({ cash_flows: [-1000, 2200, -1210] });
+  assert.equal(double10.formula.version, 4);
+  assert.deepEqual(double10.value.roots, [0.1]);
+  assert.equal(double10.value.irr_periodic, 0.1);
+
+  const doubleNeg20 = irr({ cash_flows: [-1000, 1600, -640] });
+  assert.deepEqual(doubleNeg20.value.roots, [-0.2]);
+
+  const offGridDouble = irr({ cash_flows: [-1000000, 2246900, -1262139.9025] });
+  assert.deepEqual(offGridDouble.value.roots, [0.12345]);
+
+  assert.throws(() => irr({ cash_flows: [-1000, 2200, -1210.01] }));
 });
 
 test("audit M2 & M3: rentSchedule month-end convention and negative escalation warning", () => {
@@ -351,5 +366,51 @@ test("audit minor warnings, schema bounds, and late TX protest notices", () => {
   });
   assert.ok(
     rd.warnings.some((w) => w.includes("No single-cause hypothesis matched")),
+  );
+
+  // Dec 21 re-run: directCap warns on 0.01% cap rate ($10B value) and extreme implied cap rate
+  const dc = directCap({
+    noi: 1_000_000,
+    noi_basis: "stabilized",
+    cap_rate: 0.0001,
+    price: 1,
+  });
+  assert.equal(dc.value.stabilized_value, 10_000_000_000);
+  assert.ok(dc.warnings.some((w) => w.includes("cap_rate is 0.01%")));
+  assert.ok(
+    dc.warnings.some((w) => w.includes("price ($1.00) implies a cap rate")),
+  );
+
+  // Dec 21 re-run: compareProposals tenant view warns when ti_allowance_psf > 0 is passed
+  const cp = compareProposals({
+    perspective: "tenant",
+    discount_rate_annual: 0.08,
+    proposals: [
+      {
+        name: "Gross Buildout Entered",
+        schedule: {
+          commencement_date: "2027-01-01",
+          term_months: 60,
+          area_sf: 10000,
+          starting_rent_psf_annual: 30,
+        },
+        ti_allowance_psf: 50,
+        tenant_upfront_costs: 800000,
+      },
+      {
+        name: "Turnkey",
+        schedule: {
+          commencement_date: "2027-01-01",
+          term_months: 60,
+          area_sf: 10000,
+          starting_rent_psf_annual: 30,
+        },
+      },
+    ],
+  });
+  assert.ok(
+    cp.warnings.some((w) =>
+      w.includes("ti_allowance_psf applies to the landlord perspective only"),
+    ),
   );
 });

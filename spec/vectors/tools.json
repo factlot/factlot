@@ -804,6 +804,7 @@
       },
       "expect": {
         "warnings": [
+          "ti_allowance_psf applies to the landlord perspective only and is not subtracted in the tenant view; pass tenant buildout costs net of allowances in tenant_upfront_costs.",
           "Terms differ (60 to 84 months); annualizing compares cost per year but does not price the re-leasing, renewal, or relocation risk after the shorter term ends.",
           "Proposals commence on different dates (2027-01-01, 2030-01-01); each is valued as of its own commencement, so the ranking ignores the timing difference."
         ]

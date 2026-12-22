@@ -1,7 +1,7 @@
 {
   "name": "factlot",
   "displayName": "FactLot",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Commercial real estate skills and MCP tools: deterministic CRE calculators (loan sizing, lease economics, CAM, ASC 842, returns, DCF, waterfalls, 1031 exchanges, hotel metrics, Texas protest deadlines & unequal-appraisal math) and cited US parcel records. All calculator and registry tools are read-only; the hosted server also includes fact_package_send (which sends a verified fact package such as a CAM audit, estoppel, or rent roll to an external counterparty only when explicitly confirmed) and report_create (which generates downloadable reports). No tool deletes data, initiates payments, or changes access.",
   "author": {
     "name": "FactLot",

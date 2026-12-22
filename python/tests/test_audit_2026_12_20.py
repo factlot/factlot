@@ -7,6 +7,7 @@ from factlot.calc import (
     compare_proposals,
     critical_dates,
     dcf_pro_forma,
+    direct_cap,
     equity_waterfall,
     exchange_1031,
     hotel_metrics,
@@ -61,13 +62,27 @@ class Audit20261220Tests(unittest.TestCase):
 
     def test_m1_irr_finds_close_roots(self):
         res = irr({"cash_flows": [-100, 201, -101]})
-        self.assertEqual(res["formula"]["version"], 3)
+        self.assertEqual(res["formula"]["version"], 4)
         self.assertEqual(res["value"]["roots"], [0, 0.01])
         self.assertEqual(res["value"]["irr_periodic"], 0)
         self.assertTrue(any("Multiple IRRs exist" in w for w in res["warnings"]))
 
         sub_10bp = irr({"cash_flows": [-100000000, 200100000, -100100016]})
         self.assertEqual(sub_10bp["value"]["roots"], [0.0002, 0.0008])
+
+        double_10 = irr({"cash_flows": [-1000, 2200, -1210]})
+        self.assertEqual(double_10["formula"]["version"], 4)
+        self.assertEqual(double_10["value"]["roots"], [0.1])
+        self.assertEqual(double_10["value"]["irr_periodic"], 0.1)
+
+        double_neg20 = irr({"cash_flows": [-1000, 1600, -640]})
+        self.assertEqual(double_neg20["value"]["roots"], [-0.2])
+
+        off_grid_double = irr({"cash_flows": [-1000000, 2246900, -1262139.9025]})
+        self.assertEqual(off_grid_double["value"]["roots"], [0.12345])
+
+        with self.assertRaises(CalcInputError):
+            irr({"cash_flows": [-1000, 2200, -1210.01]})
 
     def test_m2_and_m3_rent_schedule_month_end_and_negative_escalation(self):
         cases = [
@@ -283,6 +298,44 @@ class Audit20261220Tests(unittest.TestCase):
             },
         })
         self.assertTrue(any("No single-cause hypothesis matched" in w for w in rd["warnings"]))
+
+        dc = direct_cap({
+            "noi": 1000000,
+            "noi_basis": "stabilized",
+            "cap_rate": 0.0001,
+            "price": 1,
+        })
+        self.assertEqual(dc["value"]["stabilized_value"], 10000000000)
+        self.assertTrue(any("cap_rate is 0.01%" in w for w in dc["warnings"]))
+        self.assertTrue(any("price ($1.00) implies a cap rate" in w for w in dc["warnings"]))
+
+        cp = compare_proposals({
+            "perspective": "tenant",
+            "discount_rate_annual": 0.08,
+            "proposals": [
+                {
+                    "name": "Gross Buildout Entered",
+                    "schedule": {
+                        "commencement_date": "2027-01-01",
+                        "term_months": 60,
+                        "area_sf": 10000,
+                        "starting_rent_psf_annual": 30,
+                    },
+                    "ti_allowance_psf": 50,
+                    "tenant_upfront_costs": 800000,
+                },
+                {
+                    "name": "Turnkey",
+                    "schedule": {
+                        "commencement_date": "2027-01-01",
+                        "term_months": 60,
+                        "area_sf": 10000,
+                        "starting_rent_psf_annual": 30,
+                    },
+                },
+            ],
+        })
+        self.assertTrue(any("ti_allowance_psf applies to the landlord perspective only" in w for w in cp["warnings"]))
 
 
 if __name__ == "__main__":

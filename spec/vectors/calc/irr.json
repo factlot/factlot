@@ -1,6 +1,6 @@
 {
   "calculator": "calc.irr",
-  "version": 3,
+  "version": 4,
   "cases": [
     {
       "name": "simple bond-like flows",
@@ -83,6 +83,39 @@
         ]
       },
       "tolerance": 1e-8
+    },
+    {
+      "name": "exact tangential double root at 10% (hand check: -1000 * (1 - 1.1 / 1.1)^2 = -1000 + 2200/1.1 - 1210/1.21 = 0)",
+      "input": {
+        "cash_flows": [-1000, 2200, -1210]
+      },
+      "expect": {
+        "value.irr_periodic": 0.1,
+        "value.irr_annual": 0.1,
+        "value.roots": [0.1],
+        "warnings": [
+          "Cash flows change sign 2 times (non-conventional series); only one IRR was found between -99.99% and 1000% per period, though additional roots may exist outside that range."
+        ]
+      },
+      "tolerance": 1e-8
+    },
+    {
+      "name": "off-grid tangential double root at 12.345% (hand check: -1000000 * (1 - 1.12345 / (1 + r))^2 = 0 at r = 0.12345)",
+      "input": {
+        "cash_flows": [-1000000, 2246900, -1262139.9025]
+      },
+      "expect": {
+        "value.irr_periodic": 0.12345,
+        "value.roots": [0.12345]
+      },
+      "tolerance": 1e-8
+    },
+    {
+      "name": "near-tangential curve with negative discriminant (2200^2 - 4 * 1000 * 1210.01 = -40 < 0) has no real IRR",
+      "input": {
+        "cash_flows": [-1000, 2200, -1210.01]
+      },
+      "expect_error": true
     }
   ]
 }

@@ -303,7 +303,7 @@ test("every calculator input field is described for agents", async () => {
   assert.deepEqual(missing, []);
 });
 
-test("irr@3: a long series reports no spurious roots near -100%", () => {
+test("irr@4: a long series reports no spurious roots near -100%", () => {
   // 200 alternating flows: (1 + r)^t underflows to 0 for r near -1 and the NPV there is NaN.
   // calc.irr@1 bracketed those NaN values and reported roots at -99.99%, -99% and -98%.
   const flows = Array.from(
@@ -311,7 +311,7 @@ test("irr@3: a long series reports no spurious roots near -100%", () => {
     (_, i) => (i % 2 ? 1 : -1) * (1 + (i % 7)),
   );
   const r = irr({ cash_flows: flows });
-  assert.equal(r.formula.version, 3);
+  assert.equal(r.formula.version, 4);
   assert.ok(r.value.roots.every((x) => x > -0.9));
   assert.deepEqual(r.warnings, [
     "Cash flows change sign 199 times (non-conventional series); only one IRR was found between -99.99% and 1000% per period, though additional roots may exist outside that range.",

@@ -260,6 +260,10 @@ def direct_cap(raw: Any) -> Result:
         else:
             t.warn("Price plus the below-the-line adjustments is not positive, so no all-in cap rate is reported.")
 
+    if cap is not None and (cap < 0.01 or cap > 0.25):
+        t.warn(f"cap_rate is {fmt_pct(cap, 3)}, outside the typical 1%–25% commercial cap-rate range; confirm the decimal rate.")
+    if price is not None and implied is not None and (implied < 0.005 or implied > 0.5):
+        t.warn(f"price ({fmt_money(price)}) implies a cap rate of {fmt_pct(implied, 2)} on capitalized income ({fmt_money(income)}); confirm price is in full dollars.")
     if basis is None:
         t.warn("noi_basis not given: a cap rate applies only to NOI on the same basis (trailing 12, forward 12, or "
                "stabilized); state which one the market evidence uses.")

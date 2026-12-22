@@ -2,7 +2,7 @@
 
 Every way an agent developer could install FactLot on 3 November 2026, run end to end by hand on a
 clean checkout of version 0.1.0, with the exact commands and results. This record has not been
-re-run by hand since: the repository has since gone public and releases up to v0.8.0 have been
+re-run by hand since: the repository has since gone public and releases up to v0.9.0 have been
 published, and its tool counts, file names and "not available yet" list describe 0.1.0, not the
 current release. What runs on every change and every release tag instead is automated: CI
 (`ci.yml`) builds the packages and the Claude Desktop extension and runs the end-to-end MCP test,

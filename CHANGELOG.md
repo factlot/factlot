@@ -13,6 +13,19 @@ step (`node scripts/release/changelog.mjs release <version>`) moves it under the
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Changed
+
+- Tangential double-root IRR detection and full calculator MCP schemas (`calc.irr@4`):
+  - `calc_irr` (`calc.irr@4`, was `@3`): detects exact and off-grid even-multiplicity (tangential) IRR roots (such as `10%` on `[-1000, 2200, -1210]`, `-20%` on `[-1000, 1600, -640]` and `12.345%` on `[-1000000, 2246900, -1262139.9025]`) at stationary points of `NPV'(r) = 0` using the unsigned term-sum condition scale `Σ |CF_t| ÷ (1 + r)^t`, while rejecting near-tangential series with negative discriminant that do not touch zero.
+
+### Fixed
+
+- Hosted MCP `tools/list`: preserves 100% of nested `inputSchema` properties and full tool and field descriptions (zero trailing `…` truncation) across all 28 `calc_*` and `rules_*` calculators and `lease_comp_*` tools while keeping the full `tools/list` response comfortably under the 250 KB connector payload cap via compact JSON serialization and sentence-boundary summaries on non-calculator document and package tools.
+- `calc_direct_cap`: warns when `cap_rate` falls outside the typical `1%–25%` commercial capitalization-rate range (for example `0.01%`) or when `price` implies a cap rate outside `0.5%–50%` on capitalized income.
+- `calc_compare_proposals`: warns in `tenant` perspective whenever any proposal supplies `ti_allowance_psf > 0`, clarifying that `ti_allowance_psf` is not subtracted in the tenant view and that `tenant_upfront_costs` must be passed net of allowances.
+
 ## [0.8.0] - 2026-12-20
 
 ### Added
@@ -999,7 +1012,8 @@ From the security review of 2026-11-03:
   ended (dissolved, revoked, merged, withdrawn), the one still in existence is linked at
   confidence 0.85 (`linked_by_standing`); an unknown status anywhere leaves the name ambiguous.
 
-[Unreleased]: https://github.com/factlot/factlot/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/factlot/factlot/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/factlot/factlot/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/factlot/factlot/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/factlot/factlot/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/factlot/factlot/compare/v0.5.0...v0.6.0

@@ -78,6 +78,11 @@ export const IrrInput = z.strictObject({
 });
 export type IrrInput = z.input<typeof IrrInput>;
 
+/** Σ |CF_t| ÷ (1 + r)^t for t = 0, 1, 2, …, condition-number scale of npvAt(flows, r). */
+function absNpvAt(flows: number[], r: number): number {
+  return flows.reduce((acc, cf, t) => acc + Math.abs(cf) / powInt(1 + r, t), 0);
+}
+
 /** d(NPV)/dr = −Σ t × CF_t ÷ (1 + r)^(t + 1), summed in order using powInt for cross-SDK determinism. */
 function npvDerivAt(flows: number[], r: number): number {
   return flows.reduce(
@@ -88,9 +93,9 @@ function npvDerivAt(flows: number[], r: number): number {
 
 /**
  * IRR, solved deterministically: scan per-period rates from -99.99% to 1000% (0.1% steps
- * across -50%..150% and 1% outside, plus derivative critical-point subdivision on
- * non-conventional series so close double-roots within one step are split), bisect each
- * bracket to 1e-12, and return the root nearest zero.
+ * across -50%..150% and 1% outside, plus derivative critical-point subdivision and stationary
+ * tangential-root detection on non-conventional series so close double-roots and exact even-
+ * multiplicity roots are found), bisect each bracket to 1e-12, and return the root nearest zero.
  */
 export function irr(
   raw: IrrInput,
@@ -119,6 +124,20 @@ export function irr(
   for (let i = -500; i <= 1500; i++) grid.push(i / 1000);
   for (let i = 151; i <= 1000; i++) grid.push(i / 100);
 
+  const isTangentialZero = (r: number): boolean => {
+    const f = npvAt(flows, r);
+    const scale = absNpvAt(flows, r);
+    const df = npvDerivAt(flows, r);
+    return (
+      Number.isFinite(f) &&
+      Number.isFinite(scale) &&
+      Number.isFinite(df) &&
+      scale > 0 &&
+      Math.abs(f) <= 1e-11 * scale &&
+      Math.abs(df) <= 1e-7 * scale
+    );
+  };
+
   const rawRoots: number[] = [];
   for (let i = 1; i < grid.length; i++) {
     const a = grid[i - 1] as number;
@@ -135,34 +154,34 @@ export function irr(
       let dHi = b;
       let dA = npvDerivAt(flows, dLo);
       const dB = npvDerivAt(flows, dHi);
-      if (
-        Number.isFinite(dA) &&
-        Number.isFinite(dB) &&
-        dA !== 0 &&
-        dB !== 0 &&
-        Math.sign(dA) !== Math.sign(dB)
-      ) {
-        for (let k = 0; k < 80; k++) {
-          const mid = (dLo + dHi) / 2;
-          const dMid = npvDerivAt(flows, mid);
-          if (!Number.isFinite(dMid) || dMid === 0) {
-            dLo = mid;
-            dHi = mid;
-            break;
+      if (Number.isFinite(dA) && Number.isFinite(dB)) {
+        if (dA === 0 && isTangentialZero(a)) rawRoots.push(round(a, 10));
+        if (dB === 0 && b === 10 && isTangentialZero(b))
+          rawRoots.push(round(b, 10));
+        if (dA !== 0 && dB !== 0 && Math.sign(dA) !== Math.sign(dB)) {
+          for (let k = 0; k < 80; k++) {
+            const mid = (dLo + dHi) / 2;
+            const dMid = npvDerivAt(flows, mid);
+            if (!Number.isFinite(dMid) || dMid === 0) {
+              dLo = mid;
+              dHi = mid;
+              break;
+            }
+            if (Math.sign(dMid) === Math.sign(dA)) {
+              dLo = mid;
+              dA = dMid;
+            } else {
+              dHi = mid;
+            }
           }
-          if (Math.sign(dMid) === Math.sign(dA)) {
-            dLo = mid;
-            dA = dMid;
-          } else {
-            dHi = mid;
-          }
+          const c = (dLo + dHi) / 2;
+          if (isTangentialZero(c)) rawRoots.push(round(c, 10));
+          if (c > a && c < b && Number.isFinite(npvAt(flows, c)))
+            segments = [
+              [a, c],
+              [c, b],
+            ];
         }
-        const c = (dLo + dHi) / 2;
-        if (c > a && c < b && Number.isFinite(npvAt(flows, c)))
-          segments = [
-            [a, c],
-            [c, b],
-          ];
       }
     }
 
@@ -212,8 +231,17 @@ export function irr(
   const unique: number[] = [];
   for (const r of rawRoots) {
     const prev = unique.at(-1);
-    if (prev === undefined || r - prev > 1e-7) {
+    if (prev === undefined) {
       unique.push(r);
+      continue;
+    }
+    const tangential = isTangentialZero(r) || isTangentialZero(prev);
+    if (r - prev > (tangential ? 1e-6 : 1e-7)) {
+      unique.push(r);
+    } else if (tangential) {
+      if (Math.abs(npvDerivAt(flows, r)) < Math.abs(npvDerivAt(flows, prev))) {
+        unique[unique.length - 1] = r;
+      }
     } else if (Math.abs(npvAt(flows, r)) < Math.abs(npvAt(flows, prev))) {
       unique[unique.length - 1] = r;
     }
@@ -251,7 +279,7 @@ export function irr(
     round(annual, 8),
     `(1 + r)^${input.periods_per_year} − 1 = ${fmtPct(annual, 3)}`,
   );
-  return t.result("calc.irr", 3, {
+  return t.result("calc.irr", 4, {
     irr_periodic: round(periodic, 8),
     irr_annual: round(annual, 8),
     roots: unique.map((r) => round(r, 8)),

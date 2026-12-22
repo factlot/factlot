@@ -2089,6 +2089,13 @@ def _npv_at(flows: list[float], r: float) -> float:
     return acc
 
 
+def _abs_npv_at(flows: list[float], r: float) -> float:
+    acc = 0.0
+    for i, cf in enumerate(flows):
+        acc += ieee_div(abs(cf), pow_int(1 + r, i))
+    return acc
+
+
 def _npv_deriv_at(flows: list[float], r: float) -> float:
     acc = 0.0
     for i, cf in enumerate(flows):
@@ -2135,6 +2142,19 @@ def irr(raw: Any) -> Result:
         + [i / 1000 for i in range(-500, 1501)]
         + [i / 100 for i in range(151, 1001)]
     )
+    def is_tangential_zero(r_val: float) -> bool:
+        f_val = _npv_at(flows, r_val)
+        sc = _abs_npv_at(flows, r_val)
+        df_val = _npv_deriv_at(flows, r_val)
+        return (
+            math.isfinite(f_val)
+            and math.isfinite(sc)
+            and math.isfinite(df_val)
+            and sc > 0
+            and abs(f_val) <= 1e-11 * sc
+            and abs(df_val) <= 1e-7 * sc
+        )
+
     raw_roots: list[float] = []
     for i in range(1, len(grid)):
         a, b = grid[i - 1], grid[i]
@@ -2147,20 +2167,27 @@ def irr(raw: Any) -> Result:
             d_lo, d_hi = a, b
             d_a = _npv_deriv_at(flows, d_lo)
             d_b = _npv_deriv_at(flows, d_hi)
-            if math.isfinite(d_a) and math.isfinite(d_b) and d_a != 0 and d_b != 0 and sign(d_a) != sign(d_b):
-                for _ in range(80):
-                    mid = (d_lo + d_hi) / 2
-                    d_mid = _npv_deriv_at(flows, mid)
-                    if not math.isfinite(d_mid) or d_mid == 0:
-                        d_lo = d_hi = mid
-                        break
-                    if sign(d_mid) == sign(d_a):
-                        d_lo, d_a = mid, d_mid
-                    else:
-                        d_hi = mid
-                c_pt = (d_lo + d_hi) / 2
-                if a < c_pt < b and math.isfinite(_npv_at(flows, c_pt)):
-                    segments = [(a, c_pt), (c_pt, b)]
+            if math.isfinite(d_a) and math.isfinite(d_b):
+                if d_a == 0 and is_tangential_zero(a):
+                    raw_roots.append(round_(a, 10))
+                if d_b == 0 and b == 10 and is_tangential_zero(b):
+                    raw_roots.append(round_(b, 10))
+                if d_a != 0 and d_b != 0 and sign(d_a) != sign(d_b):
+                    for _ in range(80):
+                        mid = (d_lo + d_hi) / 2
+                        d_mid = _npv_deriv_at(flows, mid)
+                        if not math.isfinite(d_mid) or d_mid == 0:
+                            d_lo = d_hi = mid
+                            break
+                        if sign(d_mid) == sign(d_a):
+                            d_lo, d_a = mid, d_mid
+                        else:
+                            d_hi = mid
+                    c_pt = (d_lo + d_hi) / 2
+                    if is_tangential_zero(c_pt):
+                        raw_roots.append(round_(c_pt, 10))
+                    if a < c_pt < b and math.isfinite(_npv_at(flows, c_pt)):
+                        segments = [(a, c_pt), (c_pt, b)]
 
         for seg_lo, seg_hi in segments:
             lo, hi = seg_lo, seg_hi
@@ -2198,9 +2225,17 @@ def irr(raw: Any) -> Result:
     raw_roots.sort()
     unique: list[float] = []
     for r_cand in raw_roots:
-        if not unique or r_cand - unique[-1] > 1e-7:
+        if not unique:
             unique.append(r_cand)
-        elif abs(_npv_at(flows, r_cand)) < abs(_npv_at(flows, unique[-1])):
+            continue
+        prev = unique[-1]
+        tangential = is_tangential_zero(r_cand) or is_tangential_zero(prev)
+        if r_cand - prev > (1e-6 if tangential else 1e-7):
+            unique.append(r_cand)
+        elif tangential:
+            if abs(_npv_deriv_at(flows, r_cand)) < abs(_npv_deriv_at(flows, prev)):
+                unique[-1] = r_cand
+        elif abs(_npv_at(flows, r_cand)) < abs(_npv_at(flows, prev)):
             unique[-1] = r_cand
     if not unique:
         raise CalcInputError("no IRR found between -99.99% and 1000% per period")
@@ -2220,7 +2255,7 @@ def irr(raw: Any) -> Result:
     t.step("NPV at periodic IRR", round_(_npv_at(flows, periodic), 2),
            "Σ CF_t ÷ (1 + r)^t at solved periodic IRR", "USD")
     t.step("Annualized IRR", round_(annual, 8), f"(1 + r)^{ppy} − 1 = {fmt_pct(annual, 3)}")
-    return t.result("calc.irr", 3, {
+    return t.result("calc.irr", 4, {
         "irr_periodic": round_(periodic, 8),
         "irr_annual": round_(annual, 8),
         "roots": [round_(r, 8) for r in unique],
@@ -2461,6 +2496,8 @@ def compare_proposals(raw: Any) -> Result:
                "not charged to the tenant. If the tenant pays them, set type nnn, base_year or expense_stop.")
     if tenant and any(p["downtime_months"] > 0 for p in proposals):
         t.warn("downtime_months applies to the landlord perspective only; ignored for the tenant.")
+    if tenant and any(p["ti_allowance_psf"] > 0 for p in proposals):
+        t.warn("ti_allowance_psf applies to the landlord perspective only and is not subtracted in the tenant view; pass tenant buildout costs net of allowances in tenant_upfront_costs.")
     if d.get("discount_rate_annual") is None:
         t.warn(f"discount_rate_annual not given: the default {fmt_num(disc)} was used. The ranking can change with "
                f"the rate; pass the {perspective}'s own rate.")
@@ -3138,7 +3175,7 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 3),
     "walt": (walt, "calc.walt", 1),
     "npv": (npv, "calc.npv", 1),
-    "irr": (irr, "calc.irr", 3),
+    "irr": (irr, "calc.irr", 4),
     "lease_vs_own": (lease_vs_own, "calc.lease_vs_own", 3),
     "renew_vs_relocate": (renew_vs_relocate, "calc.renew_vs_relocate", 2),
     "hotel_metrics": (hotel_metrics, "calc.hotel_metrics", 2),
