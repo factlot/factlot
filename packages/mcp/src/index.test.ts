@@ -403,3 +403,35 @@ test("tool descriptions state what a tool does and never instruct the model", as
   }
   await client.close();
 });
+
+test("everyday-language search queries rank the right calculator #1", async () => {
+  const client = await connect();
+  const expectedTop: ReadonlyArray<readonly [string, string]> = [
+    ["borrowing amount", "tool:calc_debt_sizing"],
+    ["renewal notice", "tool:calc_critical_dates"],
+    ["investor and sponsor split", "tool:calc_equity_waterfall"],
+    ["CAM bill", "tool:calc_cam_reconciliation"],
+    ["buy or rent", "tool:calc_lease_vs_own"],
+    ["stay or move", "tool:calc_renew_vs_relocate"],
+    ["return on a deal", "tool:calc_irr"],
+    ["CMBS payoff penalty", "tool:calc_prepayment_and_defeasance"],
+    ["roof pass-through", "tool:calc_capex_recovery"],
+    ["apartment loss to lease", "tool:calc_multifamily_rent_roll"],
+    ["10-year cash flow", "tool:calc_dcf_pro_forma"],
+  ];
+  for (const [query, expectedId] of expectedTop) {
+    const s = (await client.callTool({
+      name: "search",
+      arguments: { query },
+    })) as { content: { type: string; text: string }[] };
+    const { results } = JSON.parse(s.content[0]?.text ?? "{}") as {
+      results: { id: string }[];
+    };
+    assert.equal(
+      results[0]?.id,
+      expectedId,
+      `query "${query}" returned ${results[0]?.id ?? "(empty)"} instead of ${expectedId}`,
+    );
+  }
+  await client.close();
+});

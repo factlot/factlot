@@ -185,9 +185,10 @@ def _check(inp: dict[str, Any]) -> None:
             at = f"comparables.{i}.adjustments.{j}"
             if a["kind"] == "percent" and not (-1 < a["value"] < 1):
                 v = a["value"]
+                v_dec = float(f"{v / 100:.12g}")
                 issues.append({"path": f"{at}.value",
                                "message": f"a percent adjustment must be a decimal between -1 and 1 but is "
-                                          f"{js_number_str(v)} (percentages are decimals: pass {js_number_str(v / 100)} for "
+                                          f"{js_number_str(v)} (percentages are decimals: pass {js_number_str(v_dec)} for "
                                           f"{js_number_str(v)}%)"})
             if a["kind"] == "psf" and by == "none":
                 issues.append({"path": f"{at}.kind",
@@ -348,7 +349,9 @@ def tx_unequal_appraisal(raw: Any) -> Result:
         t.warn(f"Value basis differs from the subject's ({subject['value_basis']}) for {_named(other_basis)}: compare "
                "the same kind of value for the subject and every comparable.")
     if subject["circuit_breaker_23_231"]:
-        if inp["tax_year"] <= 2026:
+        if inp["tax_year"] < 2024:
+            t.warn(f"Tax year {inp['tax_year']}: the subject is marked as subject to the §23.231 limitation, but §23.231 took effect January 1, 2024 (Acts 2023, 88th Leg., 2nd C.S., ch. 1 (S.B. 2)) and did not apply before tax year 2024; check whether another limitation applies.")
+        elif inp["tax_year"] <= 2026:
             appraised = (["the subject"] if subject["value_basis"] == "appraised" else []) + \
                 [f"comparable {lb}" for lb in labels(lambda c: c["value_basis"] == "appraised")]
             if appraised:

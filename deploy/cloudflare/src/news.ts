@@ -12,6 +12,11 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "ASC 842 partial terminations, holdover concessions, monthly overlap discounting, CAM/DCF/LVO guardrails and everyday search discovery (release 0.10.0): calc.lease_remeasurement_asc842@4 adds FASB Example 18 partial terminations (liability_proportionate and space_proportionate), calc.multifamily_rent_roll@3 stops deducting burned-off prior-term concessions on month-to-month holdovers, calc.renew_vs_relocate@3 discounts overlap and downtime monthly as incurred, calc.lease_vs_own@4 and calc.dcf_pro_forma@3 flag omitted owner/gross-lease expenses, CAM and debt sizing add input-sanity warnings, and MCP search ranks everyday CRE phrasing first.",
+    changelog:
+      "Calculator audit guardrails, monthly overlap/downtime discounting and everyday search discovery",
+  },
+  {
     text: "Tangential double-root IRR detection and full calculator MCP schemas (release 0.9.0): calc.irr@4 detects exact and off-grid tangential multiple roots at stationary points of NPV'(r) = 0, hosted MCP tools/list preserves full nested schemas and descriptions on every calculator under the 250 KB cap, calc_direct_cap warns on extreme cap rates, and calc_compare_proposals warns when ti_allowance_psf is supplied in the tenant view.",
     changelog:
       "Tangential double-root IRR detection and full calculator MCP schemas",

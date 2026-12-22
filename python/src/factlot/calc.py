@@ -234,7 +234,16 @@ def rent_schedule(raw: Any) -> Result:
     total_sched = round_(_sum([m["scheduled_rent"] for m in months]), 2)
     total_due = round_(_sum([m["rent_due"] for m in months]), 2)
     total_abate = round_(total_sched - total_due, 2)
-    t.step("Monthly rent", "rate × area_sf ÷ 12, rounded to cents", None, "USD")
+    unrounded_sched = round_(_sum([(m["rent_psf_annual"] * s["area_sf"]) / 12 for m in months]), 2)
+    rounding_diff = round_(total_sched - unrounded_sched, 2)
+    t.step(
+        "Monthly rent",
+        "rate × area_sf ÷ 12, rounded to cents",
+        f"each month is rounded to cents so the monthly schedule foots; unrounded annual-rate sum is {fmt_money(unrounded_sched)} ({fmt_money(abs(rounding_diff))} {'higher' if rounding_diff < 0 else 'lower'})"
+        if rounding_diff != 0
+        else None,
+        "USD",
+    )
     t.step("Total scheduled rent", total_sched, "Σ monthly scheduled rent", "USD")
     t.step("Total abatement", total_abate, f"{len(s['abated_months'])} abated months", "USD")
     t.step("Total rent due", total_due, f"{fmt_money(total_sched)} − {fmt_money(total_abate)}", "USD")
@@ -244,6 +253,12 @@ def rent_schedule(raw: Any) -> Result:
         s["escalation"]["type"] == "fixed_psf" and s["escalation"]["amount"] < 0
     ):
         t.warn("Escalation is negative (base rent steps down over the term); confirm the lease calls for a rent reduction rather than a positive escalation.")
+    if (s["unit"] is None or s["unit"] == "sf") and 0 < s["starting_rent_psf_annual"] < 3:
+        t.warn(
+            f"starting_rent_psf_annual is ${fmt_num(s['starting_rent_psf_annual'])}/SF/yr "
+            f"(${fmt_num(round_(s['starting_rent_psf_annual'] / 12, 4))}/SF/mo); starting_rent_psf_annual expects an annual rate, "
+            f"so multiply a monthly $/SF quote by 12 (e.g. ${fmt_num(round_(s['starting_rent_psf_annual'] * 12, 2))}/SF/yr)."
+        )
     _warn_mid_month(s["commencement_date"], t)
     unit_note = _unit_warning(s["unit"])
     if unit_note:
@@ -308,6 +323,12 @@ def net_effective_rent(raw: Any) -> Result:
             "Landlord costs exceed the present value of rent (discounted NER is negative while straight-line NER is positive); front-loaded costs outweigh deferred rent at this discount rate."
             if ner * dner < 0
             else "Landlord costs exceed rent over the term, so net effective rent is negative."
+        )
+    if (s["unit"] is None or s["unit"] == "sf") and 0 < s["starting_rent_psf_annual"] < 3:
+        t.warn(
+            f"starting_rent_psf_annual is ${fmt_num(s['starting_rent_psf_annual'])}/SF/yr "
+            f"(${fmt_num(round_(s['starting_rent_psf_annual'] / 12, 4))}/SF/mo); starting_rent_psf_annual expects an annual rate, "
+            f"so multiply a monthly $/SF quote by 12 (e.g. ${fmt_num(round_(s['starting_rent_psf_annual'] * 12, 2))}/SF/yr)."
         )
     _warn_mid_month(s["commencement_date"], t)
     unit_note = _unit_warning(s["unit"])
@@ -453,7 +474,7 @@ def _mf_single_lease(d: dict[str, Any]) -> Result:
         if abs(terms["lease_term_months"] - date_term) > 0.05:
             t.warn(f"lease_term_months ({js_number_str(terms['lease_term_months'])}) differs from the "
                    f"{js_number_str(round_(date_term, 4))}-month span of lease_start to lease_end; lease_term_months was used.")
-    return t.result("calc.multifamily_rent_roll", 2, {
+    return t.result("calc.multifamily_rent_roll", 3, {
         "mode": "single_lease",
         "lease_rent": lease_rent,
         "term_months": term,
@@ -523,8 +544,20 @@ def multifamily_rent_roll(raw: Any) -> Result:
     rows = []
     for i, u in enumerate(units):
         leased = u["status"] in ("occupied", "notice")
+        expired = leased and u["lease_end"] is not None and days_between(as_of, u["lease_end"]) < 0
         rent = u["lease_rent"] or 0
-        a = _mf_amortise(rent, u, join("units", i)) if leased else None
+        if leased:
+            if expired:
+                exp_term = (
+                    u["lease_term_months"]
+                    if u["lease_term_months"] is not None
+                    else (lease_term_months(u["lease_start"], u["lease_end"]) if u["lease_start"] and u["lease_end"] else None)
+                )
+                a: dict[str, Any] | None = {"term": exp_term, "total": 0, "monthly": 0, "effective": round_(rent, 2)}
+            else:
+                a = _mf_amortise(rent, u, join("units", i))
+        else:
+            a = None
         if u["unit_type"] is not None:
             group = u["unit_type"]
         elif u["bedrooms"] is None:
@@ -539,8 +572,8 @@ def multifamily_rent_roll(raw: Any) -> Result:
             "lease_rent": rent if leased else None,
             "loss_to_lease": round_(u["market_rent"] - rent, 2) if leased else None,
             "term_months": round_(a["term"], 4) if a and a["term"] is not None else None,
-            "concession_total": a["total"] if a and u["concession"] else None,
-            "concession_monthly": a["monthly"] if a and u["concession"] else None,
+            "concession_total": a["total"] if a and u["concession"] and not expired else None,
+            "concession_monthly": a["monthly"] if a and u["concession"] and not expired else None,
             "effective_rent": a["effective"] if a else None,
             "lease_end": u["lease_end"] if leased else None,
             "sf": u["sf"],
@@ -639,6 +672,29 @@ def multifamily_rent_roll(raw: Any) -> Result:
                "become vacant.")
     if mtm > 0:
         t.warn(f"{mtm} lease(s) ended before as_of {as_of} and are treated as month-to-month at their lease_rent.")
+    expired_conc = [
+        u["unit_id"]
+        for u in units
+        if u["status"] in ("occupied", "notice")
+        and u["lease_end"] is not None
+        and days_between(as_of, u["lease_end"]) < 0
+        and u["concession"] is not None
+    ]
+    if expired_conc:
+        more = f" and {len(expired_conc) - 10} more" if len(expired_conc) > 10 else ""
+        t.warn(f"Units {', '.join(expired_conc[:10])}{more} have lease_end before as_of {as_of} with a prior-term concession; "
+               "expired concessions are fully burned off and not deducted from month-to-month rent.")
+    future_occ = [
+        u["unit_id"]
+        for u in units
+        if u["status"] in ("occupied", "notice")
+        and u["lease_start"] is not None
+        and days_between(as_of, u["lease_start"]) > 0
+    ]
+    if future_occ:
+        more = f" and {len(future_occ) - 10} more" if len(future_occ) > 10 else ""
+        t.warn(f'Units {", ".join(future_occ[:10])}{more} are marked occupied or notice but have lease_start after as_of {as_of}; '
+               'they are counted in current leased income (set status "vacant" if the unit is pre-leased and not yet occupied).')
     ignored = [u["unit_id"] for u in units if u["status"] not in ("occupied", "notice")
                and (u["lease_rent"] is not None or u["concession"] is not None)]
     if ignored:
@@ -692,13 +748,21 @@ def multifamily_rent_roll(raw: Any) -> Result:
     }
     if include_units:
         value["units"] = [{k: v for k, v in r.items() if k != "sf"} for r in rows]
-    return t.result("calc.multifamily_rent_roll", 2, value)
+    return t.result("calc.multifamily_rent_roll", 3, value)
 
 
 # --- CAM ----------------------------------------------------------------------------------
 
 CAP_METHODS = ("compounding_from_base", "simple_from_base", "year_over_year")
 _FEE_LINE = re.compile(r"admin|manag", re.IGNORECASE)
+_COMMONLY_EXCLUDED_CAM_LINE = re.compile(
+    r"\bcapital\b|\broof\s+replace|\bstructural\s+replace|\bleasing\s+commission|"
+    r"\bbrokerage\s+(?:fee|commission)|\btenant\s+improvement|\bti\s+allowance|\bpromotional|\badvertising\b|"
+    r"\b(?:income|franchise|corporate|inheritance|gift|excess\s+profits?)\s+tax|"
+    r"\b(?:debt\s+service|mortgage|loan\s+interest|ground\s+rent|depreciation|amortization|"
+    r"executive\s+salar|bad\s+debt|capital\s+reserve|charitable|political|fines?\s+and\s+penalt)",
+    re.IGNORECASE,
+)
 
 
 def _occupancy_fraction(d: dict[str, Any], year: int, t: Trace) -> float:
@@ -954,10 +1018,22 @@ def cam_reconciliation(raw: Any) -> Result:
         t.warn(w)
     if gross_up and factor > 2 and any(e["variable"] for e in adjusted):
         t.warn(f"Gross-up multiplies variable expenses by {fmt_num(factor, 2)}x ({fmt_pct(gross_up[0])} actual occupancy grossed up to {fmt_pct(gross_up[1])}); confirm variable expenses scale linearly at occupancy below 50%.")
+    if gross_up and share * f > gross_up[0] + 1e-9:
+        t.warn(f"Tenant occupancy-weighted pro_rata_share ({fmt_pct(share * f)}) exceeds gross_up.actual_occupancy ({fmt_pct(gross_up[0])}); confirm pro_rata_share and actual_occupancy use the same building area basis.")
+    suspect_recoverable = [e["category"] for e in recoverable if e["amount"] > 0 and _COMMONLY_EXCLUDED_CAM_LINE.search(e["category"])]
+    if suspect_recoverable:
+        t.warn(f"Expense line(s) {_listed(suspect_recoverable)} are marked recoverable, but commercial leases commonly exclude capital replacements, leasing commissions, debt service, depreciation, and landlord income or franchise taxes; confirm the lease permits recovering them (or set recoverable false on excluded lines).")
+    full_year_ctrl_share = round_(ctrl_total * share, 2)
+    if cap and full_year_ctrl_share > 0 and cap["reference_amount"] > 2 * full_year_ctrl_share:
+        t.warn(f"cap.reference_amount ({fmt_money(cap['reference_amount'])}) is {fmt_num(round_(cap['reference_amount'] / full_year_ctrl_share, 2))}× the tenant's annualized controllable share ({fmt_money(full_year_ctrl_share)}) and expects the tenant's own reference-year controllable share (not the building-level controllable pool of {fmt_money(round_(ctrl_total, 2))}); confirm cap.reference_amount was multiplied by pro_rata_share.")
+    if st_type == "base_year" and excluded:
+        t.warn(f"Current-year recoverable expenses exclude {_listed([e['category'] for e in excluded])}; confirm structure.base_year_expenses excludes the same categories so the base year and comparison year are on the same basis.")
     charge = t.step("Tenant CAM charge", round_(max(0, capped + fee_outside + unctrl_share + fee_unctrl - deduction), 2),
                     f"max(0, {fmt_money(capped)} + {fmt_money(fee_outside)} fee + {fmt_money(unctrl_share)} + "
                     f"{fmt_money(fee_unctrl)} fee − {fmt_money(deduction)})" if fee else
                     f"max(0, {fmt_money(capped)} + {fmt_money(unctrl_share)} − {fmt_money(deduction)})", "USD")
+    if charge > rec_total:
+        t.warn(f"Tenant CAM charge ({fmt_money(charge)}) exceeds 100% of actual building recoverable expenses ({fmt_money(rec_total)}), usually from occupancy gross-up or admin fees; many leases cap total landlord recovery at 100% of actual expenses incurred.")
     balance = t.step("Balance due", round_(charge - estimates, 2),
                      f"{fmt_money(charge)} − {fmt_money(estimates)} estimates paid", "USD")
     t.step("Rounding", "each tenant share, fee, cap limit, and deduction is rounded to the cent half away from zero "
@@ -1150,10 +1226,25 @@ def cam_reconciliation_batch(raw: Any) -> Result:
     if occupied > 1 + 1e-9:
         t.warn(f"Pro rata shares weighted by occupancy sum to {js_number_str(occ)}, more than 1: shares overlap or use different "
                "denominators, so tenants are billed for more than the whole pool.")
+    if gross_up and occupied > gross_up["actual_occupancy"] + 1e-9:
+        t.warn(f"Occupancy-weighted pro rata shares sum to {fmt_pct(occ)}, exceeding gross_up.actual_occupancy ({fmt_pct(gross_up['actual_occupancy'])}); "
+               "confirm tenant shares and actual_occupancy use the same building area basis.")
     if charges > pool:
         t.warn(f"Tenants are billed {fmt_money(charges - pool)} more than the actual recoverable expenses (over-recovery), "
                "usually from gross-up or admin fees; many leases bar the landlord from recovering more than 100% of actual "
                "costs.")
+    base_year_with_excl = [
+        x["name"]
+        for x in tenants
+        if isinstance(x["raw"].get("structure"), dict)
+        and x["raw"]["structure"].get("type") == "base_year"
+        and len(x["excluded_categories"]) > 0
+    ]
+    if base_year_with_excl:
+        more = f" and {len(base_year_with_excl) - 10} more" if len(base_year_with_excl) > 10 else ""
+        t.warn(f"Base-year tenant(s) {', '.join(base_year_with_excl[:10])}{more} also specify excluded_categories, which were "
+               "removed from current-year recoverable expenses; confirm each tenant's structure.base_year_expenses excludes "
+               "those same categories so the base year and comparison year are on the same basis.")
     with_warnings = [s["name"] for s in statements if s["statement"]["warnings"]]
     if with_warnings:
         more = f" and {len(with_warnings) - 10} more" if len(with_warnings) > 10 else ""
@@ -1545,6 +1636,10 @@ def debt_sizing(raw: Any) -> Result:
             "debt_yield": round_(noi / loan, 4),
         },
     }
+    if min_dscr is not None and min_dscr < 1:
+        t.warn(f"min_dscr is {fmt_num(min_dscr)} (below 1.00x), allowing annual debt service to exceed NOI (negative cash flow after debt service from day one); confirm min_dscr is intended.")
+    elif out["resulting"]["dscr"] is not None and out["resulting"]["dscr"] < 1:
+        t.warn(f"Resulting DSCR is {fmt_num(out['resulting']['dscr'])}x (below 1.00x): annual debt service ({fmt_money(ds)}) exceeds NOI ({fmt_money(noi)}), so cash flow after debt service is negative from day one.")
     if existing is not None:
         shortfall = round_(max(0, existing - loan), 2)
         out["refinance"] = {
@@ -1618,17 +1713,19 @@ REMEASUREMENT_EVENTS = (
     "modification_extend_term",
     "modification_shorten_term",
     "modification_change_in_payments",
+    "modification_partial_termination",
     "reassessment_of_term_or_option",
     "contingency_resolved",
     "residual_value_guarantee_change",
     "index_or_rate_change",
 )
-_RATE_UPDATE_EVENTS = REMEASUREMENT_EVENTS[:4]
+_RATE_UPDATE_EVENTS = REMEASUREMENT_EVENTS[:5]
 _RATE_KEEP_EVENTS = ("contingency_resolved", "residual_value_guarantee_change")
 _EVENT_CITATION = {
     "modification_extend_term": "ASC 842-10-25-8 and 25-11: modification not accounted for as a separate contract; remeasure and reallocate at the effective date",
     "modification_shorten_term": "ASC 842-10-25-8 and 25-11: modification not accounted for as a separate contract; remeasure and reallocate at the effective date",
     "modification_change_in_payments": "ASC 842-10-25-8 and 25-11: modification not accounted for as a separate contract; remeasure and reallocate at the effective date",
+    "modification_partial_termination": "ASC 842-10-25-13 and 842-10-55-177..189 (Example 18): modification that decreases the scope of the lease (partial termination)",
     "reassessment_of_term_or_option": "ASC 842-10-35-1 and 35-4(c)(1)-(2): change in lease term or purchase-option assessment",
     "contingency_resolved": "ASC 842-10-35-4(b): contingency resolved so variable payments now meet the definition of lease payments",
     "residual_value_guarantee_change": "ASC 842-10-35-4(c)(3): change in amounts probable of being owed under a residual value guarantee",
@@ -1651,6 +1748,7 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
             "liability_before",
             "rou_asset_before",
             "event",
+            "partial_termination",
         ),
     )
     classification = enum(d, "classification", ("operating", "finance"))
@@ -1678,6 +1776,20 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
     liability_before = number(d, "liability_before", ge=0)
     rou_before = number(d, "rou_asset_before", ge=0)
     event = enum(d, "event", REMEASUREMENT_EVENTS)
+    pt = None
+    if d.get("partial_termination") is not None:
+        pt_raw = obj(d["partial_termination"], "partial_termination")
+        strict(pt_raw, ("method", "space_reduction_share"), "partial_termination")
+        pt = {
+            "method": enum(pt_raw, "method", ("liability_proportionate", "space_proportionate"), "partial_termination"),
+            "space_reduction_share": number(pt_raw, "space_reduction_share", "partial_termination", optional=True, gt=0, lt=1),
+        }
+    if event == "modification_partial_termination" and pt is None:
+        fail("partial_termination", "required when event is modification_partial_termination")
+    if event != "modification_partial_termination" and pt is not None:
+        fail("partial_termination", "only valid when event is modification_partial_termination")
+    if pt is not None and pt["method"] == "space_proportionate" and pt["space_reduction_share"] is None:
+        fail("partial_termination.space_reduction_share", "required when partial_termination.method is space_proportionate")
 
     n = last if remaining is None else remaining
     by_period = dict(payments)
@@ -1705,11 +1817,71 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
         f"r = {fmt_num(r, 8)}, payments in {'advance' if in_advance else 'arrears'}", "USD")
     liability_adj = t.step("Liability adjustment", round_(new_liability - liability_before, 2),
                            f"{fmt_money(new_liability)} − {fmt_money(liability_before)} carrying amount", "USD")
-    rou_adj = t.step("ROU asset adjustment", round_(max(liability_adj, -rou_before), 2),
-                     f"ASC 842-20-35-4: liability change adjusts the ROU asset, floored at −{fmt_money(rou_before)} "
-                     "so the asset is not reduced below zero", "USD")
-    gain = t.step("Gain recognized", round_(rou_adj - liability_adj, 2),
-                  "ASC 842-20-35-4: remeasurement in excess of the ROU asset carrying amount goes to profit or loss", "USD")
+    zero_rou_excess = False
+    if event == "modification_partial_termination" and pt is not None:
+        if pt["method"] == "liability_proportionate":
+            if liability_before > 0 and new_liability < liability_before:
+                ratio = (liability_before - new_liability) / liability_before
+                rou_dec = round_(rou_before * ratio, 2)
+                rou_adj = t.step(
+                    "ROU asset adjustment",
+                    round_(-rou_dec, 2),
+                    f"ASC 842-10-25-13 and 842-10-55-181 (Example 18 Case A, liability-proportionate): −{fmt_money(rou_before)} × ({fmt_money(liability_before)} − {fmt_money(new_liability)}) ÷ {fmt_money(liability_before)} ({fmt_pct(ratio, 4)})",
+                    "USD",
+                )
+            else:
+                rou_adj = t.step(
+                    "ROU asset adjustment",
+                    round_(max(liability_adj, -rou_before), 2),
+                    f"ASC 842-20-35-4: liability did not decrease, so liability change adjusts the ROU asset, floored at −{fmt_money(rou_before)}",
+                    "USD",
+                )
+                zero_rou_excess = rou_adj > liability_adj
+            gain = t.step(
+                "Gain recognized",
+                round_(rou_adj - liability_adj, 2),
+                "ASC 842-10-25-13: partial-termination gain (negative = loss) from difference between lease liability reduction and proportionate ROU asset reduction",
+                "USD",
+            )
+        else:
+            s = pt["space_reduction_share"]
+            liab_derec = t.step(
+                "Derecognized lease liability",
+                round_(liability_before * s, 2),
+                f"ASC 842-10-55-186 (Example 18 Case B, space-proportionate): {fmt_money(liability_before)} × {fmt_pct(s, 4)}",
+                "USD",
+            )
+            rou_derec = t.step(
+                "Derecognized ROU asset",
+                round_(rou_before * s, 2),
+                f"{fmt_money(rou_before)} × {fmt_pct(s, 4)}",
+                "USD",
+            )
+            rem_liab = round_(liability_before - liab_derec, 2)
+            rem_rou = round_(rou_before - rou_derec, 2)
+            rem_liab_adj = round_(new_liability - rem_liab, 2)
+            rem_rou_adj = round_(max(rem_liab_adj, -rem_rou), 2)
+            zero_rou_excess = rem_rou_adj > rem_liab_adj
+            post_rou = round_(rem_rou + rem_rou_adj, 2)
+            rou_adj = t.step(
+                "ROU asset adjustment",
+                round_(post_rou - rou_before, 2),
+                f"−{fmt_money(rou_derec)} derecognized + {fmt_money(rem_rou_adj)} remeasurement of remaining liability ({fmt_money(new_liability)} − {fmt_money(rem_liab)})",
+                "USD",
+            )
+            gain = t.step(
+                "Gain recognized",
+                round_(rou_adj - liability_adj, 2),
+                "ASC 842-10-25-13: partial-termination gain (negative = loss) plus any remeasurement in excess of remaining ROU asset",
+                "USD",
+            )
+    else:
+        rou_adj = t.step("ROU asset adjustment", round_(max(liability_adj, -rou_before), 2),
+                         f"ASC 842-20-35-4: liability change adjusts the ROU asset, floored at −{fmt_money(rou_before)} "
+                         "so the asset is not reduced below zero", "USD")
+        gain = t.step("Gain recognized", round_(rou_adj - liability_adj, 2),
+                      "ASC 842-20-35-4: remeasurement in excess of the ROU asset carrying amount goes to profit or loss", "USD")
+        zero_rou_excess = gain > 0
     new_rou = t.step("New ROU asset", round_(rou_before + rou_adj, 2), f"{fmt_money(rou_before)} + {fmt_money(rou_adj)}", "USD")
 
     operating = classification == "operating"
@@ -1796,12 +1968,30 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
                "updated for the index only when the liability is remeasured for another reason. Otherwise the "
                "difference is variable lease cost in the period incurred.")
     if event == "modification_shorten_term":
-        t.warn("ASC 842-10-25-13: a modification that fully or partially terminates the lease requires a proportionate "
-               "reduction of the ROU asset with a gain or loss. This result applies the ASC 842-20-35-4 "
-               "liability-change adjustment only; decide whether the shortened term is a partial termination.")
-    if gain > 0:
+        t.warn('ASC 842-10-25-13: a modification that fully or partially terminates the lease requires a proportionate '
+               'reduction of the ROU asset with a gain or loss. This result applies the ASC 842-20-35-4 '
+               'liability-change adjustment only; if the shortened term is a partial termination, rerun with event '
+               '"modification_partial_termination" and partial_termination.')
+    if (
+        event == "modification_partial_termination"
+        and pt is not None
+        and pt["method"] == "liability_proportionate"
+        and not (liability_before > 0 and new_liability < liability_before)
+    ):
+        t.warn("partial_termination.method is liability_proportionate, but the remeasured lease liability did not "
+               "decrease (new_lease_liability ≥ liability_before); use space_proportionate with space_reduction_share "
+               "to derecognize the terminated share of the ROU asset when remaining payments rose.")
+    if event == "modification_partial_termination" and gain < 0:
+        t.warn(f"Partial termination resulted in a loss of {fmt_money(abs(gain))} (gain_recognized is negative) "
+               "because the derecognized ROU asset exceeded the derecognized lease liability (ASC 842-10-25-13).")
+    if zero_rou_excess:
         t.warn("The liability decrease exceeded the ROU asset carrying amount; the excess is recognized in profit or "
                "loss (ASC 842-20-35-4).")
+    if event == "modification_change_in_payments" and liability_adj < 0:
+        t.warn('The remeasured lease liability decreased; if this payment reduction reflects a partial termination '
+               '(such as giving back leased space under ASC 842-10-25-13), rerun with event '
+               '"modification_partial_termination" and partial_termination so a proportionate share of the ROU asset '
+               'is derecognized and the partial-termination gain or loss is recognized.')
     if not operating:
         t.warn("Finance-lease amortization runs straight-line over the remaining lease term; use the remaining useful "
                "life instead when ownership transfers or a purchase option is reasonably certain (ASC 842-20-35-8).")
@@ -1815,7 +2005,7 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
                "before amortizing back to $0.00 under literal ASC 842-20-25-6 and 842-20-35-3; confirm with an accountant whether "
                "your policy prevents a written-down ROU asset from re-growing.")
 
-    return t.result("calc.lease_remeasurement_asc842", 3, {
+    return t.result("calc.lease_remeasurement_asc842", 4, {
         "classification": classification,
         "remaining_periods": n,
         "periodic_rate": round_(r, 8),
@@ -2597,7 +2787,18 @@ def lease_vs_own(raw: Any) -> Result:
     if "lease" not in d:
         fail("lease", "required")
     lease = obj(d["lease"], "lease")
-    strict(lease, ("rent", "free_rent_months", "operating_expenses_annual", "expense_growth_rate_annual", "upfront_costs"), "lease")
+    strict(
+        lease,
+        (
+            "rent",
+            "free_rent_months",
+            "operating_expenses_annual",
+            "expense_growth_rate_annual",
+            "upfront_costs",
+            "upfront_costs_tax_deductible",
+        ),
+        "lease",
+    )
     if "rent" not in lease:
         fail("lease.rent", "required")
     rent_raw = obj(lease["rent"], "lease.rent")
@@ -2623,6 +2824,7 @@ def lease_vs_own(raw: Any) -> Result:
     lease_opex = _money(lease, "operating_expenses_annual", "lease")
     lease_growth = _growth_rate(lease, "lease")
     upfront = _money(lease, "upfront_costs", "lease")
+    upfront_deductible = boolean(lease, "upfront_costs_tax_deductible", "lease", default=False)
 
     if "own" not in d:
         fail("own", "required")
@@ -2710,8 +2912,9 @@ def lease_vs_own(raw: Any) -> Result:
             return rent["annual_rent"][k - 1]
         return round_(rent["base_rent_annual"] * pow_int(1 + rent["escalation_rate_annual"], k - 1), 2)
 
+    year0_savings = round_(tax_rate * upfront, 2) if tax and upfront_deductible else 0
     lease_years = [{"year": 0, "rent": 0, "free_rent": 0, "operating_expenses": 0, "upfront_costs": upfront,
-                    "tax_savings": 0, "net": upfront}]
+                    "tax_savings": year0_savings, "net": round_(upfront - year0_savings, 2)}]
     for k in range(1, horizon + 1):
         rent_k = rent_for(k)
         free_k_months = min(12, max(0, free_months - 12 * (k - 1)))
@@ -2812,11 +3015,29 @@ def lease_vs_own(raw: Any) -> Result:
     total_lease = round_(_sum(lease_nets), 2)
     total_own = round_(_sum(own_nets), 2)
 
+    all_owner_costs_omitted = all(
+        own.get(k) is None
+        for k in (
+            "operating_expenses_annual",
+            "property_taxes_annual",
+            "insurance_annual",
+            "capex_reserve_annual",
+        )
+    )
+    if all_owner_costs_omitted:
+        t.warn("No ownership operating costs were entered (own.operating_expenses_annual, own.property_taxes_annual, "
+               "own.insurance_annual, and own.capex_reserve_annual were all omitted and defaulted to $0); include "
+               "property taxes, insurance, operating expenses, and capital reserves (or pass 0 explicitly if none "
+               "apply) as omitting them materially understates the cost of owning.")
     if not tax:
         t.warn("Pre-tax comparison: add the tax block to reflect rent deductibility versus interest and depreciation.")
     if tax:
         t.warn("Tax treatment is simplified: straight-line depreciation without a mid-month convention and one marginal "
                "rate on the gain (no depreciation recapture rate).")
+    if tax and upfront > 0 and not upfront_deductible:
+        t.warn(f"Tenant upfront_costs ({fmt_money(upfront)} at year 0) are treated as non-deductible by default "
+               "(security deposits are non-deductible and TI overages are typically depreciated); set "
+               "lease.upfront_costs_tax_deductible true if your upfront move-in costs are currently deductible.")
     if res_type == "exit_cap":
         t.warn("Residual value is capitalized from an assumed stabilized NOI; the comparison is sensitive to the exit cap rate.")
     if break_even <= 0:
@@ -2828,7 +3049,7 @@ def lease_vs_own(raw: Any) -> Result:
     if proceeds < 0:
         t.warn(f"Net sale proceeds at the horizon are negative (−{fmt_money(abs(proceeds))}): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale.")
 
-    return t.result("calc.lease_vs_own", 3, {
+    return t.result("calc.lease_vs_own", 4, {
         "horizon_years": horizon,
         "after_tax": tax is not None,
         "lease": {"npv": lease_npv, "total_cost": total_lease},
@@ -2912,10 +3133,11 @@ def renew_vs_relocate(raw: Any) -> Result:
     t = Trace()
     r = disc / 12
     t.step("Method",
-           "cost NPV = Σ rent_due_t ÷ (1 + r)^t (rent in advance, t = 0..H−1) + one-time costs at t = 0; "
-           "effective rent = level monthly payment with that PV × 12 ÷ area")
+           "cost NPV = Σ rent_due_t ÷ (1 + r)^t (rent in advance, t = 0..H−1) + upfront costs at t = 0 + monthly "
+           "downtime and double-rent overlap discounted as incurred (t = 0..M−1); effective rent = level monthly "
+           "payment with that PV × 12 ÷ area")
 
-    def case_math(s: dict[str, Any], one_time: float) -> dict[str, Any]:
+    def case_math(s: dict[str, Any], one_time: float, one_time_pv: float) -> dict[str, Any]:
         months = _build_months(s)
         esc = s["escalation"]
         pv = annuity = total = slope = intercept = 0.0
@@ -2933,31 +3155,43 @@ def renew_vs_relocate(raw: Any) -> Result:
         if not (math.isfinite(pv) and math.isfinite(annuity) and math.isfinite(total)):
             raise CalcInputError("cash flows overflow floating-point range")
         return {"months": months, "pv": pv, "annuity": annuity, "total": total, "one_time": one_time,
-                "slope": slope, "intercept": intercept}
+                "one_time_pv": one_time_pv, "slope": slope, "intercept": intercept}
 
     R, M = renew_in, reloc_in
     renew_one_time = round_(max(0, R["ti_cost"] - R["ti_allowance"]) + R["renewal_fee"], 2)
     t.step("Renew one-time costs", renew_one_time,
            f"max(0, {fmt_money(R['ti_cost'])} TI − {fmt_money(R['ti_allowance'])} allowance) + "
            f"{fmt_money(R['renewal_fee'])} fees", "USD")
-    downtime = round_(M["downtime_months"] * M["downtime_cost_monthly"], 2)
-    overlap = round_(M["overlap_months"] * current_rent, 2)
-    reloc_one_time = round_(max(0, M["buildout_cost"] - M["ti_allowance"]) + M["moving_cost"] + downtime + overlap
-                            + M["termination_cost"] + M["disruption_cost"], 2)
+    downtime_monthly = round_(M["downtime_cost_monthly"], 2)
+    overlap_monthly = round_(current_rent, 2)
+    downtime = round_(M["downtime_months"] * downtime_monthly, 2)
+    overlap = round_(M["overlap_months"] * overlap_monthly, 2)
+    downtime_pv = 0.0
+    for i in range(M["downtime_months"]):
+        downtime_pv += downtime_monthly * pow_int(1 + r, -i)
+    overlap_pv = 0.0
+    for i in range(M["overlap_months"]):
+        overlap_pv += overlap_monthly * pow_int(1 + r, -i)
+    upfront_reloc = round_(max(0, M["buildout_cost"] - M["ti_allowance"]) + M["moving_cost"]
+                           + M["termination_cost"] + M["disruption_cost"], 2)
+    reloc_one_time = round_(upfront_reloc + downtime + overlap, 2)
+    reloc_one_time_pv = upfront_reloc + downtime_pv + overlap_pv
+    if not math.isfinite(reloc_one_time_pv):
+        raise CalcInputError("cash flows overflow floating-point range")
     t.step("Relocate one-time costs", reloc_one_time,
            f"max(0, {fmt_money(M['buildout_cost'])} buildout − {fmt_money(M['ti_allowance'])} allowance) + "
            f"{fmt_money(M['moving_cost'])} moving + {fmt_money(downtime)} downtime ({M['downtime_months']} mo) + "
            f"{fmt_money(overlap)} double rent ({M['overlap_months']} mo) + {fmt_money(M['termination_cost'])} termination + "
            f"{fmt_money(M['disruption_cost'])} disruption", "USD")
 
-    renew = case_math(R["schedule"], renew_one_time)
-    relocate = case_math(M["schedule"], reloc_one_time)
+    renew = case_math(R["schedule"], renew_one_time, renew_one_time)
+    relocate = case_math(M["schedule"], reloc_one_time, reloc_one_time_pv)
 
     def summarize(label: str, c: dict[str, Any], area: float) -> dict[str, Any]:
-        npv_v = t.step(f"{label} NPV", round_(c["pv"] + c["one_time"], 2),
-                       f"PV of rent {fmt_money(c['pv'])} + {fmt_money(c['one_time'])} one-time", "USD")
-        ner = t.step(f"{label} effective rent", round_((((c["pv"] + c["one_time"]) / c["annuity"]) * 12) / area, 4),
-                     f"({fmt_money(c['pv'] + c['one_time'])} ÷ Σ(1+r)^−t) × 12 ÷ {fmt_num(area)} SF", "USD/sf/yr")
+        npv_v = t.step(f"{label} NPV", round_(c["pv"] + c["one_time_pv"], 2),
+                       f"PV of rent {fmt_money(c['pv'])} + {fmt_money(round_(c['one_time_pv'], 2))} PV of one-time, downtime, and overlap costs", "USD")
+        ner = t.step(f"{label} effective rent", round_((((c["pv"] + c["one_time_pv"]) / c["annuity"]) * 12) / area, 4),
+                     f"({fmt_money(c['pv'] + c['one_time_pv'])} ÷ Σ(1+r)^−t) × 12 ÷ {fmt_num(area)} SF", "USD/sf/yr")
         return {"npv": npv_v, "total_cost": round_(c["total"] + c["one_time"], 2), "total_rent": round_(c["total"], 2),
                 "one_time_costs": c["one_time"], "net_effective_rent_psf_annual": ner, "area_sf": area}
 
@@ -2971,10 +3205,10 @@ def renew_vs_relocate(raw: Any) -> Result:
     def break_even_rate(target: float, c: dict[str, Any]) -> float | None:
         if c["slope"] == 0:
             return None
-        return round_((target - c["one_time"] - c["intercept"]) / c["slope"], 4)
+        return round_((target - c["one_time_pv"] - c["intercept"]) / c["slope"], 4)
 
-    be_reloc = break_even_rate(renew["pv"] + renew["one_time"], relocate)
-    be_renew = break_even_rate(relocate["pv"] + relocate["one_time"], renew)
+    be_reloc = break_even_rate(renew["pv"] + renew["one_time_pv"], relocate)
+    be_renew = break_even_rate(relocate["pv"] + relocate["one_time_pv"], renew)
     t.step("Break-even relocation rent", "n/a" if be_reloc is None else be_reloc,
            "starting $/SF/yr for the new premises (same escalation and free rent) with relocate NPV = renew NPV",
            "USD/sf/yr")
@@ -2993,7 +3227,11 @@ def renew_vs_relocate(raw: Any) -> Result:
 
         rr, mr = sum_year(renew), sum_year(relocate)
         ro = renew_one_time if y == 1 else 0
-        mo = reloc_one_time if y == 1 else 0
+        m_start = 12 * (y - 1)
+        m_end = None if y == years else 12 * y
+        down_in_y = max(0, (M["downtime_months"] if m_end is None else min(M["downtime_months"], m_end)) - m_start)
+        over_in_y = max(0, (M["overlap_months"] if m_end is None else min(M["overlap_months"], m_end)) - m_start)
+        mo = round_((upfront_reloc if y == 1 else 0) + down_in_y * downtime_monthly + over_in_y * overlap_monthly, 2)
         cash_flows.append({"year": y, "renew_rent": rr, "renew_one_time": ro, "renew_total": round_(rr + ro, 2),
                            "relocate_rent": mr, "relocate_one_time": mo, "relocate_total": round_(mr + mo, 2)})
 
@@ -3009,8 +3247,6 @@ def renew_vs_relocate(raw: Any) -> Result:
                "rent during the overlap counts as $0; pass the existing lease's total monthly rent.")
     if M["downtime_months"] > horizon or M["overlap_months"] > horizon:
         t.warn(f"relocate downtime_months ({M['downtime_months']}) or overlap_months ({M['overlap_months']}) exceeds the {horizon}-month analysis horizon; confirm the monthly counts.")
-    if ((M["downtime_months"] > 1 and downtime > 0) or (M["overlap_months"] > 1 and overlap > 0)) and disc > 0:
-        t.warn("Relocation downtime and double-rent overlap costs are booked at t = 0 with one-time move costs rather than discounted month by month.")
     if diff == 0:
         t.warn("The two cases are tied at these inputs.")
     if be_reloc is not None and be_reloc < 0:
@@ -3020,7 +3256,7 @@ def renew_vs_relocate(raw: Any) -> Result:
         t.warn("Renewing costs more than relocating even at a $0/SF starting rent (its one-time costs alone exceed t"
                "he relocation's NPV); the negative break-even renewal rent is not achievable.")
 
-    return t.result("calc.renew_vs_relocate", 2, {
+    return t.result("calc.renew_vs_relocate", 3, {
         "horizon_months": horizon,
         "renew": renew_res,
         "relocate": reloc_res,
@@ -3113,6 +3349,10 @@ def hotel_metrics(raw: Any) -> Result:
         t.warn("No rooms sold in the period; ADR is undefined.")
     if sold == 0 and room_rev > 0:
         t.warn(f"room_revenue is positive ({fmt_money(room_rev)}) while rooms_sold is 0; confirm rooms_sold was not omitted (or whether revenue reflects cancellation or no-show fees only).")
+    if sold > 0 and sold / available < 0.05:
+        t.warn(f"Occupancy is {fmt_pct(sold / available)} ({sold} room-nights sold out of {available} available over {nights} nights); confirm rooms_sold covers the full {nights}-night period rather than a single day or month.")
+    if adr is not None and (adr > 2500 or 0 < adr < 20):
+        t.warn(f"ADR is {fmt_money(adr)} per sold room-night ({fmt_money(room_rev)} room_revenue ÷ {sold} rooms_sold); confirm room_revenue and rooms_sold are for the same period and in full dollars.")
     if total_rev == 0:
         t.warn("Total operating revenue is $0.00; GOP margin and NOI margin are undefined (null).")
     if gop < 0:
@@ -3165,21 +3405,21 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "rent_schedule": (rent_schedule, "calc.rent_schedule", 2),
     "net_effective_rent": (net_effective_rent, "calc.net_effective_rent", 1),
     "compare_proposals": (compare_proposals, "calc.compare_proposals", 3),
-    "multifamily_rent_roll": (multifamily_rent_roll, "calc.multifamily_rent_roll", 2),
+    "multifamily_rent_roll": (multifamily_rent_roll, "calc.multifamily_rent_roll", 3),
     "percentage_rent": (percentage_rent, "calc.percentage_rent", 1),
     "cam_reconciliation": (cam_reconciliation, "calc.cam_reconciliation", 2),
     "cam_reconciliation_batch": (cam_reconciliation_batch, "calc.cam_reconciliation_batch", 1),
     "capex_recovery": (capex_recovery, "calc.capex_recovery", 2),
     "debt_sizing": (debt_sizing, "calc.debt_sizing", 4),
-    "lease_remeasurement_asc842": (lease_remeasurement_asc842, "calc.lease_remeasurement_asc842", 3),
+    "lease_remeasurement_asc842": (lease_remeasurement_asc842, "calc.lease_remeasurement_asc842", 4),
     "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 3),
     "walt": (walt, "calc.walt", 1),
     "npv": (npv, "calc.npv", 1),
     "irr": (irr, "calc.irr", 4),
-    "lease_vs_own": (lease_vs_own, "calc.lease_vs_own", 3),
-    "renew_vs_relocate": (renew_vs_relocate, "calc.renew_vs_relocate", 2),
+    "lease_vs_own": (lease_vs_own, "calc.lease_vs_own", 4),
+    "renew_vs_relocate": (renew_vs_relocate, "calc.renew_vs_relocate", 3),
     "hotel_metrics": (hotel_metrics, "calc.hotel_metrics", 2),
-    "dcf_pro_forma": (dcf_pro_forma, "calc.dcf_pro_forma", 2),
+    "dcf_pro_forma": (dcf_pro_forma, "calc.dcf_pro_forma", 3),
     "direct_cap": (direct_cap, "calc.direct_cap", 1),
     "amortization_schedule": (amortization_schedule, "calc.amortization_schedule", 2),
     "equity_waterfall": (equity_waterfall, "calc.equity_waterfall", 2),

@@ -259,6 +259,13 @@ export const DcfProFormaInput = z
           message: "required when recovery is base_year",
         });
     });
+    if (v.general_vacancy_rate + v.credit_loss_rate >= 1)
+      ctx.addIssue({
+        code: "custom",
+        path: ["general_vacancy_rate"],
+        message:
+          "general_vacancy_rate + credit_loss_rate must be less than 1 (100%)",
+      });
   });
 export type DcfProFormaInput = z.input<typeof DcfProFormaInput>;
 
@@ -371,7 +378,7 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
   );
   t.step(
     "Blended rollover",
-    "at each expiration one lease is signed with renewal and new-tenant assumptions weighted by the renewal probability p: rent = market × (p × renewal_rent_pct_of_market + (1 − p)); TI/SF and LC rate = p × renewal + (1 − p) × new; downtime D = (1 − p) × new-tenant downtime months and free rent F = p × renewal + (1 − p) × new months, both kept fractional (to six decimals), not rounded: the suite is vacant for ⌊D⌋ whole months, the lease's first month collects (1 − (D − ⌊D⌋)) of its base rent and recoveries, and lease month k (k = 0 first) has min(1, max(0, F − k)) of its base rent abated; the lease term runs from that first month. Space vacant at the start is leased to a new tenant (p = 0) after the full downtime.",
+    "at each expiration one lease is signed with renewal and new-tenant assumptions weighted by the renewal probability p: rent = market × (p × renewal_rent_pct_of_market + (1 − p)); TI/SF and LC rate = p × renewal + (1 − p) × new; downtime D = (1 − p) × new-tenant downtime months and free rent F = p × renewal + (1 − p) × new months, both kept fractional (to six decimals), not rounded: the suite is vacant for ⌊D⌋ whole months, the lease's first month collects (1 − (D − ⌊D⌋)) of its base rent and recoveries, and lease month k (k = 0 first) has min(1, max(0, F − k)) of its base rent abated; the lease term runs from that first month, and leasing commissions are computed on full contractual term base rent after free rent (unreduced by any partial-month downtime shift in the first calendar month). Space vacant at the start is leased to a new tenant (p = 0) after the full downtime.",
   );
   t.step("Building area", area, "Σ lease areas", "SF");
 
@@ -385,6 +392,7 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
   const exitDowntime: string[] = [];
   // Rollover leases that start after the projection ends.
   const lateStarts: string[] = [];
+  let hasGrossSegment = false;
 
   for (const lease of input.leases) {
     const L: Leasing = { ...input.market_leasing };
@@ -502,6 +510,7 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
     for (const s of segments) {
       const last = Math.min(s.end, horizon);
       for (let m = s.start; m <= last; m++) {
+        if (s.recovery === "gross") hasGrossSegment = true;
         const y = yearOf(m);
         const share = m === s.start ? s.firstShare : 1;
         const rent = ((lease.area_sf * s.psf(m)) / 12) * share;
@@ -673,6 +682,18 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
     );
   }
 
+  if (
+    hasGrossSegment &&
+    input.operating_expenses_psf_annual === 0 &&
+    input.non_recoverable_expenses_annual === 0
+  )
+    t.warn(
+      "At least one lease uses gross recovery (landlord pays operating expenses), but operating_expenses_psf_annual and non_recoverable_expenses_annual are both 0; supply building operating expenses so NOI and value are not overstated.",
+    );
+  if (input.general_vacancy_rate + input.credit_loss_rate > 0.5)
+    t.warn(
+      `Combined general_vacancy_rate and credit_loss_rate is ${fmtPct(input.general_vacancy_rate + input.credit_loss_rate, 2)}, deducting over half of gross revenue every year; confirm both rates are decimals and intended.`,
+    );
   if (mid && price !== undefined)
     t.warn(
       "timing is mid_year but the unlevered IRR uses end-of-year timing (Excel IRR), so at a price equal to the value the IRR is not the discount rate.",
@@ -755,10 +776,10 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
       `Rollover free-rent months exceed lease_term_months on ${excessFreeRollover.map((l) => l.name).join(", ")}; abatement beyond the rollover lease term has no effect.`,
     );
   t.warn(
-    "Conventions to confirm against your model: annual periods from monthly lease events; blended rollover assumptions with fractional downtime and free rent (whole months, then a part month for the fraction, not rounded); TI and LC paid when the rollover lease starts; free rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other tools differ in some of these.",
+    "Conventions to confirm against your model: annual periods from monthly lease events; blended rollover assumptions with fractional downtime and free rent (whole months, then a part month for the fraction, not rounded); TI and LC paid when the rollover lease starts (LC on full contractual term base rent after free rent, unreduced by a partial-month start); free rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other tools differ in some of these.",
   );
 
-  return t.result("calc.dcf_pro_forma", 2, {
+  return t.result("calc.dcf_pro_forma", 3, {
     hold_years: H,
     building_area_sf: area,
     cash_flows: rows,

@@ -95,6 +95,9 @@ def dcf(r):
                  "timing": r.choice(["end_of_year", "mid_year"]), "purchase_price": round(r.uniform(1e5, 2e8), 2)}.items():
         if r.random() < 0.7:
             inp[k] = v
+    if r.random() < 0.04:
+        inp["general_vacancy_rate"] = round(r.uniform(0.5, 0.9), 3)
+        inp["credit_loss_rate"] = round(r.uniform(0.2, 0.6), 3)
     return inp
 
 

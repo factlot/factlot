@@ -679,11 +679,11 @@
     {
       "name": "calc_multifamily_rent_roll",
       "title": "Multifamily rent roll",
-      "description": "Analyze an apartment rent roll (up to 5,000 units with status occupied, notice, vacant, model, or down; market and lease rent per month; lease dates; concessions as weeks free, months free, or dollars): gross potential rent, vacancy, non-revenue units, loss to lease, concessions amortised straight-line over each lease term, effective rent income, physical and economic occupancy, effective rent per unit and per SF, a lease expiration schedule by month, and a per-unit-type summary. Single-lease mode (lease instead of units) returns the effective monthly rent after a weeks-free or months-free concession. Deterministic: the same inputs always give the same result, with formula ID calc.multifamily_rent_roll@2, every step, and any warnings.",
+      "description": "Analyze an apartment rent roll (apartment loss to lease, effective rent, occupancy, and concessions across up to 5,000 units with status occupied, notice, vacant, model, or down; market and lease rent per month; lease dates; concessions as weeks free, months free, or dollars): gross potential rent, vacancy, non-revenue units, loss to lease, active concessions amortised straight-line over each lease term (expired month-to-month holdovers pay full lease_rent), effective rent income, physical and economic occupancy, effective rent per unit and per SF, a lease expiration schedule by month, and a per-unit-type summary. Single-lease mode (lease instead of units) returns the effective monthly rent after a weeks-free or months-free concession. Deterministic: the same inputs always give the same result, with formula ID calc.multifamily_rent_roll@3, every step, and any warnings.",
       "path": "/v1/calc/multifamily_rent_roll",
       "formula": {
         "id": "calc.multifamily_rent_roll",
-        "version": 2
+        "version": 3
       },
       "input_schema": {
         "type": "object",
@@ -1021,7 +1021,7 @@
     {
       "name": "calc_cam_reconciliation",
       "title": "CAM / operating expense reconciliation",
-      "description": "Reconcile a tenant's annual CAM charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it, with per-line exclusions), base year or expense stop, partial-year occupancy (move-in/move-out prorates share, cap, and base by days), and estimates paid. Returns balance due and a full trace with order-of-operations warnings. Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation@2, every step, and any warnings.",
+      "description": "Reconcile a tenant's annual CAM bill and operating-expense pass-through charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it, with per-line exclusions), base year or expense stop, partial-year occupancy (move-in/move-out prorates share, cap, and base by days), and estimates paid. Returns balance due and a full trace with order-of-operations and lease-exclusion warnings. Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation@2, every step, and any warnings.",
       "path": "/v1/calc/cam_reconciliation",
       "formula": {
         "id": "calc.cam_reconciliation",
@@ -1550,7 +1550,7 @@
     {
       "name": "calc_capex_recovery",
       "title": "Capital expenditure recovery",
-      "description": "Recoverable capital expenditure under a lease clause: amortize a capital cost over its useful life or the lease-specified period, straight-line (declining interest) or level payment, with interest on the unamortized balance or none; optionally cap each year's recovery at demonstrated cost savings (with or without carry-forward); and allocate each year to tenants by pro rata share (optionally stopping after each tenant's remaining_lease_years). Every assumption is echoed with an optional lease clause citation. Deterministic: the same inputs always give the same result, with formula ID calc.capex_recovery@2, every step, and any warnings.",
+      "description": "Recoverable capital expenditure (such as a roof pass-through, HVAC replacement, or energy-saving upgrade) under a lease clause: amortize a capital cost over its useful life or the lease-specified period, straight-line (declining interest) or level payment, with interest on the unamortized balance or none; optionally cap each year's recovery at demonstrated cost savings (with or without carry-forward); and allocate each year to tenants by pro rata share (optionally stopping after each tenant's remaining_lease_years). Every assumption is echoed with an optional lease clause citation. Deterministic: the same inputs always give the same result, with formula ID calc.capex_recovery@2, every step, and any warnings.",
       "path": "/v1/calc/capex_recovery",
       "formula": {
         "id": "calc.capex_recovery",
@@ -1710,7 +1710,7 @@
     {
       "name": "calc_debt_sizing",
       "title": "Loan sizing (LTV / DSCR / debt yield)",
-      "description": "Size the maximum loan under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance. Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
+      "description": "Size the maximum loan and borrowing amount under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance. Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
       "path": "/v1/calc/debt_sizing",
       "formula": {
         "id": "calc.debt_sizing",
@@ -1823,11 +1823,11 @@
     {
       "name": "calc_lease_remeasurement_asc842",
       "title": "Lease remeasurement (ASC 842, lessee)",
-      "description": "Remeasure a lessee's lease liability and right-of-use asset under ASC 842 after a modification, lease-term reassessment, contingency resolution, or residual value guarantee change: new liability (PV of remaining payments), liability and ROU adjustments with any gain (ASC 842-20-35-4), and the per-period amortization table (operating: straight-line single lease cost; finance: interest plus amortization) in cents that foots: each row's closing liability is the present value of the remaining payments rounded to the cent (0.00 in the final period), interest = closing − opening + payment, every row rolls forward, and totals are the row sums. Warns where judgment is needed. Deterministic: the same inputs always give the same result, with formula ID calc.lease_remeasurement_asc842@3, every step, and any warnings.",
+      "description": "Remeasure a lessee's lease liability and right-of-use asset under ASC 842 after a modification (including partial termination / space give-back under ASC 842-10-25-13 Example 18, liability-proportionate or space-proportionate), lease-term reassessment, contingency resolution, or residual value guarantee change: new liability (PV of remaining payments), liability and ROU adjustments with any gain or loss (ASC 842-20-35-4 and 842-10-25-13), and the per-period amortization table (operating: straight-line single lease cost; finance: interest plus amortization) in cents that foots: each row's closing liability is the present value of the remaining payments rounded to the cent (0.00 in the final period), interest = closing − opening + payment, every row rolls forward, and totals are the row sums. Warns where judgment is needed. Deterministic: the same inputs always give the same result, with formula ID calc.lease_remeasurement_asc842@4, every step, and any warnings.",
       "path": "/v1/calc/lease_remeasurement_asc842",
       "formula": {
         "id": "calc.lease_remeasurement_asc842",
-        "version": 3
+        "version": 4
       },
       "input_schema": {
         "type": "object",
@@ -1906,12 +1906,32 @@
               "modification_extend_term",
               "modification_shorten_term",
               "modification_change_in_payments",
+              "modification_partial_termination",
               "reassessment_of_term_or_option",
               "contingency_resolved",
               "residual_value_guarantee_change",
               "index_or_rate_change"
             ],
-            "description": "What triggered the remeasurement: modification_extend_term / modification_shorten_term / modification_change_in_payments (a modification not accounted for as a separate contract, ASC 842-10-25-8 and 25-11), reassessment_of_term_or_option (ASC 842-10-35-1 and 35-4(c)), contingency_resolved (variable payments became fixed, ASC 842-10-35-4(b)), residual_value_guarantee_change (ASC 842-10-35-4(c)(3)), or index_or_rate_change (ASC 842-10-35-4: not a remeasurement trigger by itself; computed as if remeasured for another reason)."
+            "description": "What triggered the remeasurement: modification_extend_term / modification_shorten_term / modification_change_in_payments (a modification not accounted for as a separate contract, ASC 842-10-25-8 and 25-11), modification_partial_termination (a modification that decreases the scope of the lease, such as giving back space, ASC 842-10-25-13; requires partial_termination), reassessment_of_term_or_option (ASC 842-10-35-1 and 35-4(c)), contingency_resolved (variable payments became fixed, ASC 842-10-35-4(b)), residual_value_guarantee_change (ASC 842-10-35-4(c)(3)), or index_or_rate_change (ASC 842-10-35-4: not a remeasurement trigger by itself; computed as if remeasured for another reason)."
+          },
+          "partial_termination": {
+            "description": "Partial-termination scope reduction parameters (ASC 842-10-25-13). Required when event is modification_partial_termination; omit for other events.",
+            "type": "object",
+            "properties": {
+              "method": {
+                "type": "string",
+                "enum": ["liability_proportionate", "space_proportionate"],
+                "description": "ASC 842-10-25-13 and 842-10-55-181..189 (Example 18) proportionate ROU asset reduction method: \"liability_proportionate\" reduces the ROU asset in proportion to the lease liability reduction (Example 18 Case A); \"space_proportionate\" derecognizes space_reduction_share of both the pre-modification liability and ROU asset, then adjusts the remaining ROU asset by the remeasurement of the remaining liability (Example 18 Case B)."
+              },
+              "space_reduction_share": {
+                "description": "Share of the leased space or scope terminated, 0 < share < 1 (e.g. 0.5 when giving back 5,000 of 10,000 SF). Required when method is space_proportionate.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 1
+              }
+            },
+            "required": ["method"],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1929,7 +1949,7 @@
     {
       "name": "calc_prepayment_and_defeasance",
       "title": "Loan prepayment premium and defeasance",
-      "description": "Prepayment premium, total payoff, and cost as a share of balance for a fixed-rate amortizing or interest-only loan under yield maintenance (PV of remaining payments or rate differential, with a minimum and an explicit discounting convention), a step-down schedule, a flat percentage, or defeasance (cost of the securities portfolio that funds the remaining payments plus stated costs). Deterministic: the same inputs always give the same result, with formula ID calc.prepayment_and_defeasance@3, every step, and any warnings.",
+      "description": "Prepayment premium, CMBS payoff penalty, total payoff, and cost as a share of balance for a fixed-rate amortizing or interest-only loan under yield maintenance (PV of remaining payments or rate differential, with a minimum and an explicit discounting convention), a step-down schedule, a flat percentage, or defeasance (cost of the securities portfolio that funds the remaining payments plus stated costs). Deterministic: the same inputs always give the same result, with formula ID calc.prepayment_and_defeasance@3, every step, and any warnings.",
       "path": "/v1/calc/prepayment_and_defeasance",
       "formula": {
         "id": "calc.prepayment_and_defeasance",
@@ -2246,7 +2266,7 @@
     {
       "name": "calc_irr",
       "title": "Internal rate of return",
-      "description": "Periodic and annualized IRR of periodic cash flows, as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period. Deterministic: the same inputs always give the same result, with formula ID calc.irr@4, every step, and any warnings.",
+      "description": "Periodic and annualized IRR (return on a deal or project cash-flow series), as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period. Deterministic: the same inputs always give the same result, with formula ID calc.irr@4, every step, and any warnings.",
       "path": "/v1/calc/irr",
       "formula": {
         "id": "calc.irr",
@@ -2279,11 +2299,11 @@
     {
       "name": "calc_lease_vs_own",
       "title": "Lease vs. own",
-      "description": "Compare leasing with buying over a fixed horizon: NPV of each case's year-end annual cash costs (t = 0..H; rent, free rent, tenant expenses, and move-in costs versus equity, debt service, owner expenses, reserves, and a sale at the horizon by stated value or exit cap rate), optionally after tax (accumulated straight-line depreciation reduces adjusted basis at sale regardless of depreciation_deductible), with the year-by-year tables and the break-even residual value at which owning equals leasing. Deterministic: the same inputs always give the same result, with formula ID calc.lease_vs_own@3, every step, and any warnings.",
+      "description": "Compare leasing with buying (buy or rent / own vs. lease) over a fixed horizon: NPV of each case's year-end annual cash costs (t = 0..H; rent, free rent, tenant expenses, and move-in costs versus equity, debt service, owner expenses, reserves, and a sale at the horizon by stated value or exit cap rate), optionally after tax (accumulated straight-line depreciation reduces adjusted basis at sale regardless of depreciation_deductible), with the year-by-year tables and the break-even residual value at which owning equals leasing. Deterministic: the same inputs always give the same result, with formula ID calc.lease_vs_own@4, every step, and any warnings.",
       "path": "/v1/calc/lease_vs_own",
       "formula": {
         "id": "calc.lease_vs_own",
-        "version": 3
+        "version": 4
       },
       "input_schema": {
         "type": "object",
@@ -2379,6 +2399,11 @@
                 "description": "Tenant's one-time costs at move-in not covered by allowances: TI overage, moving, security deposit treated as cost, USD.",
                 "type": "number",
                 "minimum": 0
+              },
+              "upfront_costs_tax_deductible": {
+                "default": false,
+                "description": "Whether lease.upfront_costs are deducted for tax in year 0 when own.tax is supplied (default false, because move-in outlays often include non-deductible security deposits or multi-year depreciable TI overages).",
+                "type": "boolean"
               }
             },
             "required": ["rent"],
@@ -2563,11 +2588,11 @@
     {
       "name": "calc_renew_vs_relocate",
       "title": "Renew vs. relocate",
-      "description": "Compare renewing in place with moving over one horizon: NPV and discounted effective rent of each case (rent schedule with free rent, TI net of allowance, fees, moving, downtime, double rent, termination, and disruption costs), the starting rent at which they break even, and year-by-year cash flows. Deterministic: the same inputs always give the same result, with formula ID calc.renew_vs_relocate@2, every step, and any warnings.",
+      "description": "Compare renewing in place with moving (stay or move / renewal vs. relocation) over one horizon: NPV and discounted effective rent of each case (rent schedule with free rent, TI net of allowance, fees, moving, monthly-discounted downtime and double-rent overlap, termination, and disruption costs), the starting rent at which they break even, and year-by-year cash flows. Deterministic: the same inputs always give the same result, with formula ID calc.renew_vs_relocate@3, every step, and any warnings.",
       "path": "/v1/calc/renew_vs_relocate",
       "formula": {
         "id": "calc.renew_vs_relocate",
-        "version": 2
+        "version": 3
       },
       "input_schema": {
         "type": "object",
@@ -2907,7 +2932,7 @@
     {
       "name": "calc_hotel_metrics",
       "title": "Hotel operating metrics (USALI)",
-      "description": "Occupancy, ADR, RevPAR, TRevPAR, and a USALI-style profit ladder for a period: departmental profit, GOP and margin, GOPPAR, management fees, EBITDA, FF&E reserve, and NOI (EBITDA less replacement reserve). Deterministic: the same inputs always give the same result, with formula ID calc.hotel_metrics@2, every step, and any warnings.",
+      "description": "Occupancy, ADR, RevPAR, TRevPAR, and a USALI profit ladder (11th and 12th Revised Editions; 12th effective Jan 1, 2026) for a period: departmental profit, GOP and margin, GOPPAR, management fees, EBITDA, FF&E reserve, and NOI (EBITDA less replacement reserve). Deterministic: the same inputs always give the same result, with formula ID calc.hotel_metrics@2, every step, and any warnings.",
       "path": "/v1/calc/hotel_metrics",
       "formula": {
         "id": "calc.hotel_metrics",
@@ -2930,7 +2955,7 @@
           },
           "rooms_out_of_order": {
             "default": 0,
-            "description": "Room-nights (rooms × nights, not rooms) taken off the market in the period, e.g. 20 rooms closed for a 30-night renovation = 600. Subtracted from rooms × nights to give rooms available. USALI (11th ed.) keeps short-term out-of-order rooms in rooms available; include only rooms formally removed from sale.",
+            "description": "Room-nights (rooms × nights, not rooms) taken off the market in the period, e.g. 20 rooms closed for a 30-night renovation = 600. Subtracted from rooms × nights to give rooms available. USALI (11th and 12th rev. eds.; 12th effective Jan 1, 2026) keeps short-term out-of-order rooms in rooms available; include only rooms formally removed from sale.",
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -3004,11 +3029,11 @@
     {
       "name": "calc_dcf_pro_forma",
       "title": "Property DCF from a rent roll",
-      "description": "Property-level discounted cash flow from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple (sum of post-purchase hold-year cash flows and net sale proceeds ÷ purchase price, netting any negative hold years), with every lease event and convention stated. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@2, every step, and any warnings.",
+      "description": "Property-level discounted cash flow (5-year or 10-year cash flow pro forma) from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple (sum of post-purchase hold-year cash flows and net sale proceeds ÷ purchase price, netting any negative hold years), with every lease event and convention stated. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@3, every step, and any warnings.",
       "path": "/v1/calc/dcf_pro_forma",
       "formula": {
         "id": "calc.dcf_pro_forma",
-        "version": 2
+        "version": 3
       },
       "input_schema": {
         "type": "object",
@@ -3525,7 +3550,7 @@
     {
       "name": "calc_equity_waterfall",
       "title": "LP/GP equity distribution waterfall",
-      "description": "Split periodic project equity cash flows between LP and GP: preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR, and a residual split. Returns per-period LP and GP contributions and distributions (with the GP's promote) that foot to the cent, and LP, GP, and project IRRs and multiples, with the conventions to confirm against the operating agreement. Deterministic: the same inputs always give the same result, with formula ID calc.equity_waterfall@2, every step, and any warnings.",
+      "description": "Split periodic project equity cash flows between LP and GP (investor and sponsor split / promote waterfall): preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR, and a residual split. Returns per-period LP and GP contributions and distributions (with the GP's promote) that foot to the cent, and LP, GP, and project IRRs and multiples, with the conventions to confirm against the operating agreement. Deterministic: the same inputs always give the same result, with formula ID calc.equity_waterfall@2, every step, and any warnings.",
       "path": "/v1/calc/equity_waterfall",
       "formula": {
         "id": "calc.equity_waterfall",
@@ -3779,7 +3804,7 @@
     {
       "name": "calc_critical_dates",
       "title": "Lease critical dates",
-      "description": "Dated list of a lease's notice deadlines and option windows, from its expiration date and options: each renewal option's notice deadline or notice window and renewal term (successive options count back from the term before), each termination option's last day to give notice, an expansion option deadline, and other deadlines (a stated date, or N days after a date such as a ROFO notice). Calendar months; N months before a date keeps the day of month, clamped to a shorter month's end (a warning gives the month-end reading when it is later). Deadlines on a weekend or US federal holiday (5 U.S.C. §6103, observed days included) are flagged, or rolled to the preceding or following business day when business_day_roll says so. With as_of: days to each event, passed deadlines warned, and the next deadline. Steps show each computation. Deterministic: the same inputs always give the same result, with formula ID calc.critical_dates@2, every step, and any warnings.",
+      "description": "Dated list of a lease's renewal notice, termination notice, and option-window deadlines, from its expiration date and options: each renewal option's notice deadline or notice window and renewal term (successive options count back from the term before), each termination option's last day to give notice, an expansion option deadline, and other deadlines (a stated date, or N days after a date such as a ROFO notice). Calendar months; N months before a date keeps the day of month, clamped to a shorter month's end (a warning gives the month-end reading when it is later). Deadlines on a weekend or US federal holiday (5 U.S.C. §6103, observed days included) are flagged, or rolled to the preceding or following business day when business_day_roll says so. With as_of: days to each event, expired leases and passed deadlines warned, and the next deadline. Steps show each computation. Deterministic: the same inputs always give the same result, with formula ID calc.critical_dates@2, every step, and any warnings.",
       "path": "/v1/calc/critical_dates",
       "formula": {
         "id": "calc.critical_dates",

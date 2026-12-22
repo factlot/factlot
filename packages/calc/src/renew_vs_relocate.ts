@@ -146,6 +146,7 @@ interface CaseMath {
   annuity: number;
   total: number;
   oneTime: number;
+  oneTimePv: number;
   /** PV of rent per $1/SF/yr of starting rent (slope) and PV of fixed $/SF bumps (intercept). */
   slope: number;
   intercept: number;
@@ -164,12 +165,13 @@ export function renewVsRelocate(
   const r = input.discount_rate_annual / 12;
   t.step(
     "Method",
-    "cost NPV = Σ rent_due_t ÷ (1 + r)^t (rent in advance, t = 0..H−1) + one-time costs at t = 0; effective rent = level monthly payment with that PV × 12 ÷ area",
+    "cost NPV = Σ rent_due_t ÷ (1 + r)^t (rent in advance, t = 0..H−1) + upfront costs at t = 0 + monthly downtime and double-rent overlap discounted as incurred (t = 0..M−1); effective rent = level monthly payment with that PV × 12 ÷ area",
   );
 
   const caseMath = (
     s: z.output<typeof CaseScheduleInput>,
     oneTime: number,
+    oneTimePv: number,
   ): CaseMath => {
     const full = { ...s, term_months: H, include_monthly: false };
     const months = buildMonths(full);
@@ -200,7 +202,16 @@ export function renewVsRelocate(
       !Number.isFinite(total)
     )
       throw new CalcInputError("cash flows overflow floating-point range");
-    return { months, pv, annuity, total, oneTime, slope, intercept };
+    return {
+      months,
+      pv,
+      annuity,
+      total,
+      oneTime,
+      oneTimePv,
+      slope,
+      intercept,
+    };
   };
 
   const R = input.renew;
@@ -215,17 +226,27 @@ export function renewVsRelocate(
     `max(0, ${fmtMoney(R.ti_cost)} TI − ${fmtMoney(R.ti_allowance)} allowance) + ${fmtMoney(R.renewal_fee)} fees`,
     "USD",
   );
-  const downtime = round(M.downtime_months * M.downtime_cost_monthly, 2);
-  const overlap = round(M.overlap_months * input.current_rent_monthly, 2);
-  const relocateOneTime = round(
+  const downtimeMonthly = round(M.downtime_cost_monthly, 2);
+  const overlapMonthly = round(input.current_rent_monthly, 2);
+  const downtime = round(M.downtime_months * downtimeMonthly, 2);
+  const overlap = round(M.overlap_months * overlapMonthly, 2);
+  let downtimePv = 0;
+  for (let i = 0; i < M.downtime_months; i++)
+    downtimePv += downtimeMonthly * powInt(1 + r, -i);
+  let overlapPv = 0;
+  for (let i = 0; i < M.overlap_months; i++)
+    overlapPv += overlapMonthly * powInt(1 + r, -i);
+  const upfrontReloc = round(
     Math.max(0, M.buildout_cost - M.ti_allowance) +
       M.moving_cost +
-      downtime +
-      overlap +
       M.termination_cost +
       M.disruption_cost,
     2,
   );
+  const relocateOneTime = round(upfrontReloc + downtime + overlap, 2);
+  const relocateOneTimePv = upfrontReloc + downtimePv + overlapPv;
+  if (!Number.isFinite(relocateOneTimePv))
+    throw new CalcInputError("cash flows overflow floating-point range");
   t.step(
     "Relocate one-time costs",
     relocateOneTime,
@@ -233,19 +254,19 @@ export function renewVsRelocate(
     "USD",
   );
 
-  const renew = caseMath(R.schedule, renewOneTime);
-  const relocate = caseMath(M.schedule, relocateOneTime);
+  const renew = caseMath(R.schedule, renewOneTime, renewOneTime);
+  const relocate = caseMath(M.schedule, relocateOneTime, relocateOneTimePv);
   const summarize = (label: string, c: CaseMath, area: number): CaseResult => {
     const npv = t.step(
       `${label} NPV`,
-      round(c.pv + c.oneTime, 2),
-      `PV of rent ${fmtMoney(c.pv)} + ${fmtMoney(c.oneTime)} one-time`,
+      round(c.pv + c.oneTimePv, 2),
+      `PV of rent ${fmtMoney(c.pv)} + ${fmtMoney(round(c.oneTimePv, 2))} PV of one-time, downtime, and overlap costs`,
       "USD",
     );
     const ner = t.step(
       `${label} effective rent`,
-      round((((c.pv + c.oneTime) / c.annuity) * 12) / area, 4),
-      `(${fmtMoney(c.pv + c.oneTime)} ÷ Σ(1+r)^−t) × 12 ÷ ${fmtNum(area)} SF`,
+      round((((c.pv + c.oneTimePv) / c.annuity) * 12) / area, 4),
+      `(${fmtMoney(c.pv + c.oneTimePv)} ÷ Σ(1+r)^−t) × 12 ÷ ${fmtNum(area)} SF`,
       "USD/sf/yr",
     );
     return {
@@ -273,9 +294,9 @@ export function renewVsRelocate(
   const breakEvenRate = (target: number, c: CaseMath): number | null =>
     c.slope === 0
       ? null
-      : round((target - c.oneTime - c.intercept) / c.slope, 4);
-  const beRelocate = breakEvenRate(renew.pv + renew.oneTime, relocate);
-  const beRenew = breakEvenRate(relocate.pv + relocate.oneTime, renew);
+      : round((target - c.oneTimePv - c.intercept) / c.slope, 4);
+  const beRelocate = breakEvenRate(renew.pv + renew.oneTimePv, relocate);
+  const beRenew = breakEvenRate(relocate.pv + relocate.oneTimePv, renew);
   t.step(
     "Break-even relocation rent",
     beRelocate ?? "n/a",
@@ -301,7 +322,22 @@ export function renewVsRelocate(
     const rr = sumYear(renew);
     const mr = sumYear(relocate);
     const ro = y === 1 ? renewOneTime : 0;
-    const mo = y === 1 ? relocateOneTime : 0;
+    const mStart = 12 * (y - 1);
+    const mEnd = y === years ? Infinity : 12 * y;
+    const downMonthsInY = Math.max(
+      0,
+      Math.min(M.downtime_months, mEnd) - mStart,
+    );
+    const overMonthsInY = Math.max(
+      0,
+      Math.min(M.overlap_months, mEnd) - mStart,
+    );
+    const mo = round(
+      (y === 1 ? upfrontReloc : 0) +
+        downMonthsInY * downtimeMonthly +
+        overMonthsInY * overlapMonthly,
+      2,
+    );
     cashFlows.push({
       year: y,
       renew_rent: rr,
@@ -333,14 +369,6 @@ export function renewVsRelocate(
     t.warn(
       `relocate downtime_months (${M.downtime_months}) or overlap_months (${M.overlap_months}) exceeds the ${H}-month analysis horizon; confirm the monthly counts.`,
     );
-  if (
-    ((M.downtime_months > 1 && downtime > 0) ||
-      (M.overlap_months > 1 && overlap > 0)) &&
-    input.discount_rate_annual > 0
-  )
-    t.warn(
-      "Relocation downtime and double-rent overlap costs are booked at t = 0 with one-time move costs rather than discounted month by month.",
-    );
   if (diff === 0) t.warn("The two cases are tied at these inputs.");
   if (beRelocate !== null && beRelocate < 0)
     t.warn(
@@ -351,7 +379,7 @@ export function renewVsRelocate(
       "Renewing costs more than relocating even at a $0/SF starting rent (its one-time costs alone exceed the relocation's NPV); the negative break-even renewal rent is not achievable.",
     );
 
-  return t.result("calc.renew_vs_relocate", 2, {
+  return t.result("calc.renew_vs_relocate", 3, {
     horizon_months: H,
     renew: renewResult,
     relocate: relocateResult,

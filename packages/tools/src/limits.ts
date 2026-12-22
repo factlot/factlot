@@ -264,8 +264,8 @@ const SHARE_KEY =
 const DSCR_KEY = "min_dscr";
 const DSCR_MAX = 10;
 
-/** `pass` for a whole-number percent: 6.5 becomes 0.065. */
-const asDecimal = (v: number): number => v / 100;
+/** `pass` for a whole-number percent: 6.5 becomes 0.065, 4.1 becomes 0.041 (without binary64 division noise). */
+const asDecimal = (v: number): number => Number((v / 100).toPrecision(12));
 
 function subSchemaOf(
   schema: JsonSchema | undefined,

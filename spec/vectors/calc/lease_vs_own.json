@@ -1,6 +1,6 @@
 {
   "calculator": "calc.lease_vs_own",
-  "version": 3,
+  "version": 4,
   "notes": "Expected values computed independently with Python decimal (40 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 4 dp for ratios), in a scratch script outside the repository; FactLot was not run to produce them. Loan balances use the closed-form level-payment formula with monthly payments; break-even residual solves the linear relation between sale price and own-case NPV.",
   "cases": [
     {
@@ -400,6 +400,7 @@
         "value.cheaper": "own",
         "value.break_even_residual_value": 900000,
         "warnings": [
+          "No ownership operating costs were entered (own.operating_expenses_annual, own.property_taxes_annual, own.insurance_annual, and own.capex_reserve_annual were all omitted and defaulted to $0); include property taxes, insurance, operating expenses, and capital reserves (or pass 0 explicitly if none apply) as omitting them materially understates the cost of owning.",
           "Pre-tax comparison: add the tax block to reflect rent deductibility versus interest and depreciation.",
           "The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.",
           "Net sale proceeds at the horizon are negative (−$100,000.00): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale."
@@ -436,6 +437,43 @@
         "value.cash_flows.own.1.debt_service": 120000,
         "value.cash_flows.own.1.principal": 120000,
         "value.cash_flows.own.1.interest": 0
+      }
+    },
+    {
+      "name": "after-tax upfront_costs_tax_deductible true applies marginal tax shield at year 0",
+      "input": {
+        "horizon_years": 2,
+        "discount_rate_annual": 0,
+        "lease": {
+          "rent": {
+            "type": "schedule",
+            "annual_rent": [100000, 100000]
+          },
+          "upfront_costs": 50000,
+          "upfront_costs_tax_deductible": true
+        },
+        "own": {
+          "purchase_price": 1000000,
+          "operating_expenses_annual": 0,
+          "property_taxes_annual": 0,
+          "insurance_annual": 0,
+          "capex_reserve_annual": 0,
+          "residual": {
+            "type": "value",
+            "amount": 1000000
+          },
+          "tax": {
+            "marginal_tax_rate": 0.25,
+            "depreciation_life_years": 40,
+            "land_share": 0.2
+          }
+        }
+      },
+      "expect": {
+        "value.lease.npv": 187500,
+        "value.cash_flows.lease.0.upfront_costs": 50000,
+        "value.cash_flows.lease.0.tax_savings": 12500,
+        "value.cash_flows.lease.0.net": 37500
       }
     }
   ]

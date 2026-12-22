@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "FactLot",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json. This document is the curated Custom GPT Actions subset: 24 of the 52 operations (Actions accept at most 30). Every tool is in the OpenAPI 3.1 document (/openapi.json) and over MCP (/mcp); /openapi-3.0.json?operations=all is the complete OpenAPI 3.0 document."
   },
   "servers": [
@@ -887,7 +887,7 @@
       "post": {
         "operationId": "calc_multifamily_rent_roll",
         "summary": "Multifamily rent roll",
-        "description": "Analyze an apartment rent roll (up to 5,000 units with status occupied, notice, vacant, model, or down; market and lease rent per month; lease dates; concessions as weeks free, months free, or dollars): gross potential rent, vacancy, non-revenue units, loss to lease, concessions amortised…",
+        "description": "Analyze an apartment rent roll (apartment loss to lease, effective rent, occupancy, and concessions across up to 5,000 units with status occupied, notice, vacant, model, or down; market and lease rent per month; lease dates; concessions as weeks free, months free, or dollars): gross potential…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1350,7 +1350,7 @@
       "post": {
         "operationId": "calc_cam_reconciliation",
         "summary": "CAM / operating expense reconciliation",
-        "description": "Reconcile a tenant's annual CAM charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it, with per-line exclusions), base year or…",
+        "description": "Reconcile a tenant's annual CAM bill and operating-expense pass-through charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1993,7 +1993,7 @@
       "post": {
         "operationId": "calc_debt_sizing",
         "summary": "Loan sizing (LTV / DSCR / debt yield)",
-        "description": "Size the maximum loan under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization.",
+        "description": "Size the maximum loan and borrowing amount under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -2173,7 +2173,7 @@
       "post": {
         "operationId": "calc_lease_remeasurement_asc842",
         "summary": "Lease remeasurement (ASC 842, lessee)",
-        "description": "Remeasure a lessee's lease liability and right-of-use asset under ASC 842 after a modification, lease-term reassessment, contingency resolution, or residual value guarantee change: new liability (PV of remaining payments), liability and ROU adjustments with any gain (ASC 842-20-35-4), and the…",
+        "description": "Remeasure a lessee's lease liability and right-of-use asset under ASC 842 after a modification (including partial termination / space give-back under ASC 842-10-25-13 Example 18, liability-proportionate or space-proportionate), lease-term reassessment, contingency resolution, or residual value…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -2257,12 +2257,37 @@
                       "modification_extend_term",
                       "modification_shorten_term",
                       "modification_change_in_payments",
+                      "modification_partial_termination",
                       "reassessment_of_term_or_option",
                       "contingency_resolved",
                       "residual_value_guarantee_change",
                       "index_or_rate_change"
                     ],
-                    "description": "What triggered the remeasurement: modification_extend_term / modification_shorten_term / modification_change_in_payments (a modification not accounted for as a separate contract, ASC 842-10-25-8 and 25-11), reassessment_of_term_or_option (ASC 842-10-35-1 and 35-4(c)), contingency_resolved (variable payments became fixed, ASC 842-10-35-4(b)), residual_value_guarantee_change (ASC 842-10-35-4(c)(3)), or index_or_rate_change (ASC 842-10-35-4: not a remeasurement trigger by itself; computed as if remeasured for another reason)."
+                    "description": "What triggered the remeasurement: modification_extend_term / modification_shorten_term / modification_change_in_payments (a modification not accounted for as a separate contract, ASC 842-10-25-8 and 25-11), modification_partial_termination (a modification that decreases the scope of the lease, such as giving back space, ASC 842-10-25-13; requires partial_termination), reassessment_of_term_or_option (ASC 842-10-35-1 and 35-4(c)), contingency_resolved (variable payments became fixed, ASC 842-10-35-4(b)), residual_value_guarantee_change (ASC 842-10-35-4(c)(3)), or index_or_rate_change (ASC 842-10-35-4: not a remeasurement trigger by itself; computed as if remeasured for another reason)."
+                  },
+                  "partial_termination": {
+                    "description": "Partial-termination scope reduction parameters (ASC 842-10-25-13). Required when event is modification_partial_termination; omit for other events.",
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "type": "string",
+                        "enum": [
+                          "liability_proportionate",
+                          "space_proportionate"
+                        ],
+                        "description": "ASC 842-10-25-13 and 842-10-55-181..189 (Example 18) proportionate ROU asset reduction method: \"liability_proportionate\" reduces the ROU asset in proportion to the lease liability reduction (Example 18 Case A); \"space_proportionate\" derecognizes space_reduction_share of both the pre-modification liability and ROU asset, then adjusts the remaining ROU asset by the remeasurement of the remaining liability (Example 18 Case B)."
+                      },
+                      "space_reduction_share": {
+                        "description": "Share of the leased space or scope terminated, 0 < share < 1 (e.g. 0.5 when giving back 5,000 of 10,000 SF). Required when method is space_proportionate.",
+                        "type": "number",
+                        "exclusiveMinimum": true,
+                        "exclusiveMaximum": true,
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "required": ["method"],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -2534,7 +2559,7 @@
       "post": {
         "operationId": "calc_irr",
         "summary": "Internal rate of return",
-        "description": "Periodic and annualized IRR of periodic cash flows, as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and bisecting each sign change…",
+        "description": "Periodic and annualized IRR (return on a deal or project cash-flow series), as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -2620,7 +2645,7 @@
       "post": {
         "operationId": "calc_renew_vs_relocate",
         "summary": "Renew vs. relocate",
-        "description": "Compare renewing in place with moving over one horizon: NPV and discounted effective rent of each case (rent schedule with free rent, TI net of allowance, fees, moving, downtime, double rent, termination, and disruption costs), the starting rent at which they break even, and year-by-year cash flows.",
+        "description": "Compare renewing in place with moving (stay or move / renewal vs. relocation) over one horizon: NPV and discounted effective rent of each case (rent schedule with free rent, TI net of allowance, fees, moving, monthly-discounted downtime and double-rent overlap, termination, and disruption costs)…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -3030,7 +3055,7 @@
       "post": {
         "operationId": "calc_dcf_pro_forma",
         "summary": "Property DCF from a rent roll",
-        "description": "Property-level discounted cash flow from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions…",
+        "description": "Property-level discounted cash flow (5-year or 10-year cash flow pro forma) from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -3737,7 +3762,7 @@
       "post": {
         "operationId": "calc_equity_waterfall",
         "summary": "LP/GP equity distribution waterfall",
-        "description": "Split periodic project equity cash flows between LP and GP: preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR, and a residual split.",
+        "description": "Split periodic project equity cash flows between LP and GP (investor and sponsor split / promote waterfall): preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR…",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,

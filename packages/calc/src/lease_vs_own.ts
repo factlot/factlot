@@ -93,6 +93,12 @@ export const LeaseVsOwnInput = z
         upfront_costs: NonNegMoney.default(0).describe(
           "Tenant's one-time costs at move-in not covered by allowances: TI overage, moving, security deposit treated as cost, USD.",
         ),
+        upfront_costs_tax_deductible: z
+          .boolean()
+          .default(false)
+          .describe(
+            "Whether lease.upfront_costs are deducted for tax in year 0 when own.tax is supplied (default false, because move-in outlays often include non-deductible security deposits or multi-year depreciable TI overages).",
+          ),
       })
       .describe("The lease alternative."),
     own: z
@@ -331,6 +337,10 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
             powInt(1 + L.rent.escalation_rate_annual, k - 1),
           2,
         );
+  const year0Savings =
+    tax && L.upfront_costs_tax_deductible
+      ? round(taxRate * L.upfront_costs, 2)
+      : 0;
   const leaseYears: LeaseYear[] = [
     {
       year: 0,
@@ -338,8 +348,8 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
       free_rent: 0,
       operating_expenses: 0,
       upfront_costs: L.upfront_costs,
-      tax_savings: 0,
-      net: L.upfront_costs,
+      tax_savings: year0Savings,
+      net: round(L.upfront_costs - year0Savings, 2),
     },
   ];
   for (let k = 1; k <= H; k++) {
@@ -552,6 +562,19 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
     2,
   );
 
+  const rawOwn = (raw as { own?: Record<string, unknown> } | null)?.own;
+  const allOwnerCostsOmitted =
+    rawOwn !== undefined &&
+    typeof rawOwn === "object" &&
+    rawOwn !== null &&
+    rawOwn.operating_expenses_annual == null &&
+    rawOwn.property_taxes_annual == null &&
+    rawOwn.insurance_annual == null &&
+    rawOwn.capex_reserve_annual == null;
+  if (allOwnerCostsOmitted)
+    t.warn(
+      "No ownership operating costs were entered (own.operating_expenses_annual, own.property_taxes_annual, own.insurance_annual, and own.capex_reserve_annual were all omitted and defaulted to $0); include property taxes, insurance, operating expenses, and capital reserves (or pass 0 explicitly if none apply) as omitting them materially understates the cost of owning.",
+    );
   if (!tax)
     t.warn(
       "Pre-tax comparison: add the tax block to reflect rent deductibility versus interest and depreciation.",
@@ -559,6 +582,10 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
   if (tax)
     t.warn(
       "Tax treatment is simplified: straight-line depreciation without a mid-month convention and one marginal rate on the gain (no depreciation recapture rate).",
+    );
+  if (tax && L.upfront_costs > 0 && !L.upfront_costs_tax_deductible)
+    t.warn(
+      `Tenant upfront_costs (${fmtMoney(L.upfront_costs)} at year 0) are treated as non-deductible by default (security deposits are non-deductible and TI overages are typically depreciated); set lease.upfront_costs_tax_deductible true if your upfront move-in costs are currently deductible.`,
     );
   if (O.residual.type === "exit_cap")
     t.warn(
@@ -581,7 +608,7 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
       `Net sale proceeds at the horizon are negative (−${fmtMoney(Math.abs(proceeds))}): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale.`,
     );
 
-  return t.result("calc.lease_vs_own", 3, {
+  return t.result("calc.lease_vs_own", 4, {
     horizon_years: H,
     after_tax: tax !== undefined,
     lease: { npv: leaseNpv, total_cost: totalLease },

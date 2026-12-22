@@ -27,7 +27,7 @@ TypeScript: `openaiChatTools()` and `runTool()` from `@factlot/tools`.
 ## MCP clients
 
 Use the remote URL `https://api.factlot.com/mcp`, or run locally with
-`npx -y https://github.com/factlot/factlot/releases/download/v0.9.0/factlot-mcp-standalone-0.9.0.tgz`
+`npx -y https://github.com/factlot/factlot/releases/download/v0.10.0/factlot-mcp-standalone-0.10.0.tgz`
 (`npx -y @factlot/mcp` after first publish to npm). See
 [getting started](../../docs/getting-started.md) for the other local options.
 

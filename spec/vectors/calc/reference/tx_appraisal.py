@@ -82,7 +82,9 @@ def unequal(inp: dict) -> dict:
                         "value for the subject and every comparable.")
     year = inp["tax_year"]
     if s.get("circuit_breaker_23_231", False):
-        if year <= 2026:
+        if year < 2024:
+            warnings.append(f"Tax year {year}: the subject is marked as subject to the §23.231 limitation, but §23.231 took effect January 1, 2024 (Acts 2023, 88th Leg., 2nd C.S., ch. 1 (S.B. 2)) and did not apply before tax year 2024; check whether another limitation applies.")
+        elif year <= 2026:
             appr = (["the subject"] if basis == "appraised" else []) + \
                 [f"comparable {x['label']}" for x in comps if x["c"]["value_basis"] == "appraised"]
             if appr:

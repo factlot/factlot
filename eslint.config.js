@@ -8,6 +8,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/node_modules/**",
       "**/.wrangler/**",
+      "review-*/**",
       // The built site (npm run build:site); git ignores it too.
       "deploy/cloudflare/public/**",
     ],

@@ -6,7 +6,14 @@ import {
   occupancyFraction,
 } from "./cam.ts";
 import type { CamReconciliation } from "./cam.ts";
-import { CalcInputError, Trace, fmtMoney, parseInput, round } from "./core.ts";
+import {
+  CalcInputError,
+  Trace,
+  fmtMoney,
+  fmtPct,
+  parseInput,
+  round,
+} from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
 const single = CamReconciliationInput.shape;
@@ -353,9 +360,23 @@ export function camReconciliationBatch(
     t.warn(
       `Pro rata shares weighted by occupancy sum to ${occ}, more than 1: shares overlap or use different denominators, so tenants are billed for more than the whole pool.`,
     );
+  if (input.gross_up && occupied > input.gross_up.actual_occupancy + 1e-9)
+    t.warn(
+      `Occupancy-weighted pro rata shares sum to ${fmtPct(occ)}, exceeding gross_up.actual_occupancy (${fmtPct(input.gross_up.actual_occupancy)}); confirm tenant shares and actual_occupancy use the same building area basis.`,
+    );
   if (charges > pool)
     t.warn(
       `Tenants are billed ${fmtMoney(charges - pool)} more than the actual recoverable expenses (over-recovery), usually from gross-up or admin fees; many leases bar the landlord from recovering more than 100% of actual costs.`,
+    );
+  const baseYearWithExclusions = input.tenants
+    .filter(
+      (x) =>
+        x.structure.type === "base_year" && x.excluded_categories.length > 0,
+    )
+    .map((x) => x.name);
+  if (baseYearWithExclusions.length)
+    t.warn(
+      `Base-year tenant(s) ${baseYearWithExclusions.slice(0, 10).join(", ")}${baseYearWithExclusions.length > 10 ? ` and ${baseYearWithExclusions.length - 10} more` : ""} also specify excluded_categories, which were removed from current-year recoverable expenses; confirm each tenant's structure.base_year_expenses excludes those same categories so the base year and comparison year are on the same basis.`,
     );
   const withWarnings = statements
     .filter((s) => s.statement.warnings.length > 0)

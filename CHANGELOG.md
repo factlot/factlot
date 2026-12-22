@@ -13,6 +13,28 @@ step (`node scripts/release/changelog.mjs release <version>`) moves it under the
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
+### Added
+
+- `calc_lease_remeasurement_asc842` (`calc.lease_remeasurement_asc842@4`, was `@3`): adds `event: "modification_partial_termination"` with `partial_termination` (`method: "liability_proportionate"` or `"space_proportionate"` with `space_reduction_share`) implementing both FASB ASC 842-10-25-13 and ASC 842-10-55-177..189 (Example 18 Cases A and B) partial-termination ROU derecognition and gain/loss recognition methods, and warns on `modification_change_in_payments` whenever the remeasured lease liability decreases.
+- `calc_lease_vs_own` (`calc.lease_vs_own@4`, was `@3`): adds optional `lease.upfront_costs_tax_deductible` (default `false`) for after-tax year-0 move-in cost deductibility.
+
+### Changed
+
+- Calculator audit guardrails, monthly overlap/downtime discounting and everyday search discovery (`calc.lease_remeasurement_asc842@4`, `calc.multifamily_rent_roll@3`, `calc.renew_vs_relocate@3`, `calc.lease_vs_own@4`, `calc.dcf_pro_forma@3`):
+  - `calc_multifamily_rent_roll` (`calc.multifamily_rent_roll@3`, was `@2`): expired prior-term concessions (`lease_end < as_of` on month-to-month holdover units) are treated as burned off (`$0.00` deducted from month-to-month `lease_rent`) with an explicit warning naming affected units; `occupied` and `notice` units with `lease_start > as_of` emit a pre-leased status warning.
+  - `calc_renew_vs_relocate` (`calc.renew_vs_relocate@3`, was `@2`): discounts `downtime_months` and `overlap_months` month-by-month as incurred (`t = 0..M−1` at `discount_rate_annual ÷ 12`) rather than booking multi-month overlap or downtime as a day-one `t = 0` lump sum, and allocates multi-year overlap/downtime across annual `cash_flows` rows.
+  - `calc_lease_vs_own` (`calc.lease_vs_own@4`, was `@3`): warns when all four ownership operating cost fields (`operating_expenses_annual`, `property_taxes_annual`, `insurance_annual`, `capex_reserve_annual`) are omitted while treating explicit `0` values as intentional, and warns when `own.tax` is supplied with `lease.upfront_costs > 0` and `upfront_costs_tax_deductible` left `false`.
+  - `calc_dcf_pro_forma` (`calc.dcf_pro_forma@3`, was `@2`): rejects `general_vacancy_rate + credit_loss_rate >= 1`, warns when combined vacancy and credit loss exceeds `50%`, warns when any lease segment uses `gross` recovery while building operating expenses are `$0`, and states the fractional-first-month rollover leasing commission convention explicitly.
+
+### Fixed
+
+- `calc_cam_reconciliation` and `calc_cam_reconciliation_batch`: warn when a tenant's CAM charge exceeds `100%` of actual recoverable building expenses or when occupancy-weighted `pro_rata_share` exceeds `gross_up.actual_occupancy`; warn naming recoverable lines matching commonly excluded lease categories (capital replacements, roof/structural replacement, leasing commissions, debt service, depreciation, landlord income/franchise taxes); warn when `cap.reference_amount` exceeds `2×` the tenant's annualized controllable share (building-level cap reference entered in tenant-share field); and warn when `base_year` tenants exclude expense categories so `base_year_expenses` is checked on the same basis.
+- `calc_debt_sizing`: warns when `min_dscr < 1.00` (or resulting `dscr < 1.00`), flagging day-one negative cash flow after debt service.
+- `calc_rent_schedule`, `calc_hotel_metrics`, `calc_critical_dates`, `calc_tx_unequal_appraisal` and decimal-rate hints: explain monthly cent rounding in the `Monthly rent` trace step when `12 × monthly_rent` differs from `rate × area_sf` and warn on `< $3/SF/yr` annual rent inputs likely entered as monthly rates; warn on `< 5%` hotel occupancy or extreme ADR (`> $2,500` or `< $20`) and cite USALI 11th & 12th Revised Editions (12th effective January 2026); warn in `calc_critical_dates` when `expiration_date < as_of`; guard Tex. Tax Code §23.231 warnings for `tax_year < 2024` (effective January 1, 2024 under S.B. 2); and format `v / 100` decimal-rate error suggestions to 12 significant digits (`0.041` instead of `0.040999999999999995`).
+- MCP `search` discovery and server instructions: adds everyday-language phrases (`borrowing amount`, `renewal notice`, `investor and sponsor split`, `CAM bill`, `buy or rent`, `stay or move`, `return on a deal`, `CMBS payoff penalty`, `roof pass-through`, `apartment loss to lease`, `10-year cash flow`), upgrades `searchCorpus` phrase/lead scoring, and clarifies standalone 87-county registry pack vs full 894-county FactLot OS coverage.
+
 ## [0.9.0] - 2026-12-21
 
 ### Changed
@@ -1012,7 +1034,8 @@ From the security review of 2026-11-03:
   ended (dissolved, revoked, merged, withdrawn), the one still in existence is linked at
   confidence 0.85 (`linked_by_standing`); an unknown status anywhere leaves the name ambiguous.
 
-[Unreleased]: https://github.com/factlot/factlot/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/factlot/factlot/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/factlot/factlot/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/factlot/factlot/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/factlot/factlot/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/factlot/factlot/compare/v0.6.0...v0.7.0

@@ -278,11 +278,18 @@ export function rentSchedule(raw: RentScheduleInput): CalcResult<RentSchedule> {
   const total_scheduled_rent = sum((m) => m.scheduled_rent);
   const total_rent_due = sum((m) => m.rent_due);
   const total_abatement = round(total_scheduled_rent - total_rent_due, 2);
+  const unroundedScheduled = round(
+    months.reduce((a, m) => a + (m.rent_psf_annual * input.area_sf) / 12, 0),
+    2,
+  );
+  const roundingDiff = round(total_scheduled_rent - unroundedScheduled, 2);
 
   t.step(
     "Monthly rent",
     "rate × area_sf ÷ 12, rounded to cents",
-    undefined,
+    roundingDiff !== 0
+      ? `each month is rounded to cents so the monthly schedule foots; unrounded annual-rate sum is ${fmtMoney(unroundedScheduled)} (${fmtMoney(Math.abs(roundingDiff))} ${roundingDiff < 0 ? "higher" : "lower"})`
+      : undefined,
     "USD",
   );
   t.step(
@@ -314,6 +321,15 @@ export function rentSchedule(raw: RentScheduleInput): CalcResult<RentSchedule> {
   ) {
     t.warn(
       "Escalation is negative (base rent steps down over the term); confirm the lease calls for a rent reduction rather than a positive escalation.",
+    );
+  }
+  if (
+    (input.unit === undefined || input.unit === "sf") &&
+    input.starting_rent_psf_annual > 0 &&
+    input.starting_rent_psf_annual < 3
+  ) {
+    t.warn(
+      `starting_rent_psf_annual is $${fmtNum(input.starting_rent_psf_annual)}/SF/yr ($${fmtNum(round(input.starting_rent_psf_annual / 12, 4))}/SF/mo); starting_rent_psf_annual expects an annual rate, so multiply a monthly $/SF quote by 12 (e.g. $${fmtNum(round(input.starting_rent_psf_annual * 12, 2))}/SF/yr).`,
     );
   }
   warnMidMonth(input.commencement_date, t);

@@ -170,6 +170,10 @@ def _items_schema_of(schema: dict[str, Any] | None) -> dict[str, Any] | None:
     return items if isinstance(items, dict) else None
 
 
+def _as_decimal(v: int | float) -> float:
+    return float(f"{v / 100:.12g}")
+
+
 def _unit_slip(key: str, v: Any, field_schema: dict[str, Any] | None = None) -> tuple[str | None, str | None]:
     """(rejection message, hint) for a whole-number percent in a numeric field, else (None, None).
 
@@ -187,24 +191,25 @@ def _unit_slip(key: str, v: Any, field_schema: dict[str, Any] | None = None) -> 
         non_neg = not pos_only and isinstance(inc_min, (int, float)) and not isinstance(inc_min, bool) and inc_min >= 0
         if pos_only:
             if v > 1:
-                hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
+                hint = f"rates are decimals: pass {num_str(_as_decimal(v))} for {num_str(v)}%"
                 return f"must be a positive decimal below 1 but is {num_str(v)} ({hint})", f" ({hint})"
             return None, None
         if non_neg:
             if v > 1:
-                hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
+                hint = f"rates are decimals: pass {num_str(_as_decimal(v))} for {num_str(v)}%"
                 return f"must be a decimal between 0 and 1 but is {num_str(v)} ({hint})", f" ({hint})"
             return None, None
         if abs(v) > 1:
-            hint = f"rates are decimals: pass {num_str(v / 100)} for {num_str(v)}%"
+            hint = f"rates are decimals: pass {num_str(_as_decimal(v))} for {num_str(v)}%"
             return f"must be a decimal between -1 and 1 but is {num_str(v)} ({hint})", f" ({hint})"
     if key == _DSCR_KEY and v > _DSCR_MAX:
-        return (f"must be at most {_DSCR_MAX} but is {num_str(v)} (DSCR is a ratio: pass {num_str(v / 100)} "
-                f"for {num_str(v / 100)}x coverage)"), None
+        dec_v = num_str(_as_decimal(v))
+        return (f"must be at most {_DSCR_MAX} but is {num_str(v)} (DSCR is a ratio: pass {dec_v} "
+                f"for {dec_v}x coverage)"), None
     if _DEBT_YIELD_KEY.match(key) and v > 1:
-        return None, f" (shares and ratios are decimals: pass {num_str(v / 100)} for {num_str(v)}%)"
+        return None, f" (shares and ratios are decimals: pass {num_str(_as_decimal(v))} for {num_str(v)}%)"
     if _SHARE_KEY.match(key) and v >= 2:
-        return None, f" (shares and ratios are decimals: pass {num_str(v / 100)} for {num_str(v)}%)"
+        return None, f" (shares and ratios are decimals: pass {num_str(_as_decimal(v))} for {num_str(v)}%)"
     return None, None
 
 

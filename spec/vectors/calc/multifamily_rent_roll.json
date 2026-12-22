@@ -1,6 +1,6 @@
 {
   "calculator": "calc.multifamily_rent_roll",
-  "version": 2,
+  "version": 3,
   "notes": "Expected values computed independently with Python decimal (40 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 4 dp for ratios and terms, 6 dp for shares), in a scratch script outside the repository; FactLot was not run to produce them. Lease term from dates: whole months from lease_start to the day after lease_end plus the remaining days ÷ the days in that lease month; weeks free valued at lease_rent × 12 ÷ 52 per week.",
   "cases": [
     {
@@ -601,6 +601,37 @@
         ]
       },
       "expect_error": true
+    },
+    {
+      "name": "month-to-month holdover (lease_end < as_of): expired prior-term concession is burned off ($0 deducted) with warning",
+      "input": {
+        "as_of": "2026-12-01",
+        "units": [
+          {
+            "unit_id": "101",
+            "unit_type": "1x1",
+            "bedrooms": 1,
+            "sf": 750,
+            "status": "occupied",
+            "market_rent": 2000,
+            "lease_rent": 1900,
+            "lease_start": "2025-06-01",
+            "lease_end": "2026-05-31",
+            "concession": {
+              "type": "months_free",
+              "months": 2
+            }
+          }
+        ]
+      },
+      "expect": {
+        "value.unit_count": 1,
+        "value.leased_units": 1,
+        "value.month_to_month_units": 1,
+        "value.concessions_monthly": 0,
+        "value.effective_rent_income_monthly": 1900,
+        "value.effective_rent_per_unit": 1900
+      }
     }
   ]
 }

@@ -21,6 +21,7 @@ export const RemeasurementEvent = z.enum([
   "modification_extend_term",
   "modification_shorten_term",
   "modification_change_in_payments",
+  "modification_partial_termination",
   "reassessment_of_term_or_option",
   "contingency_resolved",
   "residual_value_guarantee_change",
@@ -33,6 +34,7 @@ const RATE_UPDATE_EVENTS: readonly RemeasurementEvent[] = [
   "modification_extend_term",
   "modification_shorten_term",
   "modification_change_in_payments",
+  "modification_partial_termination",
   "reassessment_of_term_or_option",
 ];
 /** Events for which ASC 842-10-35-5(b)-(c) keep the original discount rate. */
@@ -111,8 +113,29 @@ export const LeaseRemeasurementInput = z
       "Carrying amount of the right-of-use asset immediately before the remeasurement, USD (after any impairment).",
     ),
     event: RemeasurementEvent.describe(
-      "What triggered the remeasurement: modification_extend_term / modification_shorten_term / modification_change_in_payments (a modification not accounted for as a separate contract, ASC 842-10-25-8 and 25-11), reassessment_of_term_or_option (ASC 842-10-35-1 and 35-4(c)), contingency_resolved (variable payments became fixed, ASC 842-10-35-4(b)), residual_value_guarantee_change (ASC 842-10-35-4(c)(3)), or index_or_rate_change (ASC 842-10-35-4: not a remeasurement trigger by itself; computed as if remeasured for another reason).",
+      "What triggered the remeasurement: modification_extend_term / modification_shorten_term / modification_change_in_payments (a modification not accounted for as a separate contract, ASC 842-10-25-8 and 25-11), modification_partial_termination (a modification that decreases the scope of the lease, such as giving back space, ASC 842-10-25-13; requires partial_termination), reassessment_of_term_or_option (ASC 842-10-35-1 and 35-4(c)), contingency_resolved (variable payments became fixed, ASC 842-10-35-4(b)), residual_value_guarantee_change (ASC 842-10-35-4(c)(3)), or index_or_rate_change (ASC 842-10-35-4: not a remeasurement trigger by itself; computed as if remeasured for another reason).",
     ),
+    partial_termination: z
+      .strictObject({
+        method: z
+          .enum(["liability_proportionate", "space_proportionate"])
+          .describe(
+            'ASC 842-10-25-13 and 842-10-55-181..189 (Example 18) proportionate ROU asset reduction method: "liability_proportionate" reduces the ROU asset in proportion to the lease liability reduction (Example 18 Case A); "space_proportionate" derecognizes space_reduction_share of both the pre-modification liability and ROU asset, then adjusts the remaining ROU asset by the remeasurement of the remaining liability (Example 18 Case B).',
+          ),
+        space_reduction_share: z
+          .number()
+          .finite()
+          .gt(0)
+          .lt(1)
+          .optional()
+          .describe(
+            "Share of the leased space or scope terminated, 0 < share < 1 (e.g. 0.5 when giving back 5,000 of 10,000 SF). Required when method is space_proportionate.",
+          ),
+      })
+      .optional()
+      .describe(
+        "Partial-termination scope reduction parameters (ASC 842-10-25-13). Required when event is modification_partial_termination; omit for other events.",
+      ),
   })
   .superRefine((v, ctx) => {
     let last = 0;
@@ -130,6 +153,34 @@ export const LeaseRemeasurementInput = z
         code: "custom",
         path: ["remaining_periods"],
         message: "remaining_periods must be at least the last payment period",
+      });
+    if (
+      v.event === "modification_partial_termination" &&
+      v.partial_termination === undefined
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["partial_termination"],
+        message: "required when event is modification_partial_termination",
+      });
+    if (
+      v.event !== "modification_partial_termination" &&
+      v.partial_termination !== undefined
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["partial_termination"],
+        message: "only valid when event is modification_partial_termination",
+      });
+    if (
+      v.partial_termination?.method === "space_proportionate" &&
+      v.partial_termination.space_reduction_share === undefined
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["partial_termination", "space_reduction_share"],
+        message:
+          "required when partial_termination.method is space_proportionate",
       });
   });
 export type LeaseRemeasurementInput = z.input<typeof LeaseRemeasurementInput>;
@@ -216,18 +267,88 @@ export function leaseRemeasurementAsc842(
     `${fmtMoney(newLiability)} − ${fmtMoney(input.liability_before)} carrying amount`,
     "USD",
   );
-  const rouAdj = t.step(
-    "ROU asset adjustment",
-    round(Math.max(liabilityAdj, -input.rou_asset_before), 2),
-    `ASC 842-20-35-4: liability change adjusts the ROU asset, floored at −${fmtMoney(input.rou_asset_before)} so the asset is not reduced below zero`,
-    "USD",
-  );
-  const gain = t.step(
-    "Gain recognized",
-    round(rouAdj - liabilityAdj, 2),
-    "ASC 842-20-35-4: remeasurement in excess of the ROU asset carrying amount goes to profit or loss",
-    "USD",
-  );
+  let rouAdj: number;
+  let gain: number;
+  let zeroRouExcess = false;
+  if (
+    input.event === "modification_partial_termination" &&
+    input.partial_termination
+  ) {
+    const pt = input.partial_termination;
+    if (pt.method === "liability_proportionate") {
+      if (input.liability_before > 0 && newLiability < input.liability_before) {
+        const ratio =
+          (input.liability_before - newLiability) / input.liability_before;
+        const rouDec = round(input.rou_asset_before * ratio, 2);
+        rouAdj = t.step(
+          "ROU asset adjustment",
+          round(-rouDec, 2),
+          `ASC 842-10-25-13 and 842-10-55-181 (Example 18 Case A, liability-proportionate): −${fmtMoney(input.rou_asset_before)} × (${fmtMoney(input.liability_before)} − ${fmtMoney(newLiability)}) ÷ ${fmtMoney(input.liability_before)} (${fmtPct(ratio, 4)})`,
+          "USD",
+        );
+      } else {
+        rouAdj = t.step(
+          "ROU asset adjustment",
+          round(Math.max(liabilityAdj, -input.rou_asset_before), 2),
+          `ASC 842-20-35-4: liability did not decrease, so liability change adjusts the ROU asset, floored at −${fmtMoney(input.rou_asset_before)}`,
+          "USD",
+        );
+        zeroRouExcess = rouAdj > liabilityAdj;
+      }
+      gain = t.step(
+        "Gain recognized",
+        round(rouAdj - liabilityAdj, 2),
+        "ASC 842-10-25-13: partial-termination gain (negative = loss) from difference between lease liability reduction and proportionate ROU asset reduction",
+        "USD",
+      );
+    } else {
+      const s = pt.space_reduction_share as number;
+      const liabDerec = t.step(
+        "Derecognized lease liability",
+        round(input.liability_before * s, 2),
+        `ASC 842-10-55-186 (Example 18 Case B, space-proportionate): ${fmtMoney(input.liability_before)} × ${fmtPct(s, 4)}`,
+        "USD",
+      );
+      const rouDerec = t.step(
+        "Derecognized ROU asset",
+        round(input.rou_asset_before * s, 2),
+        `${fmtMoney(input.rou_asset_before)} × ${fmtPct(s, 4)}`,
+        "USD",
+      );
+      const remLiab = round(input.liability_before - liabDerec, 2);
+      const remRou = round(input.rou_asset_before - rouDerec, 2);
+      const remLiabAdj = round(newLiability - remLiab, 2);
+      const remRouAdj = round(Math.max(remLiabAdj, -remRou), 2);
+      zeroRouExcess = remRouAdj > remLiabAdj;
+      const postRou = round(remRou + remRouAdj, 2);
+      rouAdj = t.step(
+        "ROU asset adjustment",
+        round(postRou - input.rou_asset_before, 2),
+        `−${fmtMoney(rouDerec)} derecognized + ${fmtMoney(remRouAdj)} remeasurement of remaining liability (${fmtMoney(newLiability)} − ${fmtMoney(remLiab)})`,
+        "USD",
+      );
+      gain = t.step(
+        "Gain recognized",
+        round(rouAdj - liabilityAdj, 2),
+        "ASC 842-10-25-13: partial-termination gain (negative = loss) plus any remeasurement in excess of remaining ROU asset",
+        "USD",
+      );
+    }
+  } else {
+    rouAdj = t.step(
+      "ROU asset adjustment",
+      round(Math.max(liabilityAdj, -input.rou_asset_before), 2),
+      `ASC 842-20-35-4: liability change adjusts the ROU asset, floored at −${fmtMoney(input.rou_asset_before)} so the asset is not reduced below zero`,
+      "USD",
+    );
+    gain = t.step(
+      "Gain recognized",
+      round(rouAdj - liabilityAdj, 2),
+      "ASC 842-20-35-4: remeasurement in excess of the ROU asset carrying amount goes to profit or loss",
+      "USD",
+    );
+    zeroRouExcess = gain > 0;
+  }
   const newRou = t.step(
     "New ROU asset",
     round(input.rou_asset_before + rouAdj, 2),
@@ -352,11 +473,27 @@ export function leaseRemeasurementAsc842(
     );
   if (input.event === "modification_shorten_term")
     t.warn(
-      "ASC 842-10-25-13: a modification that fully or partially terminates the lease requires a proportionate reduction of the ROU asset with a gain or loss. This result applies the ASC 842-20-35-4 liability-change adjustment only; decide whether the shortened term is a partial termination.",
+      'ASC 842-10-25-13: a modification that fully or partially terminates the lease requires a proportionate reduction of the ROU asset with a gain or loss. This result applies the ASC 842-20-35-4 liability-change adjustment only; if the shortened term is a partial termination, rerun with event "modification_partial_termination" and partial_termination.',
     );
-  if (gain > 0)
+  if (
+    input.event === "modification_partial_termination" &&
+    input.partial_termination?.method === "liability_proportionate" &&
+    !(input.liability_before > 0 && newLiability < input.liability_before)
+  )
+    t.warn(
+      "partial_termination.method is liability_proportionate, but the remeasured lease liability did not decrease (new_lease_liability ≥ liability_before); use space_proportionate with space_reduction_share to derecognize the terminated share of the ROU asset when remaining payments rose.",
+    );
+  if (input.event === "modification_partial_termination" && gain < 0)
+    t.warn(
+      `Partial termination resulted in a loss of ${fmtMoney(Math.abs(gain))} (gain_recognized is negative) because the derecognized ROU asset exceeded the derecognized lease liability (ASC 842-10-25-13).`,
+    );
+  if (zeroRouExcess)
     t.warn(
       "The liability decrease exceeded the ROU asset carrying amount; the excess is recognized in profit or loss (ASC 842-20-35-4).",
+    );
+  if (input.event === "modification_change_in_payments" && liabilityAdj < 0)
+    t.warn(
+      'The remeasured lease liability decreased; if this payment reduction reflects a partial termination (such as giving back leased space under ASC 842-10-25-13), rerun with event "modification_partial_termination" and partial_termination so a proportionate share of the ROU asset is derecognized and the partial-termination gain or loss is recognized.',
     );
   if (!operating)
     t.warn(
@@ -376,7 +513,7 @@ export function leaseRemeasurementAsc842(
       "Period interest accretion exceeds the straight-line lease cost in at least one period (negative ROU amortization), causing the ROU asset carrying amount to rise above its post-remeasurement balance ($0.00 when written down to zero) before amortizing back to $0.00 under literal ASC 842-20-25-6 and 842-20-35-3; confirm with an accountant whether your policy prevents a written-down ROU asset from re-growing.",
     );
 
-  return t.result("calc.lease_remeasurement_asc842", 3, {
+  return t.result("calc.lease_remeasurement_asc842", 4, {
     classification: input.classification,
     remaining_periods: n,
     periodic_rate: round(r, 8),
@@ -401,6 +538,8 @@ function eventCitation(event: RemeasurementEvent): string {
     case "modification_shorten_term":
     case "modification_change_in_payments":
       return "ASC 842-10-25-8 and 25-11: modification not accounted for as a separate contract; remeasure and reallocate at the effective date";
+    case "modification_partial_termination":
+      return "ASC 842-10-25-13 and 842-10-55-177..189 (Example 18): modification that decreases the scope of the lease (partial termination)";
     case "reassessment_of_term_or_option":
       return "ASC 842-10-35-1 and 35-4(c)(1)-(2): change in lease term or purchase-option assessment";
     case "contingency_resolved":

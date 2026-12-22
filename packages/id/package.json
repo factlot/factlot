@@ -1,6 +1,6 @@
 {
   "name": "@factlot/id",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "FactLot ID: canonical, deterministic identifiers for Houston HCAD and US commercial real estate parcels, entities, buildings, spaces, leases, and loans.",
   "license": "Apache-2.0",
   "author": "FactLot <robert@factlot.com> (https://factlot.com)",

@@ -521,6 +521,10 @@ export function criticalDates(
   }
   let next: CriticalEvent | null = null;
   if (asOf !== null) {
+    if (v.expiration_date < asOf)
+      t.warn(
+        `Expiration date (${v.expiration_date}) is before as_of ${asOf}: the current term has expired.`,
+      );
     for (const e of events)
       if (DEADLINES.has(e.kind) && e.date < asOf)
         t.warn(

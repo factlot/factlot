@@ -274,6 +274,10 @@ function listed(names: string[]): string {
   return `${names.slice(0, 10).join(", ")}${names.length > 10 ? ` and ${names.length - 10} more` : ""}`;
 }
 
+/** Category names commercial leases commonly exclude from operating-expense recovery. */
+const COMMONLY_EXCLUDED_CAM_LINE =
+  /\bcapital\b|\broof\s+replace|\bstructural\s+replace|\bleasing\s+commission|\bbrokerage\s+(?:fee|commission)|\btenant\s+improvement|\bti\s+allowance|\bpromotional|\badvertising\b|\b(?:income|franchise|corporate|inheritance|gift|excess\s+profits?)\s+tax|\b(?:debt\s+service|mortgage|loan\s+interest|ground\s+rent|depreciation|amortization|executive\s+salar|bad\s+debt|capital\s+reserve|charitable|political|fines?\s+and\s+penalt)/i;
+
 /**
  * Warnings that name the expense flags and gross-up target left to their defaults, where the default
  * changes the charge: `controllable` (true) when a cap applies, `variable` (false) when expenses are
@@ -577,6 +581,30 @@ export function camReconciliation(
     t.warn(
       `Gross-up multiplies variable expenses by ${fmtNum(factor, 2)}x (${fmtPct(input.gross_up.actual_occupancy)} actual occupancy grossed up to ${fmtPct(input.gross_up.target_occupancy)}); confirm variable expenses scale linearly at occupancy below 50%.`,
     );
+  if (input.gross_up && share * f > input.gross_up.actual_occupancy + 1e-9)
+    t.warn(
+      `Tenant occupancy-weighted pro_rata_share (${fmtPct(share * f)}) exceeds gross_up.actual_occupancy (${fmtPct(input.gross_up.actual_occupancy)}); confirm pro_rata_share and actual_occupancy use the same building area basis.`,
+    );
+  const suspectRecoverable = recoverable
+    .filter((e) => e.amount > 0 && COMMONLY_EXCLUDED_CAM_LINE.test(e.category))
+    .map((e) => e.category);
+  if (suspectRecoverable.length)
+    t.warn(
+      `Expense line(s) ${listed(suspectRecoverable)} are marked recoverable, but commercial leases commonly exclude capital replacements, leasing commissions, debt service, depreciation, and landlord income or franchise taxes; confirm the lease permits recovering them (or set recoverable false on excluded lines).`,
+    );
+  const fullYearCtrlShare = round(ctrlTotal * share, 2);
+  if (
+    input.cap &&
+    fullYearCtrlShare > 0 &&
+    input.cap.reference_amount > 2 * fullYearCtrlShare
+  )
+    t.warn(
+      `cap.reference_amount (${fmtMoney(input.cap.reference_amount)}) is ${fmtNum(round(input.cap.reference_amount / fullYearCtrlShare, 2))}× the tenant's annualized controllable share (${fmtMoney(fullYearCtrlShare)}) and expects the tenant's own reference-year controllable share (not the building-level controllable pool of ${fmtMoney(round(ctrlTotal, 2))}); confirm cap.reference_amount was multiplied by pro_rata_share.`,
+    );
+  if (s.type === "base_year" && excluded.length > 0)
+    t.warn(
+      `Current-year recoverable expenses exclude ${listed(excluded.map((e) => e.category))}; confirm structure.base_year_expenses excludes the same categories so the base year and comparison year are on the same basis.`,
+    );
 
   const charge = t.step(
     "Tenant CAM charge",
@@ -592,6 +620,10 @@ export function camReconciliation(
       : `max(0, ${fmtMoney(cappedCtrl)} + ${fmtMoney(unctrlShare)} − ${fmtMoney(deduction)})`,
     "USD",
   );
+  if (charge > recoverableTotal)
+    t.warn(
+      `Tenant CAM charge (${fmtMoney(charge)}) exceeds 100% of actual building recoverable expenses (${fmtMoney(recoverableTotal)}), usually from occupancy gross-up or admin fees; many leases cap total landlord recovery at 100% of actual expenses incurred.`,
+    );
   const balance = t.step(
     "Balance due",
     round(charge - input.estimates_paid, 2),

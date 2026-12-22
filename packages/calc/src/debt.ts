@@ -338,6 +338,15 @@ export function debtSizing(raw: DebtSizingInput): CalcResult<DebtSizing> {
     },
   };
 
+  if (input.min_dscr !== undefined && input.min_dscr < 1)
+    t.warn(
+      `min_dscr is ${fmtNum(input.min_dscr)} (below 1.00x), allowing annual debt service to exceed NOI (negative cash flow after debt service from day one); confirm min_dscr is intended.`,
+    );
+  else if (value.resulting.dscr !== null && value.resulting.dscr < 1)
+    t.warn(
+      `Resulting DSCR is ${fmtNum(value.resulting.dscr)}x (below 1.00x): annual debt service (${fmtMoney(ds)}) exceeds NOI (${fmtMoney(input.noi)}), so cash flow after debt service is negative from day one.`,
+    );
+
   const existing = input.existing_loan_balance;
   if (existing !== undefined) {
     const shortfall = round(Math.max(0, existing - loan), 2);

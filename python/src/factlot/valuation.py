@@ -387,6 +387,9 @@ def dcf_pro_forma(raw: Any) -> Result:
                 "message": "required when recovery is base_year"}
                for i, lease in enumerate(leases)
                if lease["recovery"] == "base_year" and lease["base_year_opex_psf_annual"] is None]
+    if vac_rate + credit_rate >= 1:
+        missing.append({"path": "general_vacancy_rate",
+                        "message": "general_vacancy_rate + credit_loss_rate must be less than 1 (100%)"})
     if missing:
         raise CalcInputError("invalid input: " + "; ".join(f"{x['path']}: {x['message']}" for x in missing), missing)
 
@@ -419,8 +422,9 @@ def dcf_pro_forma(raw: Any) -> Result:
            "renewal + (1 − p) × new months, both kept fractional (to six decimals), not rounded: the suite is vacant "
            "for ⌊D⌋ whole months, the lease's first month collects (1 − (D − ⌊D⌋)) of its base rent and recoveries, "
            "and lease month k (k = 0 first) has min(1, max(0, F − k)) of its base rent abated; the lease term runs "
-           "from that first month. Space vacant at the start is leased to a new tenant (p = 0) after the full "
-           "downtime.")
+           "from that first month, and leasing commissions are computed on full contractual term base rent after free "
+           "rent (unreduced by any partial-month downtime shift in the first calendar month). Space vacant at the "
+           "start is leased to a new tenant (p = 0) after the full downtime.")
     t.step("Building area", area, "Σ lease areas", "SF")
 
     potential = [0.0] * (years + 1)
@@ -433,6 +437,7 @@ def dcf_pro_forma(raw: Any) -> Result:
     exit_downtime: list[str] = []
     # Rollover leases that start after the projection ends.
     late_starts: list[str] = []
+    has_gross_segment = False
 
     for lease in leases:
         L = dict(market)
@@ -516,6 +521,8 @@ def dcf_pro_forma(raw: Any) -> Result:
 
         for s in segments:
             for m in range(s["start"], min(s["end"], horizon) + 1):
+                if s["recovery"] == "gross":
+                    has_gross_segment = True
                 y = _year_of(m)
                 share = s["first_share"] if m == s["start"] else 1
                 rent = ((area_sf * s["psf"](m)) / 12) * share
@@ -621,6 +628,13 @@ def dcf_pro_forma(raw: Any) -> Result:
             inflows += flows[k]
         multiple = t.step("Equity multiple", round_(inflows / price, 4), "Σ cash flows and net sale ÷ price (unlevered)")
 
+    if has_gross_segment and opex_psf0 == 0 and nonrec == 0:
+        t.warn("At least one lease uses gross recovery (landlord pays operating expenses), but "
+               "operating_expenses_psf_annual and non_recoverable_expenses_annual are both 0; supply building "
+               "operating expenses so NOI and value are not overstated.")
+    if vac_rate + credit_rate > 0.5:
+        t.warn(f"Combined general_vacancy_rate and credit_loss_rate is {fmt_pct(vac_rate + credit_rate, 2)}, "
+               "deducting over half of gross revenue every year; confirm both rates are decimals and intended.")
     if mid and price is not None:
         t.warn("timing is mid_year but the unlevered IRR uses end-of-year timing (Excel IRR), so at a price equal to "
                "the value the IRR is not the discount rate.")
@@ -670,10 +684,11 @@ def dcf_pro_forma(raw: Any) -> Result:
     t.warn("Conventions to confirm against your model: annual periods from monthly lease events; blended rollover "
            "assumptions with fractional downtime and free rent (whole months, then a part month for the fraction, not "
            "rounded); TI and LC paid when the rollover lease "
-           "starts; free rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other "
-           "tools differ in some of these.")
+           "starts (LC on full contractual term base rent after free rent, unreduced by a partial-month start); free "
+           "rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other tools differ "
+           "in some of these.")
 
-    return t.result("calc.dcf_pro_forma", 2, {
+    return t.result("calc.dcf_pro_forma", 3, {
         "hold_years": H,
         "building_area_sf": area,
         "cash_flows": rows,

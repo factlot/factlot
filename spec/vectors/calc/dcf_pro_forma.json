@@ -1,6 +1,6 @@
 {
   "calculator": "calc.dcf_pro_forma",
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "single NNN lease, no rollover, flat: NOI 200,000 a year, sale 2,500,000 at an 8% cap, so the value at an 8% discount rate is 2,500,000 (hand check)",
@@ -1082,6 +1082,31 @@
           "downtime_months": 6
         },
         "operating_expenses_psf_annual": 8,
+        "exit_cap_rate": 0.08,
+        "discount_rate": 0.08
+      },
+      "expect_error": true
+    },
+    {
+      "name": "combined general_vacancy_rate + credit_loss_rate >= 100% is rejected",
+      "input": {
+        "hold_years": 5,
+        "leases": [
+          {
+            "name": "Whole building",
+            "area_sf": 10000,
+            "rent_psf_annual": 20,
+            "months_remaining": 120,
+            "market_rent_psf_annual": 20
+          }
+        ],
+        "market_leasing": {
+          "renewal_probability": 0.7,
+          "lease_term_months": 60,
+          "downtime_months": 6
+        },
+        "general_vacancy_rate": 0.8,
+        "credit_loss_rate": 0.4,
         "exit_cap_rate": 0.08,
         "discount_rate": 0.08
       },

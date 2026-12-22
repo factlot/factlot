@@ -392,7 +392,7 @@ function checkInput(input: z.output<typeof TxUnequalAppraisalInput>): void {
       if (a.kind === "percent" && !(a.value > -1 && a.value < 1))
         issues.push({
           path: `${at}.value`,
-          message: `a percent adjustment must be a decimal between -1 and 1 but is ${a.value} (percentages are decimals: pass ${a.value / 100} for ${a.value}%)`,
+          message: `a percent adjustment must be a decimal between -1 and 1 but is ${a.value} (percentages are decimals: pass ${Number((a.value / 100).toPrecision(12))} for ${a.value}%)`,
         });
       if (a.kind === "psf" && by === "none")
         issues.push({
@@ -661,7 +661,11 @@ export function txUnequalAppraisal(
       `Value basis differs from the subject's (${subject.value_basis}) for ${named(otherBasis)}: compare the same kind of value for the subject and every comparable.`,
     );
   if (subject.circuit_breaker_23_231) {
-    if (input.tax_year <= 2026) {
+    if (input.tax_year < 2024) {
+      t.warn(
+        `Tax year ${input.tax_year}: the subject is marked as subject to the §23.231 limitation, but §23.231 took effect January 1, 2024 (Acts 2023, 88th Leg., 2nd C.S., ch. 1 (S.B. 2)) and did not apply before tax year 2024; check whether another limitation applies.`,
+      );
+    } else if (input.tax_year <= 2026) {
       const appraised = [
         ...(subject.value_basis === "appraised" ? ["the subject"] : []),
         ...labels((c) => c.value_basis === "appraised").map(

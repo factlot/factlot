@@ -1,6 +1,6 @@
 {
   "calculator": "calc.lease_remeasurement_asc842",
-  "version": 3,
+  "version": 4,
   "cases": [
     {
       "name": "operating lease, term extended, monthly payments in arrears, rate updated",
@@ -324,7 +324,7 @@
         "value.periodic_amortization": null,
         "value.total_interest": 29.75,
         "warnings.0": "ASC 842-10-35-5 (and 842-10-25-11 for modifications) require a discount rate determined at the remeasurement date for this event; discount_rate_updated is false.",
-        "warnings.1": "ASC 842-10-25-13: a modification that fully or partially terminates the lease requires a proportionate reduction of the ROU asset with a gain or loss. This result applies the ASC 842-20-35-4 liability-change adjustment only; decide whether the shortened term is a partial termination.",
+        "warnings.1": "ASC 842-10-25-13: a modification that fully or partially terminates the lease requires a proportionate reduction of the ROU asset with a gain or loss. This result applies the ASC 842-20-35-4 liability-change adjustment only; if the shortened term is a partial termination, rerun with event \"modification_partial_termination\" and partial_termination.",
         "value.schedule.2.closing_liability": 0,
         "value.schedule.2.closing_rou_asset": 0,
         "value.total_lease_cost": 2800,
@@ -3057,6 +3057,89 @@
         "value.schedule.399.interest": 384.62,
         "value.schedule.399.closing_liability": 0
       }
+    },
+    {
+      "name": "FASB ASC 842-10-55 Example 18 Case A: partial termination of space (liability_proportionate method)",
+      "input": {
+        "classification": "operating",
+        "periods_per_year": 1,
+        "discount_rate_annual": 0.07,
+        "discount_rate_updated": true,
+        "liability_before": 590767,
+        "rou_asset_before": 514436,
+        "event": "modification_partial_termination",
+        "partial_termination": {
+          "method": "liability_proportionate"
+        },
+        "payments": [
+          { "period": 1, "amount": 68000 },
+          { "period": 2, "amount": 71400 },
+          { "period": 3, "amount": 74970 },
+          { "period": 4, "amount": 78718.5 },
+          { "period": 5, "amount": 82654.43 }
+        ]
+      },
+      "expect": {
+        "value.remaining_periods": 5,
+        "value.periodic_rate": 0.07,
+        "value.total_remaining_payments": 375742.93,
+        "value.new_lease_liability": 306098.21,
+        "value.liability_adjustment": -284668.79,
+        "value.rou_asset_adjustment": -247887.7,
+        "value.gain_recognized": 36781.09,
+        "value.new_rou_asset": 266548.3,
+        "value.straight_line_lease_cost": 67238.6,
+        "value.total_interest": 69644.72,
+        "value.total_lease_cost": 336193.02,
+        "value.total_amortization": 266548.3,
+        "value.schedule.0.opening_liability": 306098.21,
+        "value.schedule.0.interest": 21426.88,
+        "value.schedule.0.amortization": 45811.72,
+        "value.schedule.0.closing_rou_asset": 220736.58,
+        "value.schedule.4.closing_liability": 0,
+        "value.schedule.4.closing_rou_asset": 0
+      },
+      "notes": "ASC 842-20-35-5 / ASC 842-10-55-177..185 (Example 18 Case A): 100,000 SF reduced to 50,000 SF with 5 years remaining at 7% IBR; FASB whole-dollar figures are $306,098 liability, $266,548 ROU asset, and $36,781 gain."
+    },
+    {
+      "name": "FASB ASC 842-10-55 Example 18 Case B: partial termination of space (space_proportionate method at 50%)",
+      "input": {
+        "classification": "operating",
+        "periods_per_year": 1,
+        "discount_rate_annual": 0.07,
+        "discount_rate_updated": true,
+        "liability_before": 590767,
+        "rou_asset_before": 514436,
+        "event": "modification_partial_termination",
+        "partial_termination": {
+          "method": "space_proportionate",
+          "space_reduction_share": 0.5
+        },
+        "payments": [
+          { "period": 1, "amount": 68000 },
+          { "period": 2, "amount": 71400 },
+          { "period": 3, "amount": 74970 },
+          { "period": 4, "amount": 78718.5 },
+          { "period": 5, "amount": 82654.43 }
+        ]
+      },
+      "expect": {
+        "value.remaining_periods": 5,
+        "value.periodic_rate": 0.07,
+        "value.total_remaining_payments": 375742.93,
+        "value.new_lease_liability": 306098.21,
+        "value.liability_adjustment": -284668.79,
+        "value.rou_asset_adjustment": -246503.29,
+        "value.gain_recognized": 38165.5,
+        "value.new_rou_asset": 267932.71,
+        "value.straight_line_lease_cost": 67515.49,
+        "value.total_interest": 69644.72,
+        "value.total_lease_cost": 337577.43,
+        "value.total_amortization": 267932.71,
+        "value.schedule.4.closing_liability": 0,
+        "value.schedule.4.closing_rou_asset": 0
+      },
+      "notes": "ASC 842-20-35-5 / ASC 842-10-55-186..189 (Example 18 Case B): 50% derecognition reduces pre-mod liability by $295,383.50 and ROU by $257,218.00 (gain $38,165.50), then adjusts remaining ROU by +$10,714.71 to $267,932.71 (FASB whole-dollar figures: $267,933 ROU asset, $38,166 gain)."
     }
   ]
 }

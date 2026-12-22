@@ -26,7 +26,7 @@ export const HotelMetricsInput = z.strictObject({
     .min(0)
     .default(0)
     .describe(
-      "Room-nights (rooms × nights, not rooms) taken off the market in the period, e.g. 20 rooms closed for a 30-night renovation = 600. Subtracted from rooms × nights to give rooms available. USALI (11th ed.) keeps short-term out-of-order rooms in rooms available; include only rooms formally removed from sale.",
+      "Room-nights (rooms × nights, not rooms) taken off the market in the period, e.g. 20 rooms closed for a 30-night renovation = 600. Subtracted from rooms × nights to give rooms available. USALI (11th and 12th rev. eds.; 12th effective Jan 1, 2026) keeps short-term out-of-order rooms in rooms available; include only rooms formally removed from sale.",
     ),
   rooms_sold: z
     .number()
@@ -225,6 +225,14 @@ export function hotelMetrics(raw: HotelMetricsInput): CalcResult<HotelMetrics> {
   if (input.rooms_sold === 0 && input.room_revenue > 0)
     t.warn(
       `room_revenue is positive (${fmtMoney(input.room_revenue)}) while rooms_sold is 0; confirm rooms_sold was not omitted (or whether revenue reflects cancellation or no-show fees only).`,
+    );
+  if (input.rooms_sold > 0 && input.rooms_sold / available < 0.05)
+    t.warn(
+      `Occupancy is ${fmtPct(input.rooms_sold / available)} (${input.rooms_sold} room-nights sold out of ${available} available over ${input.nights} nights); confirm rooms_sold covers the full ${input.nights}-night period rather than a single day or month.`,
+    );
+  if (adr !== null && (adr > 2500 || (adr > 0 && adr < 20)))
+    t.warn(
+      `ADR is ${fmtMoney(adr)} per sold room-night (${fmtMoney(input.room_revenue)} room_revenue ÷ ${input.rooms_sold} rooms_sold); confirm room_revenue and rooms_sold are for the same period and in full dollars.`,
     );
   if (totalRevenue === 0)
     t.warn(

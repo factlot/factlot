@@ -502,7 +502,7 @@ function singleLease(
         `lease_term_months (${l.lease_term_months}) differs from the ${round(dateTerm, 4)}-month span of lease_start to lease_end; lease_term_months was used.`,
       );
   }
-  return t.result("calc.multifamily_rent_roll", 2, {
+  return t.result("calc.multifamily_rent_roll", 3, {
     mode: "single_lease",
     lease_rent: l.lease_rent,
     term_months: term,
@@ -533,21 +533,35 @@ export function multifamilyRentRoll(
   const rows: (MultifamilyUnitDetail & { sf: number | undefined })[] =
     units.map((u, i) => {
       const leased = u.status === "occupied" || u.status === "notice";
+      const expired =
+        leased &&
+        u.lease_end !== undefined &&
+        daysBetween(asOf, u.lease_end) < 0;
+      const rent = u.lease_rent ?? 0;
       const a = leased
-        ? amortise({ ...u, lease_rent: u.lease_rent ?? 0 }, `units.${i}`)
+        ? expired
+          ? {
+              term:
+                u.lease_term_months ??
+                (u.lease_start && u.lease_end
+                  ? leaseTermMonths(u.lease_start, u.lease_end)
+                  : null),
+              total: 0,
+              monthly: 0,
+              effective: round(rent, 2),
+            }
+          : amortise({ ...u, lease_rent: rent }, `units.${i}`)
         : null;
       return {
         unit_id: u.unit_id,
         unit_type: groupOf(u),
         status: u.status,
         market_rent: u.market_rent,
-        lease_rent: leased ? (u.lease_rent ?? 0) : null,
-        loss_to_lease: leased
-          ? round(u.market_rent - (u.lease_rent ?? 0), 2)
-          : null,
+        lease_rent: leased ? rent : null,
+        loss_to_lease: leased ? round(u.market_rent - rent, 2) : null,
         term_months: a && a.term !== null ? round(a.term, 4) : null,
-        concession_total: a && u.concession ? a.total : null,
-        concession_monthly: a && u.concession ? a.monthly : null,
+        concession_total: a && u.concession && !expired ? a.total : null,
+        concession_monthly: a && u.concession && !expired ? a.monthly : null,
         effective_rent: a ? a.effective : null,
         lease_end: leased ? (u.lease_end ?? null) : null,
         sf: u.sf,
@@ -734,6 +748,31 @@ export function multifamilyRentRoll(
     t.warn(
       `${mtm} lease(s) ended before as_of ${asOf} and are treated as month-to-month at their lease_rent.`,
     );
+  const expiredConcessions = units
+    .filter(
+      (u) =>
+        (u.status === "occupied" || u.status === "notice") &&
+        u.lease_end !== undefined &&
+        daysBetween(asOf, u.lease_end) < 0 &&
+        u.concession !== undefined,
+    )
+    .map((u) => u.unit_id);
+  if (expiredConcessions.length)
+    t.warn(
+      `Units ${expiredConcessions.slice(0, 10).join(", ")}${expiredConcessions.length > 10 ? ` and ${expiredConcessions.length - 10} more` : ""} have lease_end before as_of ${asOf} with a prior-term concession; expired concessions are fully burned off and not deducted from month-to-month rent.`,
+    );
+  const futureOccupied = units
+    .filter(
+      (u) =>
+        (u.status === "occupied" || u.status === "notice") &&
+        u.lease_start !== undefined &&
+        daysBetween(asOf, u.lease_start) > 0,
+    )
+    .map((u) => u.unit_id);
+  if (futureOccupied.length)
+    t.warn(
+      `Units ${futureOccupied.slice(0, 10).join(", ")}${futureOccupied.length > 10 ? ` and ${futureOccupied.length - 10} more` : ""} are marked occupied or notice but have lease_start after as_of ${asOf}; they are counted in current leased income (set status "vacant" if the unit is pre-leased and not yet occupied).`,
+    );
   const ignored = units
     .filter(
       (u) =>
@@ -816,5 +855,5 @@ export function multifamilyRentRoll(
       effective_rent: r.effective_rent,
       lease_end: r.lease_end,
     }));
-  return t.result("calc.multifamily_rent_roll", 2, value);
+  return t.result("calc.multifamily_rent_roll", 3, value);
 }

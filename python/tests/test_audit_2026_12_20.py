@@ -4,9 +4,11 @@ import unittest
 
 from factlot.calc import (
     cam_reconciliation,
+    cam_reconciliation_batch,
     compare_proposals,
     critical_dates,
     dcf_pro_forma,
+    debt_sizing,
     direct_cap,
     equity_waterfall,
     exchange_1031,
@@ -14,6 +16,7 @@ from factlot.calc import (
     irr,
     lease_remeasurement_asc842,
     lease_vs_own,
+    multifamily_rent_roll,
     npv,
     reconcile_dcf,
     renew_vs_relocate,
@@ -187,7 +190,7 @@ class Audit20261220Tests(unittest.TestCase):
             },
         })
         self.assertTrue(any("exceeds the 120-month analysis horizon" in w for w in rvr["warnings"]))
-        self.assertTrue(any("booked at t = 0" in w for w in rvr["warnings"]))
+        self.assertTrue(any(s["label"] == "Method" and "discounted as incurred" in str(s["value"]) for s in rvr["steps"]))
 
         wf = equity_waterfall({"cash_flows": [1000, -1100], "lp_share": 0.9})
         self.assertTrue(any("borrowing-rate root" in w for w in wf["warnings"]))
@@ -336,6 +339,259 @@ class Audit20261220Tests(unittest.TestCase):
             ],
         })
         self.assertTrue(any("ti_allowance_psf applies to the landlord perspective only" in w for w in cp["warnings"]))
+
+    def test_audit_2026_12_21_findings_and_guardrails(self):
+        ex18_payments = [
+            {"period": 1, "amount": 68000},
+            {"period": 2, "amount": 71400},
+            {"period": 3, "amount": 74970},
+            {"period": 4, "amount": 78718.5},
+            {"period": 5, "amount": 82654.43},
+        ]
+        ex18_a = lease_remeasurement_asc842({
+            "classification": "operating",
+            "periods_per_year": 1,
+            "discount_rate_annual": 0.07,
+            "discount_rate_updated": True,
+            "liability_before": 590767,
+            "rou_asset_before": 514436,
+            "event": "modification_partial_termination",
+            "partial_termination": {"method": "liability_proportionate"},
+            "payments": ex18_payments,
+        })
+        self.assertEqual(ex18_a["formula"], {"id": "calc.lease_remeasurement_asc842", "version": 4})
+        self.assertEqual(ex18_a["value"]["new_lease_liability"], 306098.21)
+        self.assertEqual(ex18_a["value"]["new_rou_asset"], 266548.3)
+        self.assertEqual(ex18_a["value"]["gain_recognized"], 36781.09)
+
+        ex18_b = lease_remeasurement_asc842({
+            "classification": "operating",
+            "periods_per_year": 1,
+            "discount_rate_annual": 0.07,
+            "discount_rate_updated": True,
+            "liability_before": 590767,
+            "rou_asset_before": 514436,
+            "event": "modification_partial_termination",
+            "partial_termination": {"method": "space_proportionate", "space_reduction_share": 0.5},
+            "payments": ex18_payments,
+        })
+        self.assertEqual(ex18_b["value"]["new_rou_asset"], 267932.71)
+        self.assertEqual(ex18_b["value"]["gain_recognized"], 38165.5)
+
+        mf = multifamily_rent_roll({
+            "as_of": "2026-12-01",
+            "units": [
+                {
+                    "unit_id": "101",
+                    "unit_type": "1x1",
+                    "bedrooms": 1,
+                    "sf": 750,
+                    "status": "occupied",
+                    "market_rent": 2000,
+                    "lease_rent": 1900,
+                    "lease_start": "2025-06-01",
+                    "lease_end": "2026-05-31",
+                    "concession": {"type": "months_free", "months": 2},
+                },
+                {
+                    "unit_id": "202",
+                    "unit_type": "1x1",
+                    "bedrooms": 1,
+                    "sf": 750,
+                    "status": "occupied",
+                    "market_rent": 2000,
+                    "lease_rent": 2000,
+                    "lease_start": "2027-02-01",
+                    "lease_end": "2028-01-31",
+                },
+            ],
+        })
+        self.assertEqual(mf["formula"], {"id": "calc.multifamily_rent_roll", "version": 3})
+        self.assertEqual(mf["value"]["concessions_monthly"], 0)
+        self.assertEqual(mf["value"]["effective_rent_income_monthly"], 3900)
+        self.assertTrue(any("prior-term concession" in w and "101" in w for w in mf["warnings"]))
+        self.assertTrue(any("after as_of" in w and "202" in w for w in mf["warnings"]))
+
+        lvo_omitted = lease_vs_own({
+            "horizon_years": 10,
+            "discount_rate_annual": 0.07,
+            "lease": {
+                "rent": {"type": "escalating", "base_rent_annual": 240000, "escalation_rate_annual": 0.03},
+                "upfront_costs": 40000,
+            },
+            "own": {
+                "purchase_price": 3000000,
+                "residual": {"type": "value", "amount": 3500000},
+                "tax": {"marginal_tax_rate": 0.25},
+            },
+        })
+        self.assertEqual(lvo_omitted["formula"], {"id": "calc.lease_vs_own", "version": 4})
+        self.assertTrue(any("No ownership operating costs were entered" in w for w in lvo_omitted["warnings"]))
+        self.assertTrue(any("upfront_costs_tax_deductible" in w for w in lvo_omitted["warnings"]))
+
+        dcf_gross = dcf_pro_forma({
+            "hold_years": 5,
+            "leases": [{
+                "name": "Suite 100",
+                "area_sf": 10000,
+                "rent_psf_annual": 35,
+                "months_remaining": 60,
+                "market_rent_psf_annual": 38,
+                "recovery": "gross",
+            }],
+            "market_leasing": {"renewal_probability": 0.7, "lease_term_months": 60, "downtime_months": 6},
+            "general_vacancy_rate": 0.4,
+            "credit_loss_rate": 0.2,
+            "exit_cap_rate": 0.07,
+            "discount_rate": 0.08,
+        })
+        self.assertEqual(dcf_gross["formula"], {"id": "calc.dcf_pro_forma", "version": 3})
+        self.assertTrue(any("uses gross recovery (landlord pays operating expenses)" in w for w in dcf_gross["warnings"]))
+        self.assertTrue(any("deducting over half of gross revenue" in w for w in dcf_gross["warnings"]))
+
+        with self.assertRaises(CalcInputError):
+            dcf_pro_forma({
+                "hold_years": 5,
+                "leases": [{
+                    "name": "Suite 100",
+                    "area_sf": 10000,
+                    "rent_psf_annual": 35,
+                    "months_remaining": 60,
+                    "market_rent_psf_annual": 38,
+                }],
+                "market_leasing": {"renewal_probability": 0.7, "lease_term_months": 60, "downtime_months": 6},
+                "general_vacancy_rate": 0.8,
+                "credit_loss_rate": 0.4,
+                "exit_cap_rate": 0.07,
+                "discount_rate": 0.08,
+            })
+
+        f5_single = cam_reconciliation({
+            "year": 2026,
+            "pro_rata_share": 0.9,
+            "expenses": [{"category": "janitorial", "amount": 100000, "variable": True, "controllable": True}],
+            "gross_up": {"actual_occupancy": 0.5, "target_occupancy": 0.95},
+        })
+        self.assertEqual(f5_single["value"]["tenant_charge"], 171000)
+        self.assertTrue(any("actual_occupancy" in w for w in f5_single["warnings"]))
+        self.assertTrue(any("exceeds 100% of actual building recoverable expenses" in w for w in f5_single["warnings"]))
+
+        f5_batch = cam_reconciliation_batch({
+            "year": 2026,
+            "expenses": [{"category": "janitorial", "amount": 100000, "variable": True, "controllable": True}],
+            "gross_up": {"actual_occupancy": 0.5, "target_occupancy": 0.95},
+            "tenants": [{"name": "T1", "pro_rata_share": 0.9}],
+        })
+        self.assertTrue(any("actual_occupancy" in w for w in f5_batch["warnings"]))
+        self.assertTrue(any("over-recovery" in w for w in f5_batch["warnings"]))
+
+        f6 = cam_reconciliation({
+            "year": 2026,
+            "pro_rata_share": 0.1,
+            "expenses": [
+                {"category": "Roof replacement (capital)", "amount": 500000, "controllable": False},
+                {"category": "Leasing commissions", "amount": 90000, "controllable": False},
+                {"category": "Landlord income tax", "amount": 80000, "controllable": False},
+                {"category": "janitorial", "amount": 100000, "controllable": True},
+            ],
+        })
+        self.assertEqual(f6["value"]["tenant_charge"], 77000)
+        self.assertTrue(any(
+            "Roof replacement (capital)" in w and "Leasing commissions" in w and "Landlord income tax" in w and "janitorial" not in w
+            for w in f6["warnings"]
+        ))
+
+        f7_warn = cam_reconciliation({
+            "year": 2026,
+            "pro_rata_share": 0.1,
+            "expenses": [{"category": "janitorial", "amount": 400000, "controllable": True}],
+            "cap": {"method": "year_over_year", "rate": 0.05, "reference_amount": 300000},
+        })
+        self.assertTrue(any("cap.reference_amount" in w for w in f7_warn["warnings"]))
+
+        f7_clean = cam_reconciliation({
+            "year": 2026,
+            "pro_rata_share": 0.1,
+            "expenses": [{"category": "janitorial", "amount": 400000, "controllable": True}],
+            "cap": {"method": "year_over_year", "rate": 0.05, "reference_amount": 30000},
+        })
+        self.assertEqual(f7_clean["value"]["tenant_charge"], 31500)
+        self.assertFalse(any("cap.reference_amount" in w for w in f7_clean["warnings"]))
+
+        cam_batch_by = cam_reconciliation_batch({
+            "year": 2026,
+            "expenses": [
+                {"category": "janitorial", "amount": 356000, "controllable": True},
+                {"category": "repairs", "amount": 250000, "controllable": True},
+                {"category": "taxes", "amount": 450000, "controllable": False},
+            ],
+            "tenants": [{
+                "name": "B",
+                "pro_rata_share": 0.5,
+                "structure": {"type": "base_year", "base_year_expenses": 900000},
+                "excluded_categories": ["repairs"],
+            }],
+        })
+        self.assertTrue(any("B" in w and "base_year_expenses" in w for w in cam_batch_by["warnings"]))
+
+        debt_sub_one = debt_sizing({
+            "noi": 1000000,
+            "rate_annual": 0.065,
+            "amortization_years": 30,
+            "min_dscr": 0.9,
+        })
+        self.assertTrue(any("below 1.00x" in w for w in debt_sub_one["warnings"]))
+
+        rent_low = rent_schedule({
+            "commencement_date": "2027-01-01",
+            "term_months": 12,
+            "area_sf": 1000,
+            "starting_rent_psf_annual": 2.5,
+        })
+        self.assertTrue(any("multiply a monthly $/SF quote by 12" in w for w in rent_low["warnings"]))
+
+        hotel_out = hotel_metrics({
+            "nights": 30,
+            "rooms": 100,
+            "rooms_sold": 100,
+            "room_revenue": 500000,
+        })
+        self.assertTrue(any("Occupancy is" in w for w in hotel_out["warnings"]))
+        self.assertTrue(any("ADR is $5,000.00" in w for w in hotel_out["warnings"]))
+
+        cd_exp = critical_dates({
+            "as_of": "2026-12-21",
+            "commencement_date": "2021-01-01",
+            "expiration_date": "2025-12-31",
+            "renewal_option": {"count": 1, "term_months": 60, "notice_days": 180},
+        })
+        self.assertTrue(any("the current term has expired" in w for w in cd_exp["warnings"]))
+
+        tx_pre = tx_unequal_appraisal({
+            "tax_year": 2023,
+            "subject": {"id": "SUBJ-1", "value": 2000000, "value_basis": "appraised", "circuit_breaker_23_231": True},
+            "comparables": [
+                {"id": "C1", "value": 1500000, "value_basis": "appraised"},
+                {"id": "C2", "value": 1600000, "value_basis": "appraised"},
+                {"id": "C3", "value": 1700000, "value_basis": "appraised"},
+            ],
+        })
+        self.assertTrue(any("took effect January 1, 2024" in w for w in tx_pre["warnings"]))
+        with self.assertRaisesRegex(CalcInputError, r"pass 0\.041 for 4\.1%"):
+            tx_unequal_appraisal({
+                "tax_year": 2026,
+                "subject": {"id": "S", "value": 1000000, "value_basis": "appraised"},
+                "comparables": [
+                    {
+                        "id": "C1",
+                        "value": 900000,
+                        "value_basis": "appraised",
+                        "adjustments": [{"label": "age", "kind": "percent", "value": 4.1, "reason": "newer"}],
+                    },
+                    {"id": "C2", "value": 900000, "value_basis": "appraised"},
+                    {"id": "C3", "value": 900000, "value_basis": "appraised"},
+                ],
+            })
 
 
 if __name__ == "__main__":

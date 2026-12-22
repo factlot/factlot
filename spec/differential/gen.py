@@ -68,7 +68,10 @@ for _ in range(int(sys.argv[2])):
              "payment_timing":random.choice(["begin","end"]),"discount_rate_annual":random.choice([0,round(random.uniform(0.005,0.15),4)]),
              "periods_per_year":random.choice([12,12,4,1]),"discount_rate_updated":random.random()<0.5,"liability_before":round(random.uniform(0,3e6),2),
              "rou_asset_before":round(random.uniform(0,3e6),2),
-             "event":random.choice(["modification_extend_term","modification_shorten_term","modification_change_in_payments","reassessment_of_term_or_option","contingency_resolved","residual_value_guarantee_change","index_or_rate_change"])}
+             "event":random.choice(["modification_extend_term","modification_shorten_term","modification_change_in_payments","modification_partial_termination","reassessment_of_term_or_option","contingency_resolved","residual_value_guarantee_change","index_or_rate_change"])}
+        if inp["event"]=="modification_partial_termination":
+            if random.random()<0.5: inp["partial_termination"]={"method":"liability_proportionate"}
+            else: inp["partial_termination"]={"method":"space_proportionate","space_reduction_share":round(random.uniform(0.05,0.95),4)}
         if random.random()<0.3: inp["remaining_periods"]=n
     elif k=="prepayment_and_defeasance":
         n=random.randint(1,240)
@@ -96,7 +99,11 @@ for _ in range(int(sys.argv[2])):
              "residual":random.choice([{"type":"value","amount":round(random.uniform(0,6e7),2)},{"type":"exit_cap","cap_rate":round(random.uniform(0.04,0.12),4),"stabilized_noi":round(random.uniform(0,4e6),2)}]),"selling_costs_rate":round(random.uniform(0,0.08),4)}
         if random.random()<0.75: own["loan"]={"amount":round(random.uniform(0,price),2),"rate_annual":random.choice([0,round(random.uniform(0.02,0.1),4)]),"amortization_years":random.choice([0,10,20,25,30])}
         if random.random()<0.5: own["tax"]={"marginal_tax_rate":round(random.uniform(0,0.45),3),"depreciation_life_years":random.choice([27,39,random.randint(1,60)]),"land_share":round(random.uniform(0,0.5),3),"rent_deductible":random.random()<0.8,"interest_deductible":random.random()<0.8,"depreciation_deductible":random.random()<0.8}
-        inp={"horizon_years":h,"discount_rate_annual":round(random.uniform(0,0.15),4),"lease":{"rent":rent,"free_rent_months":random.randint(0,15),"operating_expenses_annual":round(random.uniform(0,5e5),2),"expense_growth_rate_annual":round(random.uniform(0,0.05),4),"upfront_costs":round(random.uniform(0,1e6),2)},"own":own}
+        if random.random()<0.15:
+            for k_cost in ("operating_expenses_annual","capex_reserve_annual","property_taxes_annual","insurance_annual"): own.pop(k_cost, None)
+        lease_blk={"rent":rent,"free_rent_months":random.randint(0,15),"operating_expenses_annual":round(random.uniform(0,5e5),2),"expense_growth_rate_annual":round(random.uniform(0,0.05),4),"upfront_costs":round(random.uniform(0,1e6),2)}
+        if random.random()<0.3: lease_blk["upfront_costs_tax_deductible"]=random.choice([True,False])
+        inp={"horizon_years":h,"discount_rate_annual":round(random.uniform(0,0.15),4),"lease":lease_blk,"own":own}
     elif k=="renew_vs_relocate":
         h=random.randint(1,180)
         def case():

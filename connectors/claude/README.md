@@ -54,7 +54,7 @@ no account, no API key, and no network access.
 # Remote (free, keyless)
 claude mcp add --transport http factlot https://api.factlot.com/mcp
 # Local, from a GitHub release (no npm account needed)
-claude mcp add factlot -- npx -y https://github.com/factlot/factlot/releases/download/v0.9.0/factlot-mcp-standalone-0.9.0.tgz
+claude mcp add factlot -- npx -y https://github.com/factlot/factlot/releases/download/v0.10.0/factlot-mcp-standalone-0.10.0.tgz
 # Local, from a source build
 claude mcp add factlot -- node "$PWD/packages/mcp/dist/bin.js"
 # Local, after first publish to npm

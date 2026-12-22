@@ -22,7 +22,7 @@ remote or HTTP MCP server; for example, Cursor's `.cursor/mcp.json`:
 ## Option 2: local stdio server (Node.js 22.6 or newer)
 
 The npm package (`@factlot/mcp`) runs as a local stdio server with no network calls.
-It is release v0.9.0 (`report_create`, the account tools and the model-backed tools are hosted only).
+It is release v0.10.0 (`report_create`, the account tools and the model-backed tools are hosted only).
 
 ```json
 {
@@ -35,7 +35,7 @@ It is release v0.9.0 (`report_create`, the account tools and the model-backed to
 }
 ```
 
-(Offline standalone release tarball fallback: `https://github.com/factlot/factlot/releases/download/v0.9.0/factlot-mcp-standalone-0.9.0.tgz`.)
+(Offline standalone release tarball fallback: `https://github.com/factlot/factlot/releases/download/v0.10.0/factlot-mcp-standalone-0.10.0.tgz`.)
 
 ## Check that it works
 

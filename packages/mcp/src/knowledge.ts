@@ -255,19 +255,33 @@ export const MIN_TERM_COVERAGE = 0.5;
  * dropped), so a query on a subject FactLot does not cover returns nothing.
  */
 export function searchCorpus(query: string, limit = 8): KnowledgeDoc[] {
-  const terms = [...new Set(tokens(query))].filter((t) => !STOPWORDS.has(t));
-  if (terms.length === 0)
-    return tokens(query).length ? [] : corpus.slice(0, limit);
+  const rawWords = tokens(query);
+  const terms = [...new Set(rawWords)].filter((t) => !STOPWORDS.has(t));
+  if (terms.length === 0) return rawWords.length ? [] : corpus.slice(0, limit);
+  const normPhrase = rawWords.length >= 2 ? rawWords.join(" ") : "";
   const scored = corpus.map((doc, i) => {
     const title = tokens(doc.title + " " + doc.id);
+    const [leadText = ""] = doc.text.split("\n\nInputs:\n");
+    const lead = tokens(leadText);
     const body = tokens(doc.text);
     let score = 0;
     let found = 0;
     for (const term of terms) {
       const t = title.filter((w) => matches(term, w)).length;
+      const l = lead.filter((w) => matches(term, w)).length;
       const b = body.filter((w) => matches(term, w)).length;
-      score += 3 * t + b;
-      if (t + b > 0) found += 1;
+      if (t + b > 0) {
+        found += 1;
+        score += 10 + 6 * Math.min(t, 2) + 3 * Math.min(l, 2) + Math.min(b, 3);
+      }
+    }
+    if (normPhrase && found > 0) {
+      const normLead = [...title, ...lead].join(" ");
+      if (normLead.includes(normPhrase)) {
+        score += 15;
+      } else if ([...title, ...body].join(" ").includes(normPhrase)) {
+        score += 8;
+      }
     }
     return { doc, score, found, i };
   });

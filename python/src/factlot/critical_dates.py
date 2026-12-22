@@ -286,6 +286,8 @@ def critical_dates(raw: Any) -> Result:
                 t.warn(f"{e['label']} ({e['date']}) is before commencement_date {v['commencement_date']}.")
     nxt = None
     if as_of is not None:
+        if v["expiration_date"] < as_of:
+            t.warn(f"Expiration date ({v['expiration_date']}) is before as_of {as_of}: the current term has expired.")
         for e in events:
             if e["kind"] in _DEADLINES and e["date"] < as_of:
                 t.warn(f"{e['label']} ({e['date']}) is before as_of {as_of}: it has passed.")
