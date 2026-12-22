@@ -1,6 +1,6 @@
 {
   "name": "@factlot/calc",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "26 deterministic, traceable commercial real estate (CRE) calculators for Houston & US markets: NOI, cap rate, DSCR, IRR, NER, CAM, ASC 842, loan sizing, and Texas property tax unequal appraisal.",
   "license": "Apache-2.0",
   "author": "FactLot <robert@factlot.com> (https://factlot.com)",

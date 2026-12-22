@@ -756,7 +756,11 @@ describe("sign in with a key: authorization code + PKCE", () => {
     assert.doesNotMatch(c.html, /Email me a sign-in link/);
     const csp = c.res.headers.get("content-security-policy") ?? "";
     assert.match(csp, /frame-ancestors 'none'/);
-    assert.match(csp, /form-action 'self' https:\/\/claude\.ai/);
+    assert.match(
+      csp,
+      /form-action 'self' https:\/\/claude\.ai https:\/\/claude\.com/,
+    );
+    assert.equal(c.res.headers.get("referrer-policy"), "same-origin");
     assert.match(c.cookie, /^__Host-oauth-consent-/);
     assert.match(c.res.headers.get("set-cookie") ?? "", /HttpOnly/i);
 
@@ -1006,21 +1010,31 @@ describe("a sign-in page left open", () => {
     assert.equal(REFRESH_TOKEN_TTL_SECONDS, 30 * 24 * 60 * 60);
   });
 
-  it("the key box is the one obvious action: focused, first, labelled", async () => {
+  it("leads with the free tier, while keeping the key box in its own form so Enter submits the key", async () => {
     const e = env();
     const { c } = await open(e);
-    assert.match(
-      c.html,
-      /<input id="key" name="key" type="password"[^>]*autofocus/,
-    );
+    assert.match(c.html, /<h1>Connect Claude to FactLot<\/h1>/);
+    assert.match(c.html, /No key and no payment\./);
+    assert.match(c.html, /Have a Pro or Team plan\?/);
+    assert.doesNotMatch(c.html, /autofocus/);
+    assert.match(c.html, /<input id="key" name="key" type="password"/);
     assert.match(c.html, /<label for="key">/);
     const buttons = [...c.html.matchAll(/<button[^>]*value="(\w+)"/g)].map(
       (m) => m[1],
     );
-    assert.equal(buttons[0], "key", "Enter submits the key");
-    assert.deepEqual(buttons.slice(1), ["free", "deny"]);
-    assert.match(c.html, /class="button primary" name="decision" value="key"/);
-    assert.match(c.html, /<h1>Connect Claude to FactLot<\/h1>/);
+    assert.deepEqual(buttons, ["free", "key", "deny"]);
+    assert.match(c.html, /class="button primary" name="decision" value="free"/);
+    const forms = [...c.html.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/g)].map(
+      (m) => m[1]!,
+    );
+    const keyForm = forms.find((f) => f.includes('name="key"'))!;
+    assert.ok(keyForm, "key input has its own form");
+    const keyFormFirstBtn = /<button[^>]*value="(\w+)"/.exec(keyForm)?.[1];
+    assert.equal(
+      keyFormFirstBtn,
+      "key",
+      "Enter in the key box activates Connect with my key, never the free tier",
+    );
   });
 
   it("accepts the key with spaces, line breaks or around it", async () => {
@@ -1172,7 +1186,10 @@ describe("a sign-in page left open", () => {
         );
         assert.equal(res.status, 400, field);
         assert.equal(res.headers.get("location"), null, field);
-        assert.match(await res.text(), /Can&#39;t connect|Can't connect/);
+        assert.match(
+          await res.text(),
+          /couldn&#39;t finish connecting|couldn't finish connecting/,
+        );
       }
     }
     // Still usable with its own target.
@@ -2272,5 +2289,123 @@ describe("answers that find nothing, through OAuth: the hourly guard's meter", (
     await search(e, key);
     assert.equal(await tally(e, "sub:sub_1", 600), 2);
     assert.equal((await e.METER.quota("sub:sub_1", "month", 5000)).used, 0);
+  });
+});
+
+describe("browser Referrer-Policy -> Origin simulation and cross-host record.factlot.com OAuth", () => {
+  /**
+   * Computes the exact Origin header a W3C-conformant browser (Chrome, Safari, Firefox) attaches
+   * to a same-origin <form method="post"> based on the page response's Referrer-Policy header.
+   * Under `Referrer-Policy: no-referrer`, browsers serialize `Origin: null` even same-origin.
+   */
+  function browserOriginForFormPost(
+    pageRes: Response,
+    pageUrl: URL,
+    actionUrl: URL,
+  ): string {
+    const policy = (pageRes.headers.get("referrer-policy") ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+      .at(-1);
+    if (policy === "no-referrer") return "null";
+    if (policy === "same-origin" && actionUrl.origin !== pageUrl.origin) {
+      return "null";
+    }
+    if (
+      (policy === "strict-origin" ||
+        policy === "strict-origin-when-cross-origin" ||
+        !policy) &&
+      pageUrl.protocol === "https:" &&
+      actionUrl.protocol === "http:"
+    ) {
+      return "null";
+    }
+    return pageUrl.origin;
+  }
+
+  it("submits every /authorize action with browser-computed Origin and allows record.factlot.com resources", async () => {
+    const e = env();
+    const { key } = await issue(e);
+    const { client_id } = await register(e);
+
+    for (const action of ["free", "key_button", "key_enter", "deny"] as const) {
+      const p = await pkce();
+      const c = await authorize(e, client_id, p.challenge, {
+        resource: "https://record.factlot.com/mcp/signin",
+      });
+      assert.equal(c.res.status, 200);
+      const pageUrl = new URL(`${API}/authorize`);
+      const computedOrigin = browserOriginForFormPost(c.res, pageUrl, pageUrl);
+      assert.equal(
+        computedOrigin,
+        API,
+        "consent page Referrer-Policy must let browsers send same-origin Origin instead of null",
+      );
+
+      // Extract the exact <form> a real browser submits for this user action.
+      const forms = [
+        ...c.html.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/g),
+      ].map((m) => m[1]!);
+      let fields: Record<string, string>;
+      if (action === "free") {
+        fields = { handle: c.handle, decision: "free" };
+      } else if (action === "key_button") {
+        fields = { handle: c.handle, decision: "key", key };
+      } else if (action === "key_enter") {
+        // Pressing Enter in #key activates the FIRST submit button inside the form containing #key.
+        const keyForm = forms.find((f) => f.includes('id="key"'))!;
+        const defaultDecision =
+          /<button[^>]*name="decision"[^>]*value="(\w+)"/.exec(keyForm)?.[1] ??
+          "";
+        fields = { handle: c.handle, decision: defaultDecision, key };
+      } else {
+        fields = { handle: c.handle, decision: "deny" };
+      }
+
+      const cookies = c.res.headers
+        .getSetCookie()
+        .map((ck) => ck.split(";")[0]!)
+        .join("; ");
+      const postRes = await handle(
+        new Request(`${API}/authorize`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            origin: computedOrigin,
+            "sec-fetch-site": "same-origin",
+            cookie: cookies,
+            "cf-connecting-ip": IP,
+          },
+          body: new URLSearchParams(fields).toString(),
+        }),
+        e,
+        inner,
+      );
+      assert.equal(postRes.status, 302, `expected 302 for ${action}`);
+      const loc = new URL(postRes.headers.get("location")!);
+      assert.equal(loc.origin + loc.pathname, CLAUDE_REDIRECT);
+      if (action === "deny") {
+        assert.equal(loc.searchParams.get("error"), "access_denied");
+      } else {
+        const code = loc.searchParams.get("code")!;
+        assert.ok(code);
+        const tok = await token(e, {
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: CLAUDE_REDIRECT,
+          client_id,
+          code_verifier: p.verifier,
+          resource: "https://record.factlot.com/mcp/signin",
+        });
+        assert.equal(tok.res.status, 200, JSON.stringify(tok.body));
+        const ping = await mcp(e, tok.body.access_token, LIST);
+        assert.equal(ping.status, 200);
+        assert.equal(
+          ping.headers.get("x-factlot-tier"),
+          action === "free" ? "anonymous" : "pro",
+        );
+      }
+    }
   });
 });

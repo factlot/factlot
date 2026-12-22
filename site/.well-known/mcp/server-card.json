@@ -4,7 +4,7 @@
   "serverInfo": {
     "name": "factlot-cre-mcp",
     "title": "FactLot — Houston & US Commercial Real Estate (CRE) MCP Server",
-    "version": "0.10.0",
+    "version": "0.10.1",
     "description": "Deterministic commercial real estate calculators (26 tools with formula audit trails), canonical fl:* parcel IDs, cited Harris County (HCAD) & 87-county standalone rolls (1,099,275+ commercial parcels), Texas Tax Code §41.43/§42.26 unequal-appraisal math, Ed25519 + RFC 6962 sealed custody, and zero-LLM PDF/XLSX reports — paired with the 12-tool Layer 1 & 3-badge CRE MCP Server (7,440,012 parcels across 894 counties; 9-county 126,479-parcel Greater Houston backbone across 16 submarkets)."
   },
   "homepage": "https://factlot.com",

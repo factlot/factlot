@@ -590,6 +590,54 @@ describe("[M-3] CSRF Origin: null and cross-site Sec-Fetch-Site rejection across
       { now: () => clock.t },
     );
     assert.equal(wRes.status, 200);
+
+    // Every HTML form page rendered by page() MUST send Referrer-Policy: same-origin (never
+    // no-referrer, which forces Chrome/Safari/Firefox to send Origin: null on same-origin POSTs).
+    const acctGet = await handle(
+      new Request("https://factlot.com/account", {
+        headers: { "cf-connecting-ip": "203.0.113.42" },
+      }),
+      env,
+      inner,
+      { now: () => clock.t },
+    );
+    assert.equal(acctGet.status, 200);
+    assert.equal(acctGet.headers.get("referrer-policy"), "same-origin");
+    const paidKey = generateKey();
+    await writeKey(
+      kv,
+      await hashKey(paidKey),
+      {
+        plan: "pro",
+        status: "active",
+        customer: "cus_form_1",
+        subscription: "sub_form_1",
+        stripe_status: "active",
+        created: new Date(clock.t).toISOString(),
+        checked_at: clock.t,
+      },
+      clock.t,
+    );
+    const browserOrigin =
+      acctGet.headers.get("referrer-policy") === "no-referrer"
+        ? "null"
+        : "https://factlot.com";
+    const acctPost = await handle(
+      new Request("https://factlot.com/account", {
+        method: "POST",
+        headers: {
+          origin: browserOrigin,
+          "sec-fetch-site": "same-origin",
+          "cf-connecting-ip": "203.0.113.42",
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ key: paidKey, action: "view" }).toString(),
+      }),
+      env,
+      inner,
+      { now: () => clock.t },
+    );
+    assert.equal(acctPost.status, 200);
   });
 });
 

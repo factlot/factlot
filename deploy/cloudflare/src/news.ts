@@ -12,6 +12,11 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "OAuth 2.1 connector sign-in and account form fix (release 0.10.1): HTML pages send Referrer-Policy: same-origin so Chrome, Safari and Firefox submit same-origin Origin headers on /authorize and /account forms, the sign-in page leads with Continue on the free tier above a dedicated Pro/Team key form, and CSP form-action allows claude.ai/claude.com callback redirect hops.",
+    changelog:
+      "OAuth 2.1 connector sign-in page (`/authorize`) and `/connect/` setup guide",
+  },
+  {
     text: "ASC 842 partial terminations, holdover concessions, monthly overlap discounting, CAM/DCF/LVO guardrails and everyday search discovery (release 0.10.0): calc.lease_remeasurement_asc842@4 adds FASB Example 18 partial terminations (liability_proportionate and space_proportionate), calc.multifamily_rent_roll@3 stops deducting burned-off prior-term concessions on month-to-month holdovers, calc.renew_vs_relocate@3 discounts overlap and downtime monthly as incurred, calc.lease_vs_own@4 and calc.dcf_pro_forma@3 flag omitted owner/gross-lease expenses, CAM and debt sizing add input-sanity warnings, and MCP search ranks everyday CRE phrasing first.",
     changelog:
       "Calculator audit guardrails, monthly overlap/downtime discounting and everyday search discovery",

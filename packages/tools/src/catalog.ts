@@ -106,7 +106,7 @@ import {
   withRateHints,
 } from "./limits.ts";
 
-export const CATALOG_VERSION = "0.10.0";
+export const CATALOG_VERSION = "0.10.1";
 
 export interface ToolSpec {
   name: string;

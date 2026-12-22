@@ -30,12 +30,19 @@ export interface ConsentView {
 
 const n = (x: number) => x.toLocaleString("en-US");
 
-/** CSP form-action: this page's origin and where the browser is sent next. */
+const SIBLING_REDIRECT_ORIGINS: Readonly<Record<string, readonly string[]>> = {
+  "https://claude.ai": ["https://claude.com"],
+  "https://claude.com": ["https://claude.ai"],
+  "https://chatgpt.com": ["https://chat.openai.com"],
+  "https://chat.openai.com": ["https://chatgpt.com"],
+};
+
+/** CSP form-action: this page's origin, where the browser is sent next, and known vendor redirect hops. */
 function formAction(view: ConsentView): string {
-  const origin = /^https?:\/\/[A-Za-z0-9.:[\]-]+$/.test(view.redirect_origin)
-    ? ` ${view.redirect_origin}`
-    : "";
-  return `'self'${origin}`;
+  if (!/^https?:\/\/[A-Za-z0-9.:[\]-]+$/.test(view.redirect_origin))
+    return "'self'";
+  const extra = SIBLING_REDIRECT_ORIGINS[view.redirect_origin] ?? [];
+  return ["'self'", view.redirect_origin, ...extra].join(" ");
 }
 
 function whoIsAsking(view: ConsentView): string {
@@ -70,9 +77,10 @@ export interface ConsentPageOptions {
 }
 
 /**
- * The sign-in and consent page. One form, one obvious action: paste the key (POSTed, never in a
- * URL) and press Connect, the first button and so the one Enter presses. The email link, the free
- * tier and Cancel come after it.
+ * The sign-in and consent page. Leads with "Continue on the free tier" (one click, no key and no
+ * payment). Paid Pro and Team plans sit below in their own <form>, so pressing Enter in the key box
+ * submits "Connect with my key" (and pressing Enter in the email box submits "Email me a sign-in
+ * link") rather than activating the free-tier button.
  */
 export function consentPage(
   view: ConsentView,
@@ -80,8 +88,13 @@ export function consentPage(
   o: ConsentPageOptions = {},
 ): Response {
   const status = o.status ?? 200;
+  const hidden = `<input type="hidden" name="handle" value="${escapeHtml(handle)}">${
+    o.restart
+      ? `\n<input type="hidden" name="restart" value="${escapeHtml(o.restart)}">`
+      : ""
+  }`;
   const emailBlock = o.email
-    ? `<label for="email">Email you paid with</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254">
+    ? `<label for="email">Or email you paid with</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254">
 <div class="buttons"><button type="submit" class="button" name="decision" value="email" formnovalidate>Email me a sign-in link</button></div>
 <p class="small">Open the link in this browser within 10 minutes.</p>`
     : "";
@@ -90,20 +103,25 @@ export function consentPage(
     `<h1>Connect ${escapeHtml(view.client)} to FactLot</h1>
 ${o.notice ? notice(o.notice, status >= 400) : ""}
 ${whoIsAsking(view)}
+<form method="post" action="/authorize">
+${hidden}
+<section class="step" aria-labelledby="h-free"><h2 id="h-free">Start on the free tier</h2>
+<div class="buttons"><button type="submit" class="button primary" name="decision" value="free">Continue on the free tier</button><span class="small">No key and no payment.</span></div>
+<p class="small">Includes every calculator and rules tool, ${n(ANONYMOUS_REQUESTS_PER_MINUTE)} requests a minute and ${n(ANONYMOUS_REGISTRY_LOOKUPS_PER_DAY)} registry lookups a day. Once connected, try asking: <code>Size a loan on $1.2M NOI at 6.5%, 30 years, 1.25x coverage.</code></p>
+</section>
+</form>
 <form method="post" action="/authorize" autocomplete="off">
-<input type="hidden" name="handle" value="${escapeHtml(handle)}">
-${o.restart ? `<input type="hidden" name="restart" value="${escapeHtml(o.restart)}">` : ""}
-<section class="step" aria-labelledby="h-key"><h2 id="h-key">Paste your FactLot key</h2>
-<label for="key">FactLot key</label><input id="key" name="key" type="password" spellcheck="false" autocapitalize="off" placeholder="fl_live_..." autocomplete="off" autofocus aria-describedby="key-help">
-<div class="buttons"><button type="submit" class="button primary" name="decision" value="key">Connect with my key</button></div>
-<p class="small" id="key-help">Paste it as it is: spaces and line breaks are ignored. No rush: you can leave this page to find your key and come back. The connection gets your plan and stays connected if you replace the key.</p>
-</section>
-<section class="step" aria-labelledby="h-other"><h2 id="h-other">No key at hand?</h2>
+${hidden}
+<section class="step" aria-labelledby="h-key"><h2 id="h-key">Have a Pro or Team plan?</h2>
+<label for="key">FactLot key</label><input id="key" name="key" type="password" spellcheck="false" autocapitalize="off" placeholder="fl_live_..." autocomplete="off" aria-describedby="key-help">
+<div class="buttons"><button type="submit" class="button" name="decision" value="key">Connect with my key</button></div>
+<p class="small" id="key-help">Paste it as it is: spaces and line breaks are ignored. No rush: you can leave this page to find your key and come back. The connection gets your plan and stays connected if you replace the key. Plans: <a href="https://factlot.com/pricing/">factlot.com/pricing</a>.</p>
 ${emailBlock}
-<div class="buttons"><button type="submit" class="button" name="decision" value="free" formnovalidate>Continue on the free tier</button></div>
-<p class="small">Free: most tools, ${n(ANONYMOUS_REQUESTS_PER_MINUTE)} requests a minute and ${n(ANONYMOUS_REGISTRY_LOOKUPS_PER_DAY)} registry lookups a day. Plans: <a href="https://factlot.com/pricing/">factlot.com/pricing</a>.</p>
 </section>
-<div class="buttons"><button type="submit" class="link" name="decision" value="deny" formnovalidate>Cancel and go back</button></div>
+</form>
+<form method="post" action="/authorize">
+${hidden}
+<div class="buttons"><button type="submit" class="link" name="decision" value="deny">Cancel and go back</button></div>
 </form>
 ${whatItMayDo(view)}
 <p class="small">Questions: <a href="mailto:${CONTACT}">${CONTACT}</a>.</p>`,

@@ -36,7 +36,8 @@
           "steps": [
             "Open Customize, then Connectors, then + Add, then Add custom connector.",
             "Name it FactLot and enter the URL. Continue, and choose Sign in now.",
-            "On the FactLot page that opens, paste a key or continue on the free tier.",
+            "On the FactLot page that opens, choose Continue on the free tier (no key and no payment), or paste a Pro or Team key under Have a Pro or Team plan?",
+            "In a chat, enable FactLot from the tools menu. If calculators or report_create do not appear, open Customize, Connectors, FactLot, Tool permissions and allow all tools instead of blocking them.",
             "Keyless alternative: enter https://api.factlot.com/mcp and choose No sign in."
           ],
           "guide": "connectors/claude/README.md",

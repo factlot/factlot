@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "FactLot",
-    "version": "0.10.0",
+    "version": "0.10.1",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json. This document is the Amazon Bedrock Agents profile: 8 of the 52 operations (Bedrock allows 11 APIs per agent unless the quota is raised), with the allowed values of each field given in its description because Bedrock does not support enum; the server still validates every request. /openapi-3.0.json?profile=bedrock&operations=all is the complete document in this form."
   },
   "servers": [

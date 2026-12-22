@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "FactLot",
-    "version": "0.10.0",
+    "version": "0.10.1",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json."
   },
   "servers": [

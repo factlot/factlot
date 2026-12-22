@@ -317,6 +317,15 @@ export function registrationPolicy({
 
 const servers = new Map<string, OAuthAuthorizationServer<OAuthEnv>>();
 
+const RECORD_ORIGIN = "https://record.factlot.com";
+
+function configuredResources(issuer: string): string[] {
+  const base = [`${issuer}/mcp`, `${issuer}${MCP_SIGNIN_PATH}`];
+  if (issuer !== RECORD_ORIGIN)
+    base.push(`${RECORD_ORIGIN}/mcp`, `${RECORD_ORIGIN}${MCP_SIGNIN_PATH}`);
+  return base;
+}
+
 export function authorizationServer(
   env: Env,
 ): OAuthAuthorizationServer<OAuthEnv> {
@@ -325,8 +334,8 @@ export function authorizationServer(
   if (!s) {
     s = new OAuthAuthorizationServer<OAuthEnv>({
       issuer,
-      // /mcp, and /mcp/signin for clients that ask for a token for the URL they were given.
-      resources: [`${issuer}/mcp`, `${issuer}${MCP_SIGNIN_PATH}`],
+      // /mcp, /mcp/signin, and Unified Record MCP endpoints that delegate OAuth to api.factlot.com.
+      resources: configuredResources(issuer),
       defaultResource: `${issuer}/mcp`,
       authorizeEndpoint: "/authorize",
       tokenEndpoint: "/token",
@@ -460,12 +469,14 @@ export async function resolveOAuthToken(
   opts: ResolveOptions = {},
 ): Promise<OAuthCaller | undefined> {
   if (!isOAuthToken(token)) return undefined;
-  // Tokens are bound to /mcp, or to /mcp/signin when the client asked for the sign-in URL; both
-  // reach the same server.
+  // Tokens are bound to /mcp, /mcp/signin, or record.factlot.com/mcp[/signin].
   const server = authorizationServer(env);
-  const v =
-    (await server.validateToken(mcpResource(env), token, oauthEnv(env))) ??
-    (await server.validateToken(signInResource(env), token, oauthEnv(env)));
+  const oenv = oauthEnv(env);
+  let v: Awaited<ReturnType<typeof server.validateToken>> = null;
+  for (const resUrl of configuredResources(apiBase(env))) {
+    v = await server.validateToken(resUrl, token, oenv);
+    if (v) break;
+  }
   if (!v || !v.scope.includes(OAUTH_SCOPE)) return undefined;
   const grantId = token.split(":")[1]!;
   const props = v.props as OAuthProps | undefined;
@@ -830,18 +841,30 @@ const START_AGAIN =
 const REFRESHED =
   "This sign-in page had been open a long time, so here it is again for the same app. Nothing was connected: choose again.";
 
-function errorPage(error: unknown): Response {
+const CONNECT_GUIDE = {
+  href: "https://factlot.com/connect/",
+  label: "Connection guide",
+};
+
+const ERROR_HEADING = "We couldn't finish connecting";
+
+function errorPage(
+  error: unknown,
+  retry?: { href: string; label: string },
+): Response {
   if (error instanceof AuthorizationError)
     return oauthMessagePage(
       400,
-      "Can't connect",
+      ERROR_HEADING,
       error.description || START_AGAIN,
+      retry ?? CONNECT_GUIDE,
     );
   if (error instanceof CimdFetchError)
     return oauthMessagePage(
       400,
-      "Can't connect",
-      "This app could not be verified: its client metadata document did not load. Try again in a minute.",
+      ERROR_HEADING,
+      "This app could not be verified: its client metadata document did not load. Wait a moment and try again.",
+      retry ?? CONNECT_GUIDE,
     );
   throw error;
 }
@@ -912,6 +935,10 @@ async function openConsent(
   browser: string,
   now: () => number,
 ): Promise<OpenedConsent | Response> {
+  const reqUrl = new URL(authRequest.url);
+  const getRetry = reqUrl.search
+    ? { href: `/authorize${reqUrl.search}`, label: "Try again" }
+    : undefined;
   let req: AuthRequest;
   try {
     req = await helpers.parseAuthRequest(authRequest);
@@ -933,7 +960,7 @@ async function openConsent(
   try {
     details = await helpers.describeConsent(req);
   } catch (err) {
-    return errorPage(err);
+    return errorPage(err, getRetry);
   }
   const consent = await helpers.beginConsent(req);
   const view: ConsentView = {
@@ -1021,7 +1048,8 @@ async function restartTxn(
   browser: string | undefined,
   now: () => number,
 ): Promise<Txn | Response> {
-  if (!target) return oauthMessagePage(400, "Can't connect", START_AGAIN);
+  if (!target)
+    return oauthMessagePage(400, ERROR_HEADING, START_AGAIN, CONNECT_GUIDE);
   const opened = await openConsent(
     env,
     helpers,
@@ -1073,7 +1101,10 @@ async function authorizeRoute(
     return oauthMessagePage(
       429,
       "Too many tries",
-      "Too many sign-in attempts from this address. Wait a minute, then start again from your app.",
+      "Too many sign-in attempts from this address. Wait a minute, then try again.",
+      request.method !== "POST" && url.search
+        ? { href: `/authorize${url.search}`, label: "Try again" }
+        : CONNECT_GUIDE,
     );
   const browser = browserId(request);
   const email = recoveryState(env) === "on";
@@ -1097,19 +1128,29 @@ async function authorizeRoute(
   if (crossOrigin(request, url))
     return oauthMessagePage(
       403,
-      "Can't connect",
-      "This form only works on its own page.",
+      ERROR_HEADING,
+      "This form only works on its own page. Check that a browser extension did not strip the Origin header, then start again from your app (or connect https://api.factlot.com/mcp with No sign in).",
+      CONNECT_GUIDE,
     );
   const form = await readForm(request, 16 * 1024);
   if (!form)
-    return oauthMessagePage(413, "Can't connect", "The form is too large.");
+    return oauthMessagePage(
+      413,
+      ERROR_HEADING,
+      "The form submission was too large. Start again from your app.",
+      CONNECT_GUIDE,
+    );
   const handle = form.get("handle") ?? "";
   const rec = await readSignIn(env, handle, now);
-  if (!rec) return oauthMessagePage(400, "Can't connect", START_AGAIN);
+  if (!rec)
+    return oauthMessagePage(400, ERROR_HEADING, START_AGAIN, CONNECT_GUIDE);
   const field = form.get("restart") ?? "";
   const target = field ? await restartTarget(field, rec, url) : undefined;
   if (field && !target)
-    return oauthMessagePage(400, "Can't connect", START_AGAIN);
+    return oauthMessagePage(400, ERROR_HEADING, START_AGAIN, CONNECT_GUIDE);
+  const tryAgain = target
+    ? { href: `${target.pathname}${target.search}`, label: "Try again" }
+    : undefined;
   if (rec.done)
     return oauthMessagePage(
       400,
@@ -1117,7 +1158,7 @@ async function authorizeRoute(
       `This sign-in page was already used. If ${rec.view.client.slice(0, 100)} shows FactLot as connected, you are done. If not, start again.`,
       target
         ? { href: `${target.pathname}${target.search}`, label: "Start again" }
-        : undefined,
+        : CONNECT_GUIDE,
     );
 
   const key = normalizeKey(form.get("key") ?? "");
@@ -1271,7 +1312,7 @@ async function authorizeRoute(
       txn.view,
     );
   } catch (err) {
-    return errorPage(err);
+    return errorPage(err, tryAgain);
   }
 }
 
@@ -1379,8 +1420,9 @@ async function emailLinkRoute(
   if (request.method === "POST" && crossOrigin(request, url))
     return oauthMessagePage(
       403,
-      "Can't connect",
-      "This form only works on its own page.",
+      ERROR_HEADING,
+      "This form only works on its own page. Open the emailed sign-in link directly in your browser and try again.",
+      { href: url.pathname, label: "Try again" },
     );
   const address = await addressSubject(
     clientAddress(request),
@@ -1445,8 +1487,9 @@ async function emailLinkRoute(
     if (err instanceof AuthorizationError)
       return oauthMessagePage(
         400,
-        "Can't connect",
+        ERROR_HEADING,
         "Open the link in the browser where you started connecting, within an hour of opening that sign-in page. Or start again from your app.",
+        CONNECT_GUIDE,
       );
     throw err;
   }

@@ -13,6 +13,16 @@ step (`node scripts/release/changelog.mjs release <version>`) moves it under the
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-22
+
+### Changed
+
+- OAuth 2.1 connector sign-in page (`/authorize`) and `/connect/` setup guide: leads with **Continue on the free tier** (`No key and no payment.`) as the primary button at the top of the page, isolates the Pro/Team API-key and email sign-in inputs in their own `<form>` so pressing Enter in the key box submits **Connect with my key**, expands `Content-Security-Policy` `form-action` to allow vendor callback redirect hops (`claude.ai` ↔ `claude.com` and `chatgpt.com` ↔ `chat.openai.com`), adds recoverable **Try again** / **Connection guide** actions to sign-in error pages, supports OAuth 2.1 protected-resource tokens for `record.factlot.com/mcp`, and documents Claude tool-permission checks on `/connect/`.
+
+### Fixed
+
+- Browser HTML form submissions across `/authorize`, `/authorize/email/*`, `/account`, `/account/recover*`, `/account/free-key*`, `/account/lifecycle`, `/account/stop` and `/account/watch-alerts/confirm/*`: `page()` now sends `Referrer-Policy: same-origin` instead of `no-referrer` so Chrome, Safari and Firefox attach the page's real `Origin` header (rather than `Origin: null`) on same-origin POSTs while still sending no referrer to external sites, keeping `isCrossOriginFormPost()`'s `Origin: null` CSRF rejection intact.
+
 ## [0.10.0] - 2026-12-22
 
 ### Added
@@ -1034,7 +1044,8 @@ From the security review of 2026-11-03:
   ended (dissolved, revoked, merged, withdrawn), the one still in existence is linked at
   confidence 0.85 (`linked_by_standing`); an unknown status anywhere leaves the name ambiguous.
 
-[Unreleased]: https://github.com/factlot/factlot/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/factlot/factlot/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/factlot/factlot/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/factlot/factlot/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/factlot/factlot/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/factlot/factlot/compare/v0.7.0...v0.8.0

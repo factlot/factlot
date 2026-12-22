@@ -826,28 +826,37 @@ async function signInChecks(harness: Harness): Promise<void> {
       ).replaceAll("&amp;", "&"),
     };
   };
+  const p = await page();
+  const browserOrigin =
+    p.res.headers.get("referrer-policy") === "no-referrer" ? "null" : API;
   const post = (cookie: string, fields: Record<string, string>) =>
     call("/authorize", {
       method: "POST",
       headers: {
         "content-type": "application/x-www-form-urlencoded",
-        origin: API,
+        origin: browserOrigin,
+        "sec-fetch-site": "same-origin",
         cookie,
       },
       body: new URLSearchParams(fields).toString(),
     });
 
-  const p = await page();
   expect(
     p.res.status === 200 &&
-      /id="key"[^>]*autofocus/.test(p.html) &&
+      p.res.headers.get("referrer-policy") === "same-origin" &&
+      /class="button primary" name="decision" value="free"/.test(p.html) &&
+      /id="key" name="key" type="password"/.test(p.html) &&
       p.restart.startsWith("/authorize?") &&
       p.cookies.some(
         (c) => c.startsWith("__Host-oauth-consent-") && /Max-Age=3600/.test(c),
       ) &&
       p.cookies.some((c) => c.startsWith("__Host-factlot-signin=")),
-    "api GET /authorize: the key box focused, a restart field, an hour's binding cookie",
-    { status: p.res.status, cookies: p.cookies.map((c) => c.split("=")[0]) },
+    "api GET /authorize: Referrer-Policy same-origin, free tier primary, restart field, an hour's binding cookie",
+    {
+      status: p.res.status,
+      referrerPolicy: p.res.headers.get("referrer-policy"),
+      cookies: p.cookies.map((c) => c.split("=")[0]),
+    },
   );
 
   const tampered = await post(p.cookie, {

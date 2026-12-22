@@ -8,7 +8,7 @@
 - ``factlot.factpackage``  sign and verify fact packages (Ed25519 with ``factlot[signing]``)
 """
 
-__version__ = "0.10.0"
+__version__ = "0.10.1"
 
 from ._core import CalcInputError  # noqa: E402
 from .calc import (  # noqa: E402
