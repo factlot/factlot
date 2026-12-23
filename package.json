@@ -58,7 +58,7 @@
     "prettier": "^3.9.10",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.72.1",
-    "unpdf": "1.9.1",
+    "unpdf": "2.2.1",
     "wrangler": "4.161.0"
   },
   "overrides": {
