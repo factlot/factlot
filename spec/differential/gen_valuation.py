@@ -127,6 +127,17 @@ def waterfall(r):
 
 def exchange(r):
     start = _date(r, 2024, 2030)
+    if r.random() < 0.2:
+        inp = {"relinquished_transfer_date": start}
+        if r.random() < 0.6:
+            inp["tax_return_due_date"] = (date.fromisoformat(start) + timedelta(days=r.randint(-3 if r.random() < 0.05 else 0, 400))).isoformat()
+        if r.random() < 0.6:
+            inp["as_of"] = (date.fromisoformat(start) + timedelta(days=r.randint(-10, 320))).isoformat()
+        if r.random() < 0.15:
+            inp["replacement"] = {"purchase_price": 500000}
+        elif r.random() < 0.15:
+            inp["cash_received_at_sale"] = 10000
+        return inp
     inp = {"relinquished_transfer_date": start,
            "relinquished": {"sale_price": round(r.uniform(1e5, 5e7), 2)}}
     rel = inp["relinquished"]
@@ -139,7 +150,7 @@ def exchange(r):
     if r.random() < 0.6:
         inp["tax_return_due_date"] = (date.fromisoformat(start) + timedelta(days=r.randint(-3 if r.random() < 0.03 else 0, 400))).isoformat()
     if r.random() < 0.5:
-        inp["as_of"] = (date.fromisoformat(start) + timedelta(days=r.randint(-10, 200))).isoformat()
+        inp["as_of"] = (date.fromisoformat(start) + timedelta(days=r.randint(-10, 320))).isoformat()
     if r.random() < 0.4:
         inp["cash_received_at_sale"] = round(r.uniform(0, 5e5), 2)
     if r.random() < 0.7:

@@ -114,7 +114,7 @@ export function nonBusinessReason(date: string): string | undefined {
 
 export const TX_PROTEST_DEADLINE: RuleMeta = {
   id: "rules.tx.property_tax_protest_deadline",
-  version: 2,
+  version: 3,
   jurisdiction: "us-tx",
   title: "Texas property tax protest deadline",
   citations: [
@@ -333,6 +333,10 @@ export function txProtestDeadline(
     t.warn(
       "No notice delivery date given: if the notice was delivered after April 15, the deadline is later than May 15.",
     );
+  else if (!input.notice_delivered_date && status === "passed")
+    t.warn(
+      "No notice delivery date given (May 15 default used): if a §25.19 notice was delivered within 30 days before as_of, its 30-day window under Tex. Tax Code §41.44(a)(1) runs later than May 15; if required notice was never delivered, Tex. Tax Code §41.44(c) covers a failure-to-give-notice protest filed before taxes become delinquent.",
+    );
   if (skipped.length)
     t.warn(
       `${safe} is the last business day on or before the unadjusted date ${unadjusted}; the statutory deadline is ${deadline} under §1.06.`,
@@ -360,11 +364,11 @@ export function txProtestDeadline(
 
 // --- Texas: protest deadlines for many notices at once ------------------------------------------
 
-/** The batch's own formula identity; every item is answered under TX_PROTEST_DEADLINE (@2). */
+/** The batch's own formula identity; every item is answered under TX_PROTEST_DEADLINE (@3). */
 export const TX_PROTEST_DEADLINE_BATCH: RuleMeta = {
   ...TX_PROTEST_DEADLINE,
   id: "rules.tx.property_tax_protest_deadline_batch",
-  version: 1,
+  version: 2,
   title: "Texas property tax protest deadlines (batch)",
 };
 
@@ -537,7 +541,7 @@ function batchItem(
 
 /**
  * Protest deadlines for many notices in one call (a consultant's client list): each item is
- * answered by txProtestDeadline (rule rules.tx.property_tax_protest_deadline@2) exactly as a
+ * answered by txProtestDeadline (rule rules.tx.property_tax_protest_deadline@3) exactly as a
  * single call would answer it, an item with bad input carries its error without failing the
  * others, and a summary counts the items per deadline.
  */
@@ -629,7 +633,7 @@ export const rulePacks = {
   tx_property_tax_protest_deadline: {
     ...TX_PROTEST_DEADLINE,
     description:
-      "Deadline to file a Texas property tax protest with the appraisal review board: the later of May 15 or 30 days after the notice of appraised value was delivered, rolled past weekends and Texas legal holidays, plus a conservative file-by date (the last business day on or before the unadjusted deadline). status says where as_of (default: today in US Central time; echoed in as_of) falls: not_yet_open before January 1 of the tax year, open from then through the deadline, passed after it; days_remaining counts the days to the deadline (null once passed), and once passed next_season gives the same rule for the next tax year (May 15 basis). notes says what the rule does not cover (late protests, other §41.44 deadlines, §25.25 corrections) and which sections to read. Returns the statute citations, the rule's verification status and a disclaimer. Information about a statutory deadline: not legal or tax advice and not a substitute for the advice of an attorney.",
+      "Use this when asked for the deadline to file a Texas or HCAD property tax protest with the appraisal review board, whether the May 15 protest window is still open, or what applies when an owner received a late §25.19 notice or never received an appraisal notice (Tex. Tax Code §41.44(a)(1), §41.44(c), and §1.06 weekend/Texas-holiday rollover). Returns deadline, conservative_file_by, status (not_yet_open, open, passed) as of as_of (default: today in US Central time), days_remaining, next_season, statute citations, and warnings. Statutory deadline information only; not legal or tax advice.",
     input: TxProtestDeadlineInput,
     run: txProtestDeadline,
   },
@@ -637,7 +641,7 @@ export const rulePacks = {
     ...TX_PROTEST_DEADLINE_BATCH,
     path: "/v1/rules/tx_property_tax_protest_deadline/batch",
     description:
-      "Texas property tax protest deadlines for many notices in one call (1–200 items, e.g. a consultant's client list): each item's id, tax year and, if known, notice delivery date. Each result is exactly what rules_tx_property_tax_protest_deadline returns for that item under rule rules.tx.property_tax_protest_deadline@2 (deadline, unadjusted deadline, governing basis, conservative file-by date, skipped days, status, days_remaining, next_season, the item's warnings), echoed with its id; an item with invalid input carries its error and the others are still answered. One as_of (default: today in US Central time) applies to every item. summary counts the items per deadline, earliest first, with the earliest and latest deadline, and per status (by_status). The as_of used, the notes, the statute citations, the rule's verification status and the disclaimer appear once (value.as_of, value.notes, value.rule, value.disclaimer). A rules tool: never a registry lookup. Information about statutory deadlines: not legal or tax advice and not a substitute for the advice of an attorney; it does not say whether to protest.",
+      "Use this when computing Texas property tax protest deadlines across a portfolio or client list of 1–200 notices in one call: each item's id, tax_year, and optional notice_delivered_date is evaluated under rules.tx.property_tax_protest_deadline@3 at a single as_of date, returning per-item deadlines, statuses, warnings (or per-item input errors without failing the batch), and a portfolio summary by deadline and status. Statutory deadline information only; not legal or tax advice.",
     input: TxProtestDeadlineBatchInput,
     run: txProtestDeadlineBatch,
   },

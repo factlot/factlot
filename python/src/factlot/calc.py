@@ -37,6 +37,7 @@ from ._core import (
     sign,
     strict,
     string,
+    warn_high_rate,
 )
 from .dates import add_days, add_months, days_between, lease_period_end
 
@@ -334,6 +335,7 @@ def net_effective_rent(raw: Any) -> Result:
     unit_note = _unit_warning(s["unit"])
     if unit_note:
         t.warn(unit_note)
+    warn_high_rate(t, "discount_rate_annual", disc, 0.35)
     value: dict[str, Any] = {
         "effective_rent_psf": eff,
         "net_effective_rent_psf": ner,
@@ -1223,9 +1225,14 @@ def cam_reconciliation_batch(raw: Any) -> Result:
     parts.append(("rounding", round_(unrecovered - explained, 2), "cent rounding of each tenant's shares, fees, and deductions"))
     for reason, amount, why in parts:
         t.step(f"Unrecovered: {reason}", amount, why, "USD")
+    total_share = round_(_sum([x["raw"]["pro_rata_share"] for x in tenants]), 6)
     if occupied > 1 + 1e-9:
         t.warn(f"Pro rata shares weighted by occupancy sum to {js_number_str(occ)}, more than 1: shares overlap or use different "
                "denominators, so tenants are billed for more than the whole pool.")
+    elif total_share < 1 - 1e-6:
+        unalloc = fmt_pct(round_(1 - total_share, 6))
+        t.warn(f"Entered tenant pro rata shares sum to {fmt_pct(total_share)} ({unalloc} unallocated); confirm whether the "
+               f"remaining {unalloc} is vacant/landlord-borne space or if one or more tenants were omitted from the batch.")
     if gross_up and occupied > gross_up["actual_occupancy"] + 1e-9:
         t.warn(f"Occupancy-weighted pro rata shares sum to {fmt_pct(occ)}, exceeding gross_up.actual_occupancy ({fmt_pct(gross_up['actual_occupancy'])}); "
                "confirm tenant shares and actual_occupancy use the same building area basis.")
@@ -1250,7 +1257,7 @@ def cam_reconciliation_batch(raw: Any) -> Result:
         more = f" and {len(with_warnings) - 10} more" if len(with_warnings) > 10 else ""
         t.warn(f"Statements for {', '.join(with_warnings[:10])}{more} carry warnings (tenants[i].statement.warnings); relay "
                "them with each statement.")
-    return t.result("calc.cam_reconciliation_batch", 1, {
+    return t.result("calc.cam_reconciliation_batch", 2, {
         "year": year,
         "building": {
             "total_expenses": total,
@@ -1258,7 +1265,7 @@ def cam_reconciliation_batch(raw: Any) -> Result:
             "recoverable_expenses": pool,
             "grossed_up_expenses": grossed,
             "tenant_count": len(statements),
-            "total_pro_rata_share": round_(_sum([x["raw"]["pro_rata_share"] for x in tenants]), 6),
+            "total_pro_rata_share": total_share,
             "occupied_share": occ,
             "total_tenant_charges": charges,
             "total_estimates_paid": estimates,
@@ -1476,9 +1483,13 @@ def capex_recovery(raw: Any) -> Result:
         t.warn(f"The cost-savings cap disallows {fmt_money(unrecovered)} of the amortized cost"
                + (" (carried forward but not recovered by the end of the period)" if cap and cap["carry_forward"] else "")
                + "; savings must be demonstrated as the lease requires.")
-    return t.result("calc.capex_recovery", 2, {
+    warn_high_rate(t, "interest_rate_annual", r, 0.25)
+    return t.result("calc.capex_recovery", 3, {
         "method": method,
         "annual_payment": payment,
+        "annual_payment_basis": "level_annual_payment" if level else "annual_principal_before_interest",
+        "first_year_amortization": schedule[0]["amortization"],
+        "first_year_recoverable": schedule[0]["recoverable"],
         "schedule": schedule,
         "total_principal": total_principal,
         "total_interest": total_interest,
@@ -1704,6 +1715,7 @@ def debt_sizing(raw: Any) -> Result:
         if st["noi_shocks"] is not None and not st["value_moves_with_noi"] and max_ltv is not None:
             t.warn("Value is held fixed under the NOI shocks, so the LTV test ignores them; set value_moves_with_noi "
                    "or add value_shocks if the lender reprices value on stressed NOI.")
+    warn_high_rate(t, "rate_annual", rate, 0.25)
     return t.result("calc.debt_sizing", 4, out)
 
 
@@ -2004,6 +2016,7 @@ def lease_remeasurement_asc842(raw: Any) -> Result:
                "causing the ROU asset carrying amount to rise above its post-remeasurement balance ($0.00 when written down to zero) "
                "before amortizing back to $0.00 under literal ASC 842-20-25-6 and 842-20-35-3; confirm with an accountant whether "
                "your policy prevents a written-down ROU asset from re-growing.")
+    warn_high_rate(t, "discount_rate_annual", rate_annual, 0.35)
 
     return t.result("calc.lease_remeasurement_asc842", 4, {
         "classification": classification,
@@ -2061,7 +2074,13 @@ def prepayment_and_defeasance(raw: Any) -> Result:
             "treasury_rate_annual": _rate(pp, "treasury_rate_annual", "prepayment"),
             "spread_annual": _rate(pp, "spread_annual", "prepayment", default=0),
             "minimum_pct": _rate(pp, "minimum_pct", "prepayment", default=0.01),
-            "basis": enum(pp, "basis", ("pv_of_payments", "rate_differential"), "prepayment", default="pv_of_payments"),
+            "basis": enum(
+                pp,
+                "basis",
+                ("pv_of_payments", "rate_differential", "fannie_mae_annual"),
+                "prepayment",
+                default="pv_of_payments",
+            ),
             "discount_convention": enum(pp, "discount_convention", ("monthly", "semiannual"), "prepayment", default="monthly"),
         }
         if p["treasury_rate_annual"] + p["spread_annual"] >= 1:
@@ -2133,36 +2152,63 @@ def prepayment_and_defeasance(raw: Any) -> Result:
     if kind == "yield_maintenance":
         dr = p["treasury_rate_annual"] + p["spread_annual"]
         m = monthly_rate(dr, p["discount_convention"])
-        t.step("Discount rate", round_(m, 10),
-               f"({fmt_pct(p['treasury_rate_annual'], 4)} Treasury + {fmt_pct(p['spread_annual'], 4)} spread) → monthly, "
-               f"{p['discount_convention']} convention")
-        if p["basis"] == "pv_of_payments":
-            pv = 0.0
-            for k in range(1, n + 1):
-                pv += pays[k - 1] * pow_int(1 + m, -k)
-            pv_rounded = t.step("PV of remaining payments", round_(pv, 2),
-                                f"Σ payment_k ÷ (1 + {fmt_num(m, 8)})^k, k = 1..{n}", "USD")
-            computed = t.step("Yield maintenance (before floor)", round_(pv - B, 2),
-                              f"{fmt_money(pv_rounded)} − {fmt_money(B)} balance", "USD")
-            detail["pv_of_remaining_payments"] = pv_rounded
+        if p["basis"] == "fannie_mae_annual":
+            t.step("Annual discount rate", round_(dr, 8),
+                   f"{fmt_pct(p['treasury_rate_annual'], 4)} Treasury + {fmt_pct(p['spread_annual'], 4)} spread "
+                   "(Fannie Mae annual discounting)")
+            q = n // 12
+            rem = n % 12
+            disc_factor = 1.0 if dr == 0 else pow_int(1 + dr, -q) * (1.0 if rem == 0 else pow_int(nth_root(1 + dr, 12), -rem))
+            pv_factor = (n / 12) if dr < 1e-12 else (1 - disc_factor) / dr
+            pv_factor_rounded = t.step(
+                "Present value factor",
+                round_(pv_factor, 8),
+                f"{n} ÷ 12 (0% discount rate limit)" if dr == 0
+                else f"(1 − (1 + {fmt_num(dr, 8)})^−({n} ÷ 12)) ÷ {fmt_num(dr, 8)}",
+            )
+            computed = t.step(
+                "Yield maintenance (before floor)",
+                round_(B * (note_rate - dr) * pv_factor, 2),
+                f"{fmt_money(B)} × ({fmt_pct(note_rate, 4)} − {fmt_pct(dr, 4)}) × {fmt_num(pv_factor_rounded, 8)}",
+                "USD",
+            )
+            detail["present_value_factor"] = pv_factor_rounded
         else:
-            diff = (note_rate - dr) / 12
-            pv = 0.0
-            for k in range(1, n + 1):
-                pv += diff * openings[k - 1] * pow_int(1 + m, -k)
-            computed = t.step("Yield maintenance (before floor)", round_(pv, 2),
-                              f"Σ ({fmt_pct(note_rate, 4)} − {fmt_pct(dr, 4)}) ÷ 12 × balance_(k−1) ÷ "
-                              f"(1 + {fmt_num(m, 8)})^k, k = 1..{n}", "USD")
+            t.step("Discount rate", round_(m, 10),
+                   f"({fmt_pct(p['treasury_rate_annual'], 4)} Treasury + {fmt_pct(p['spread_annual'], 4)} spread) → monthly, "
+                   f"{p['discount_convention']} convention")
+            if p["basis"] == "pv_of_payments":
+                pv = 0.0
+                for k in range(1, n + 1):
+                    pv += pays[k - 1] * pow_int(1 + m, -k)
+                pv_rounded = t.step("PV of remaining payments", round_(pv, 2),
+                                    f"Σ payment_k ÷ (1 + {fmt_num(m, 8)})^k, k = 1..{n}", "USD")
+                computed = t.step("Yield maintenance (before floor)", round_(pv - B, 2),
+                                  f"{fmt_money(pv_rounded)} − {fmt_money(B)} balance", "USD")
+                detail["pv_of_remaining_payments"] = pv_rounded
+            else:
+                diff = (note_rate - dr) / 12
+                pv = 0.0
+                for k in range(1, n + 1):
+                    pv += diff * openings[k - 1] * pow_int(1 + m, -k)
+                computed = t.step("Yield maintenance (before floor)", round_(pv, 2),
+                                  f"Σ ({fmt_pct(note_rate, 4)} − {fmt_pct(dr, 4)}) ÷ 12 × balance_(k−1) ÷ "
+                                  f"(1 + {fmt_num(m, 8)})^k, k = 1..{n}", "USD")
         floor = t.step("Minimum premium", round_(B * p["minimum_pct"], 2), f"{fmt_money(B)} × {fmt_pct(p['minimum_pct'], 4)}", "USD")
         premium = t.step("Prepayment premium", max(computed, floor), "max(yield maintenance, minimum)", "USD")
         detail["basis"] = p["basis"]
         detail["discount_rate_annual"] = round_(dr, 8)
-        detail["discount_rate_monthly"] = round_(m, 10)
+        detail["discount_rate_monthly"] = None if p["basis"] == "fannie_mae_annual" else round_(m, 10)
         detail["computed_premium"] = computed
         detail["minimum_premium"] = floor
-        t.warn(f"Yield maintenance computed on the {p['basis']} basis, discounting {p['discount_convention']} at "
-               f"Treasury{' plus spread' if p['spread_annual'] > 0 else ' flat'}; notes differ on all three, so match "
-               "them to the loan documents.")
+        if p["basis"] == "fannie_mae_annual":
+            t.warn(f"Yield maintenance computed on the fannie_mae_annual basis (Fannie Mae published annual PV factor on full "
+                   f"prepaid balance) at Treasury{' plus spread' if p['spread_annual'] > 0 else ' flat'}; match the formula "
+                   "to the loan documents.")
+        else:
+            t.warn(f"Yield maintenance computed on the {p['basis']} basis, discounting {p['discount_convention']} at "
+                   f"Treasury{' plus spread' if p['spread_annual'] > 0 else ' flat'}; notes differ on all three, so match "
+                   "them to the loan documents.")
     elif kind == "step_down":
         tier = next((s for s in p["schedule"] if p["loan_month"] <= s[0]), None)
         pct = tier[1] if tier else 0
@@ -2207,7 +2253,8 @@ def prepayment_and_defeasance(raw: Any) -> Result:
                     f"{fmt_money(B)} balance + {fmt_money(premium)} premium + {fmt_money(accrued)} accrued interest", "USD")
     ratio = t.step("Effective cost", round_(premium / B, 6),
                    f"{fmt_money(premium)} ÷ {fmt_money(B)} = {fmt_pct(premium / B, 3)} of balance")
-    return t.result("calc.prepayment_and_defeasance", 3, {
+    warn_high_rate(t, "note_rate_annual", note_rate, 0.25)
+    return t.result("calc.prepayment_and_defeasance", 4, {
         "prepayment_type": kind,
         "monthly_payment": pmt,
         "balloon_at_maturity": balloon,
@@ -2306,6 +2353,7 @@ def npv(raw: Any) -> Result:
     v = t.step("NPV", round_(raw_val, 2), f"Σ CF_t ÷ (1 + {fmt_num(rate)})^t")
     if abs(raw_val) >= 1e-8 and v == 0:
         t.warn(f"Unrounded NPV ({fmt_num(raw_val, 8)}) is smaller than half a cent and rounds to $0.00.")
+    warn_high_rate(t, "rate", rate, 0.35)
     return t.result("calc.npv", 1, {"npv": v})
 
 
@@ -2704,6 +2752,7 @@ def compare_proposals(raw: Any) -> Result:
     unit_note = _unit_warning(unit)
     if unit_note:
         t.warn(unit_note)
+    warn_high_rate(t, "discount_rate_annual", disc, 0.35)
     value: dict[str, Any] = {
         "perspective": perspective,
         "metric": "effective_occupancy_cost_psf" if tenant else "discounted_net_effective_rent_psf",
@@ -3048,6 +3097,9 @@ def lease_vs_own(raw: Any) -> Result:
         t.warn("The loan exceeds the purchase price plus closing costs, so equity at closing is negative (cash out at year 0); check the loan amount.")
     if proceeds < 0:
         t.warn(f"Net sale proceeds at the horizon are negative (−{fmt_money(abs(proceeds))}): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale.")
+    warn_high_rate(t, "discount_rate_annual", disc, 0.35)
+    if loan:
+        warn_high_rate(t, "own.loan.rate_annual", loan["rate_annual"], 0.25)
 
     return t.result("calc.lease_vs_own", 4, {
         "horizon_years": horizon,
@@ -3255,6 +3307,7 @@ def renew_vs_relocate(raw: Any) -> Result:
     if be_renew is not None and be_renew < 0:
         t.warn("Renewing costs more than relocating even at a $0/SF starting rent (its one-time costs alone exceed t"
                "he relocation's NPV); the negative break-even renewal rent is not achievable.")
+    warn_high_rate(t, "discount_rate_annual", disc, 0.35)
 
     return t.result("calc.renew_vs_relocate", 3, {
         "horizon_months": horizon,
@@ -3408,11 +3461,11 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "multifamily_rent_roll": (multifamily_rent_roll, "calc.multifamily_rent_roll", 3),
     "percentage_rent": (percentage_rent, "calc.percentage_rent", 1),
     "cam_reconciliation": (cam_reconciliation, "calc.cam_reconciliation", 2),
-    "cam_reconciliation_batch": (cam_reconciliation_batch, "calc.cam_reconciliation_batch", 1),
-    "capex_recovery": (capex_recovery, "calc.capex_recovery", 2),
+    "cam_reconciliation_batch": (cam_reconciliation_batch, "calc.cam_reconciliation_batch", 2),
+    "capex_recovery": (capex_recovery, "calc.capex_recovery", 3),
     "debt_sizing": (debt_sizing, "calc.debt_sizing", 4),
     "lease_remeasurement_asc842": (lease_remeasurement_asc842, "calc.lease_remeasurement_asc842", 4),
-    "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 3),
+    "prepayment_and_defeasance": (prepayment_and_defeasance, "calc.prepayment_and_defeasance", 4),
     "walt": (walt, "calc.walt", 1),
     "npv": (npv, "calc.npv", 1),
     "irr": (irr, "calc.irr", 4),
@@ -3423,9 +3476,9 @@ CALCULATORS: dict[str, tuple[Callable[[Any], Result], str, int]] = {
     "direct_cap": (direct_cap, "calc.direct_cap", 1),
     "amortization_schedule": (amortization_schedule, "calc.amortization_schedule", 2),
     "equity_waterfall": (equity_waterfall, "calc.equity_waterfall", 2),
-    "exchange_1031": (exchange_1031, "calc.exchange_1031", 3),
+    "exchange_1031": (exchange_1031, "calc.exchange_1031", 4),
     "critical_dates": (critical_dates, "calc.critical_dates", 2),
     "reconcile_dcf": (reconcile_dcf, "calc.reconcile_dcf", 2),
-    "reconcile_cam": (reconcile_cam, "calc.reconcile_cam", 3),
+    "reconcile_cam": (reconcile_cam, "calc.reconcile_cam", 4),
     "tx_unequal_appraisal": (tx_unequal_appraisal, "calc.tx_unequal_appraisal", 2),
 }

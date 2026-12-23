@@ -505,6 +505,69 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
             `with no admin fee on the uncontrollable lines ${off.map((e) => e.category).join(", ")}`,
           ]);
       }
+      const recIdx = one.expenses
+        .map((_, j) => j)
+        .filter(
+          (j) =>
+            (one.expenses[j] as Single["expenses"][number]).recoverable &&
+            (one.expenses[j] as Single["expenses"][number]).amount > 0,
+        );
+      const singleExclusionHits = new Set<number>();
+      for (const j of recIdx) {
+        const line = one.expenses[j] as Single["expenses"][number];
+        const cand: Single = {
+          ...one,
+          expenses: one.expenses.map((e, k) =>
+            k === j ? { ...e, recoverable: false } : e,
+          ),
+        };
+        if (matches(run(cand))) singleExclusionHits.add(j);
+        alts.push([
+          "excluded_expense_category",
+          cand,
+          `with expense line "${line.category}" (${fmtMoney(line.amount)}) excluded`,
+        ]);
+      }
+      if (singleExclusionHits.size === 0 && recIdx.length <= 15) {
+        for (let a = 0; a < recIdx.length; a++) {
+          for (let b = a + 1; b < recIdx.length; b++) {
+            const j1 = recIdx[a] as number;
+            const j2 = recIdx[b] as number;
+            const l1 = one.expenses[j1] as Single["expenses"][number];
+            const l2 = one.expenses[j2] as Single["expenses"][number];
+            alts.push([
+              "excluded_expense_category",
+              {
+                ...one,
+                expenses: one.expenses.map((e, k) =>
+                  k === j1 || k === j2 ? { ...e, recoverable: false } : e,
+                ),
+              },
+              `with expense lines "${l1.category}" (${fmtMoney(l1.amount)}) and "${l2.category}" (${fmtMoney(l2.amount)}) excluded`,
+            ]);
+          }
+        }
+      }
+      const nonRecIdx = one.expenses
+        .map((_, j) => j)
+        .filter(
+          (j) =>
+            !(one.expenses[j] as Single["expenses"][number]).recoverable &&
+            (one.expenses[j] as Single["expenses"][number]).amount > 0,
+        );
+      for (const j of nonRecIdx) {
+        const line = one.expenses[j] as Single["expenses"][number];
+        alts.push([
+          "included_expense_category",
+          {
+            ...one,
+            expenses: one.expenses.map((e, k) =>
+              k === j ? { ...e, recoverable: true } : e,
+            ),
+          },
+          `with excluded expense line "${line.category}" (${fmtMoney(line.amount)}) included as recoverable`,
+        ]);
+      }
       const why: Record<string, string> = {
         controllable_default:
           "these lines were left to the default controllable: true, so FactLot caps them; the other system may not (taxes, insurance and utilities usually are not capped). Set controllable on every line as the lease says.",
@@ -520,6 +583,10 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
           "the other system may charge the fee on the capped or the uncapped amount differently. Confirm the lease's order of operations.",
         admin_fee_base:
           "the other system may leave them out of the fee base (set admin_fee_applies false on those lines, or use admin_fee_excluded_categories for this tenant).",
+        excluded_expense_category:
+          "the other system may exclude this expense line for this tenant or expense pool (add it to the tenant's excluded_categories or set recoverable: false on the pool line if the lease excludes it).",
+        included_expense_category:
+          "the other system may include this expense line in the recoverable pool for this tenant (confirm whether the lease excludes it).",
       };
       for (const [id, x, text] of alts) {
         const alt = run(x);
@@ -581,7 +648,7 @@ export function reconcileCam(raw: ReconcileCamInput): CalcResult<ReconcileCam> {
     "Likely causes are hypotheses drawn from FactLot's own documented CAM conventions, not findings about the other system: confirm each in that system's setup and the lease before relying on it. FactLot does not claim parity with Yardi or any other system.",
   );
 
-  return t.result("calc.reconcile_cam", 3, {
+  return t.result("calc.reconcile_cam", 4, {
     system,
     pool,
     year: cam.year,

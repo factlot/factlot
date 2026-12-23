@@ -11,6 +11,7 @@ import {
   parseInput,
   powInt,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { irr } from "./finance.ts";
@@ -778,6 +779,8 @@ export function dcfProForma(raw: DcfProFormaInput): CalcResult<DcfProForma> {
   t.warn(
     "Conventions to confirm against your model: annual periods from monthly lease events; blended rollover assumptions with fractional downtime and free rent (whole months, then a part month for the fraction, not rounded); TI and LC paid when the rollover lease starts (LC on full contractual term base rent after free rent, unreduced by a partial-month start); free rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other tools differ in some of these.",
   );
+
+  warnHighRate(t, "discount_rate", r, 0.35);
 
   return t.result("calc.dcf_pro_forma", 3, {
     hold_years: H,

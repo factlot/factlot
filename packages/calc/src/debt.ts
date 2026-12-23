@@ -10,6 +10,7 @@ import {
   parseInput,
   reduceNoise,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
@@ -433,6 +434,8 @@ export function debtSizing(raw: DebtSizingInput): CalcResult<DebtSizing> {
         "Value is held fixed under the NOI shocks, so the LTV test ignores them; set value_moves_with_noi or add value_shocks if the lender reprices value on stressed NOI.",
       );
   }
+
+  warnHighRate(t, "rate_annual", input.rate_annual, 0.25);
 
   return t.result("calc.debt_sizing", 4, value);
 }

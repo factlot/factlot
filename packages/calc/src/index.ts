@@ -96,7 +96,7 @@ export const calculators = {
     version: 2,
     title: "Lease rent schedule",
     description:
-      "Build a base-rent schedule from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated months. Lease months run from the commencement day-of-month with no calendar proration (warns when commencement is mid-month; when the anniversary day does not exist in a shorter month, the period runs through month end). Returns rent steps, totals, expiration date, and a calculation trace. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF for data-center, ground, yard, residential, hotel, or parking leases without changing any number.",
+      "Use this when building a commercial lease base-rent schedule, rent steps, total contract rent, or lease expiration date from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated free-rent months. Lease months run from commencement day-of-month without calendar proration. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF. For apartment leases or weeks-free concessions, see calc_multifamily_rent_roll.",
     input: RentScheduleInput,
     run: rentSchedule,
   },
@@ -105,7 +105,7 @@ export const calculators = {
     version: 1,
     title: "Net effective rent (NER)",
     description:
-      "Compute effective rent, straight-line net effective rent, and discounted net effective rent ($/SF/yr) after free rent, TI allowance, leasing commissions, and other landlord concessions. Rent is monthly in advance from the commencement day (no calendar proration), discounted at annual rate ÷ 12. schedule.unit (kw, mw, unit, acre, key, room, space) reports $/kW/yr, $/acre/yr and so on instead of $/SF/yr.",
+      "Use this when computing commercial lease net effective rent (NER, straight-line and discounted $/SF/yr) after free-rent months, TI allowance, leasing commissions, and landlord concessions. Rent is monthly in advance at annual rate ÷ 12; schedule.unit supports kw, mw, acre, key, room, or space. For apartment or residential leases and weeks-free concessions, use calc_multifamily_rent_roll (single-lease or rent-roll mode) instead.",
     input: NetEffectiveRentInput,
     run: netEffectiveRent,
   },
@@ -114,7 +114,7 @@ export const calculators = {
     version: 3,
     title: "Compare lease proposals",
     description:
-      "Rank 2–20 lease proposals with different terms, sizes, free rent, TI, concessions, and operating-expense structures (gross, NNN, base year, expense stop, with opex growth) on one discounted $/SF/yr basis, per rentable or usable SF (load factor): effective occupancy cost (tenant perspective; pass out-of-pocket costs net of allowances in tenant_upfront_costs) or discounted net effective rent after landlord-borne opex and optional pre-commencement downtime (landlord perspective). Cash flows monthly in advance at annual rate ÷ 12; warns when the usable-SF ranking differs and when terms differ. schedule.unit (kw, mw, unit, acre, key, room, space, the same for every proposal) ranks per kW, MW, unit, acre, key, room, or space instead of per SF.",
+      "Use this when comparing or ranking 2–20 commercial lease proposals, LOIs, or counteroffers with different terms, sizes, load factors, free rent, TI allowances, and expense structures (gross, NNN, base year, expense stop) on one discounted $/SF/yr basis (rentable or usable SF) from the tenant (effective occupancy cost) or landlord (discounted NER) perspective.",
     input: ProposalComparisonInput,
     run: compareProposals,
   },
@@ -123,7 +123,7 @@ export const calculators = {
     version: 3,
     title: "Multifamily rent roll",
     description:
-      "Analyze an apartment rent roll (apartment loss to lease, effective rent, occupancy, and concessions across up to 5,000 units with status occupied, notice, vacant, model, or down; market and lease rent per month; lease dates; concessions as weeks free, months free, or dollars): gross potential rent, vacancy, non-revenue units, loss to lease, active concessions amortised straight-line over each lease term (expired month-to-month holdovers pay full lease_rent), effective rent income, physical and economic occupancy, effective rent per unit and per SF, a lease expiration schedule by month, and a per-unit-type summary. Single-lease mode (lease instead of units) returns the effective monthly rent after a weeks-free or months-free concession.",
+      "Use this when calculating apartment or residential effective monthly rent after weeks-free, months-free, or dollar concessions (single-lease mode via `lease`, or full rent roll up to 5,000 `units`), apartment loss to lease, gross potential rent, physical and economic occupancy, holdover expired concessions, lease expiration schedule, and unit-mix summary.",
     input: MultifamilyRentRollInput,
     run: multifamilyRentRoll,
   },
@@ -132,7 +132,7 @@ export const calculators = {
     version: 1,
     title: "Retail percentage rent",
     description:
-      "Percentage (overage) rent for a lease year: net sales after exclusions over a natural or fixed breakpoint, prorated for partial years, less amounts already paid.",
+      "Use this when calculating retail percentage (overage) rent from tenant gross/net sales over a natural or fixed breakpoint, prorated for partial lease years, less prior percentage-rent payments.",
     input: PercentageRentInput,
     run: percentageRent,
   },
@@ -141,25 +141,25 @@ export const calculators = {
     version: 2,
     title: "CAM / operating expense reconciliation",
     description:
-      "Reconcile a tenant's annual CAM bill and operating-expense pass-through charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it, with per-line exclusions), base year or expense stop, partial-year occupancy (move-in/move-out prorates share, cap, and base by days), and estimates paid. Returns balance due and a full trace with order-of-operations and lease-exclusion warnings.",
+      "Use this when calculating a tenant's annual CAM bill, NNN operating-expense pass-through, or year-end reconciliation statement: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), admin fee order, base year or expense stop, partial-year proration, and balance due vs. estimates paid.",
     input: CamReconciliationInput,
     run: camReconciliation,
   },
   cam_reconciliation_batch: {
     id: "calc.cam_reconciliation_batch",
-    version: 1,
+    version: 2,
     title: "CAM reconciliation for every tenant (batch)",
     description:
-      "Reconcile CAM for a whole building in one call: the expense pool and gross-up once, then up to 500 tenants each with share, base year or expense stop, cap, admin fee, occupancy, estimates paid, and lease-specific excluded categories. Returns each tenant's statement (identical to calc_cam_reconciliation for that tenant, with its trace and warnings) and a building reconciliation: total billed against the recoverable pool, the unrecovered amount, and why (unleased or vacant share, lease exclusions, gross-up, caps, base years and stops, admin fees, zero floor, rounding).",
+      "Use this when reconciling annual CAM / operating expenses across multiple tenants or an entire building (up to 500 tenants) in one call: returns each tenant's statement plus building-level total billed, recovery ratio, and unrecovered variance breakdown (vacancy, exclusions, gross-up, caps, base years/stops, admin fees).",
     input: CamReconciliationBatchInput,
     run: camReconciliationBatch,
   },
   capex_recovery: {
     id: "calc.capex_recovery",
-    version: 2,
+    version: 3,
     title: "Capital expenditure recovery",
     description:
-      "Recoverable capital expenditure (such as a roof pass-through, HVAC replacement, or energy-saving upgrade) under a lease clause: amortize a capital cost over its useful life or the lease-specified period, straight-line (declining interest) or level payment, with interest on the unamortized balance or none; optionally cap each year's recovery at demonstrated cost savings (with or without carry-forward); and allocate each year to tenants by pro rata share (optionally stopping after each tenant's remaining_lease_years). Every assumption is echoed with an optional lease clause citation.",
+      "Use this when calculating annual landlord capital-expenditure pass-throughs (such as a roof replacement, HVAC, chiller, or energy-saving upgrade) amortized over useful life or a lease-specified period (straight-line principal plus declining-balance interest, or level payment), optional demonstrated cost-savings caps, and per-tenant pro rata allocations.",
     input: CapexRecoveryInput,
     run: capexRecovery,
   },
@@ -168,7 +168,7 @@ export const calculators = {
     version: 4,
     title: "Loan sizing (LTV / DSCR / debt yield)",
     description:
-      "Size the maximum loan and borrowing amount under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance.",
+      "Use this when asked how much a buyer or borrower can borrow, maximum commercial loan size, mortgage proceeds, or refinance shortfall from NOI, property value, interest rate, amortization, max LTV, min DSCR, or min debt yield (with optional NOI/rate/value stress table).",
     input: DebtSizingInput,
     run: debtSizing,
   },
@@ -177,16 +177,16 @@ export const calculators = {
     version: 4,
     title: "Lease remeasurement (ASC 842, lessee)",
     description:
-      "Remeasure a lessee's lease liability and right-of-use asset under ASC 842 after a modification (including partial termination / space give-back under ASC 842-10-25-13 Example 18, liability-proportionate or space-proportionate), lease-term reassessment, contingency resolution, or residual value guarantee change: new liability (PV of remaining payments), liability and ROU adjustments with any gain or loss (ASC 842-20-35-4 and 842-10-25-13), and the per-period amortization table (operating: straight-line single lease cost; finance: interest plus amortization) in cents that foots: each row's closing liability is the present value of the remaining payments rounded to the cent (0.00 in the final period), interest = closing − opening + payment, every row rolls forward, and totals are the row sums. Warns where judgment is needed.",
+      "Use this when accounting for a lessee's ASC 842 lease modification, partial termination (giving back space under ASC 842-10-25-13 Example 18, liability-proportionate or space-proportionate), term reassessment, or contingency change: computes new lease liability, ROU asset adjustment, gain/loss, and cent-exact operating or finance amortization schedule.",
     input: LeaseRemeasurementInput,
     run: leaseRemeasurementAsc842,
   },
   prepayment_and_defeasance: {
     id: "calc.prepayment_and_defeasance",
-    version: 3,
+    version: 4,
     title: "Loan prepayment premium and defeasance",
     description:
-      "Prepayment premium, CMBS payoff penalty, total payoff, and cost as a share of balance for a fixed-rate amortizing or interest-only loan under yield maintenance (PV of remaining payments or rate differential, with a minimum and an explicit discounting convention), a step-down schedule, a flat percentage, or defeasance (cost of the securities portfolio that funds the remaining payments plus stated costs).",
+      "Use this when calculating an early loan payoff penalty, prepayment premium, CMBS defeasance securities cost, Fannie Mae annual or monthly yield maintenance (PV of payments, rate differential, or fannie_mae_annual), step-down schedule (e.g. 5-4-3-2-1), flat percentage penalty, and total loan payoff.",
     input: PrepaymentInput,
     run: prepaymentAndDefeasance,
   },
@@ -195,7 +195,7 @@ export const calculators = {
     version: 1,
     title: "Weighted average lease term (WALT)",
     description:
-      'Weighted average remaining lease term in years as of a date (actual days ÷ 365.25), weighted by each lease\'s area_sf (weight_by "area") or annual_rent (weight_by "rent"). Leases expired on or before as_of stay in the total weight at 0 years remaining and are counted in expired_count.',
+      'Use this when computing a building or portfolio weighted average remaining lease term (WALT) in years as of a date (actual days ÷ 365.25), weighted by area_sf ("area") or annual_rent ("rent"), with expired leases tracked at 0 years remaining.',
     input: WaltInput,
     run: walt,
   },
@@ -204,7 +204,7 @@ export const calculators = {
     version: 1,
     title: "Net present value",
     description:
-      "NPV of periodic cash flows (t = 0, 1, 2, ...; the t = 0 flow is not discounted) at a per-period discount rate given as a decimal.",
+      "Use this when computing the net present value (NPV) of periodic cash flows (t = 0, 1, 2, …; t = 0 undiscounted) at a per-period discount rate.",
     input: NpvInput,
     run: npv,
   },
@@ -213,7 +213,7 @@ export const calculators = {
     version: 4,
     title: "Internal rate of return",
     description:
-      "Periodic and annualized IRR (return on a deal or project cash-flow series), as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period.",
+      "Use this when finding the IRR, internal rate of return, or annualized return on a deal or periodic cash-flow series (annual, quarterly, or monthly). Solves deterministically across -99.99% to 1000% per period, detecting multiple roots on non-conventional cash flows and returning the root nearest 0%.",
     input: IrrInput,
     run: irr,
   },
@@ -222,7 +222,7 @@ export const calculators = {
     version: 4,
     title: "Lease vs. own",
     description:
-      "Compare leasing with buying (buy or rent / own vs. lease) over a fixed horizon: NPV of each case's year-end annual cash costs (t = 0..H; rent, free rent, tenant expenses, and move-in costs versus equity, debt service, owner expenses, reserves, and a sale at the horizon by stated value or exit cap rate), optionally after tax (accumulated straight-line depreciation reduces adjusted basis at sale regardless of depreciation_deductible), with the year-by-year tables and the break-even residual value at which owning equals leasing.",
+      "Use this when comparing buying versus renting (own vs. lease) a commercial property over a fixed horizon: pre-tax or after-tax NPV of leasing costs versus purchase equity, mortgage debt service, operating expenses, taxes, reserves, depreciation, and exit sale proceeds, plus the break-even residual value.",
     input: LeaseVsOwnInput,
     run: leaseVsOwn,
   },
@@ -231,7 +231,7 @@ export const calculators = {
     version: 3,
     title: "Renew vs. relocate",
     description:
-      "Compare renewing in place with moving (stay or move / renewal vs. relocation) over one horizon: NPV and discounted effective rent of each case (rent schedule with free rent, TI net of allowance, fees, moving, monthly-discounted downtime and double-rent overlap, termination, and disruption costs), the starting rent at which they break even, and year-by-year cash flows.",
+      "Use this when comparing staying and renewing an existing lease versus moving/relocating to new space: NPV, discounted effective cost per SF, TI net of allowances, moving, monthly-discounted downtime and double-rent overlap, termination fees, and break-even starting rent.",
     input: RenewVsRelocateInput,
     run: renewVsRelocate,
   },
@@ -240,7 +240,7 @@ export const calculators = {
     version: 2,
     title: "Hotel operating metrics (USALI)",
     description:
-      "Occupancy, ADR, RevPAR, TRevPAR, and a USALI profit ladder (11th and 12th Revised Editions; 12th effective Jan 1, 2026) for a period: departmental profit, GOP and margin, GOPPAR, management fees, EBITDA, FF&E reserve, and NOI (EBITDA less replacement reserve).",
+      "Use this when computing hotel occupancy, ADR, RevPAR, TRevPAR, GOP, GOPPAR, EBITDA, FF&E reserve, and NOI on a USALI profit ladder (11th and 12th Revised Editions; 12th effective Jan 1, 2026).",
     input: HotelMetricsInput,
     run: hotelMetrics,
   },
@@ -249,7 +249,7 @@ export const calculators = {
     version: 3,
     title: "Property DCF from a rent roll",
     description:
-      "Property-level discounted cash flow (5-year or 10-year cash flow pro forma) from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple (sum of post-purchase hold-year cash flows and net sale proceeds ÷ purchase price, netting any negative hold years), with every lease event and convention stated.",
+      "Use this when running a 5-year or 10-year property DCF pro forma or multi-year cash-flow valuation from a rent roll: models lease escalations, expense recoveries (NNN, gross, base year), probability-weighted rollover leasing (renewal vs. new rent, free rent, TI, LC, fractional downtime), vacancy/credit loss, opex, capex reserves, exit cap sale, PV, and unlevered IRR/equity multiple.",
     input: DcfProFormaInput,
     run: dcfProForma,
   },
@@ -258,7 +258,7 @@ export const calculators = {
     version: 1,
     title: "Direct capitalization value and implied cap rate",
     description:
-      "Value by direct capitalization: (NOI − capital reserve) ÷ cap rate, then below-the-line deductions for lease-up costs, free-rent burn-off, and other adjustments to an as-is value (optionally rounded); and the cap rate a price implies, before and after reserves and all-in after the below-the-line costs. Records the NOI basis (trailing, forward, stabilized).",
+      "Use this when asked what a building or property is worth at a cap rate, valuing NOI by direct capitalization ((NOI − reserve) ÷ cap rate less below-the-line lease-up/free-rent deductions), or finding the implied cap rate from a purchase price and NOI.",
     input: DirectCapInput,
     run: directCap,
   },
@@ -267,7 +267,7 @@ export const calculators = {
     version: 2,
     title: "Loan amortization schedule",
     description:
-      "Period-by-period schedule of a fixed-rate loan, monthly or quarterly: an optional interest-only period, then level payments on an amortization term that can run past maturity (balloon), with 30/360, actual/360, or actual/365 interest (the payment on a 30/360 basis). Rows are in cents that foot: interest is rounded each period, the final payment repays the whole balance, and the totals are the row sums.",
+      "Use this when computing a loan or mortgage payment, balloon balance, total interest, or period-by-period amortization schedule (monthly or quarterly, optional interest-only period, 30/360, actual/360, or actual/365 day count) in cent-exact rows that foot.",
     input: AmortizationScheduleInput,
     run: amortizationSchedule,
   },
@@ -276,16 +276,16 @@ export const calculators = {
     version: 2,
     title: "LP/GP equity distribution waterfall",
     description:
-      "Split periodic project equity cash flows between LP and GP (investor and sponsor split / promote waterfall): preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR, and a residual split. Returns per-period LP and GP contributions and distributions (with the GP's promote) that foot to the cent, and LP, GP, and project IRRs and multiples, with the conventions to confirm against the operating agreement.",
+      "Use this when splitting deal cash flows between investor (LP) and sponsor (GP) in a real estate equity waterfall: preferred return (compounding or simple), return of capital, optional GP catch-up, IRR-hurdle promote tiers, residual split, and LP/GP/project IRRs and equity multiples.",
     input: EquityWaterfallInput,
     run: equityWaterfall,
   },
   exchange_1031: {
     id: "calc.exchange_1031",
-    version: 3,
+    version: 4,
     title: "1031 exchange deadlines, identification, and boot",
     description:
-      "Not tax advice: arithmetic only. The 45-day identification and 180-day exchange deadlines of IRC §1031(a)(3) (the exchange period ends earlier at a given tax-return due date), the three-property, 200%, and 95% identification tests of Treas. Reg. §1.1031(k)-1(c)(4) (with property received within 45 days deemed timely identified under §1.1031(k)-1(c)(1)), and the cash boot, mortgage boot, debt replacement, and trade-down of an exchange, with the boot-limited gain when the basis is given.",
+      "Use this when checking 1031 like-kind exchange dates and rules (45-day identification deadline and 180-day or tax-return-due-date closing deadline from a sale/transfer date, even without a sale price), the three-property, 200%, and 95% identification rules, or cash boot, mortgage boot, debt replacement, and boot-limited taxable gain. Arithmetic only; not tax advice.",
     input: Exchange1031Input,
     run: exchange1031,
   },
@@ -294,7 +294,7 @@ export const calculators = {
     version: 2,
     title: "Lease critical dates",
     description:
-      "Dated list of a lease's renewal notice, termination notice, and option-window deadlines, from its expiration date and options: each renewal option's notice deadline or notice window and renewal term (successive options count back from the term before), each termination option's last day to give notice, an expansion option deadline, and other deadlines (a stated date, or N days after a date such as a ROFO notice). Calendar months; N months before a date keeps the day of month, clamped to a shorter month's end (a warning gives the month-end reading when it is later). Deadlines on a weekend or US federal holiday (5 U.S.C. §6103, observed days included) are flagged, or rolled to the preceding or following business day when business_day_roll says so. With as_of: days to each event, expired leases and passed deadlines warned, and the next deadline. Steps show each computation.",
+      "Use this when asked when a tenant must send a renewal notice, termination notice, expansion option notice, or ROFO notice from a lease expiration date and notice window (months or days prior), with weekend and US federal holiday flagging or business-day rollover and days remaining from as_of.",
     input: CriticalDatesInput,
     run: criticalDates,
   },
@@ -303,16 +303,16 @@ export const calculators = {
     version: 2,
     title: "Tie out a DCF against another system's annual lines",
     description:
-      "Reconcile FactLot's DCF with another system's export (ARGUS or any other model; parity is not claimed and is untested against real ARGUS output): give the calc_dcf_pro_forma input plus the other system's annual lines {label, values: [year 1, …]}, optionally its value, unlevered IRR and sale price, a tolerance (absolute and relative) and your label mapping. Labels map to FactLot lines by your mapping, else by common CRE line names (Potential Base Rent, Absorption & Turnover Vacancy, Free Rent, Expense Reimbursements, General Vacancy, Credit Loss, Effective Gross Revenue, Operating Expenses, Net Operating Income, Tenant Improvements, Leasing Commissions, Capital Reserves, Cash Flow Before Debt Service); positive deductions are negated (sign_convention). Returns per line and year FactLot's amount, the other amount, the difference and whether it is within tolerance; unmapped labels; and for each differing line a likely_cause from FactLot's documented conventions, worded as a hypothesis to check: differences only in rollover years (fractional downtime and free rent), a rate on a different base (general vacancy), only the exit year, a one-year shift, management fee inside operating expenses, a growth rate, a constant factor or amount, rounding; and for the value FactLot rerun with mid-year or end-of-year discounting, the other exit NOI basis, or no selling costs.",
+      "Use this when tying out or reconciling a DCF pro forma against an ARGUS or spreadsheet export: compares annual cash-flow lines, property value, IRR, and exit price within tolerance and identifies likely convention differences (fractional rollover downtime/free rent, vacancy base, discounting timing, exit NOI basis, or selling costs).",
     input: ReconcileDcfInput,
     run: reconcileDcf,
   },
   reconcile_cam: {
     id: "calc.reconcile_cam",
-    version: 3,
+    version: 4,
     title: "Tie out CAM reconciliations against another system's results",
     description:
-      "Reconcile FactLot's CAM reconciliation for one expense pool with another system's per-tenant results (Yardi or any other; parity is not claimed and is untested against a real export): give the calc_cam_reconciliation_batch input plus, per tenant, what the other system reported (share, gross-up, cap limit and reduction, admin fee, base-year or stop deduction, billed amount, estimates, balance; billed_amount required) and a tolerance. Returns per tenant and line FactLot's amount, the other amount, the difference and whether it is within tolerance, total_billed across matched tenant pairs, tenants missing on either side, and likely causes worded as hypotheses to check: a different pro rata share (and, when every share differs by one factor, the pool's denominator), or a FactLot rerun that matches the other system with lines left to the default controllable: true set uncontrollable, the cap's base year one year off, the other cap method, the other gross-up target or no gross-up, the admin fee before or after and within or outside the cap, or no fee on uncontrollable lines; and differing estimates paid.",
+      "Use this when tying out or reconciling per-tenant CAM charges against Yardi or another property-management export: compares shares, gross-up, caps, admin fees, deductions, billed amounts, and balances within tolerance, and reruns hypotheses (excluded expense lines, pro rata denominator, controllable flags, cap method/base year, gross-up, and admin-fee order) to name likely causes.",
     input: ReconcileCamInput,
     run: reconcileCam,
   },
@@ -321,7 +321,7 @@ export const calculators = {
     version: 2,
     title: "Texas unequal appraisal: median of adjusted comparables",
     description:
-      "Texas & Houston (Harris County HCAD) property tax unequal-appraisal calculation (Tex. Tax Code §41.43(b)(3) and §42.26(a)(3)): computes the subject's value against the median appraised value of 3–200 adjusted comparable properties with $/SF normalization and cited audit steps. Evidence calculation only: not an appraisal or an opinion of value, not legal or tax advice, and not a substitute for the advice of an attorney. Takes 3–200 comparables chosen by the caller, each with its roll value and the caller's adjustments (percent, USD amount, or $/SF, each with a reason); optionally normalizes each comparable to value per SF of improvement or land area times the subject's area; applies percentages summed or compounded, then amounts; and returns every comparable's normalized and adjusted value, the sorted list, the median (for an even count, the mean of the two middle values), and the subject's value minus the median in USD (subject_minus_median) and as a fraction of the median (subject_minus_median_pct: 0.1554 means 15.54%, a decimal like every rate in FactLot, not 0.1554%), with the statutes cited. Warns on mixed value bases, §42.26(d) and the §23.231 limitation, comparables in another county, fewer than 5 comparables, total adjustments over 25%, a comparable identical to the subject, no adjustments at all (the median is then unadjusted), and, with normalize_by none, a comparable whose area differs from the subject's by more than 25%. Each comparable row carries flags (code and sentence, facts about the inputs, never a reason the tool drops anything): value per SF more than twice or less than half the subject's, a land-to-improvement area ratio more than twice or less than half the subject's, an area the subject has but the comparable lacks. Optional label (up to 80 characters) and address (up to 120) on the subject and each comparable are echoed in the result (subject_label, subject_address, comparables[i].label and .address) for reports. registry_tx_equity_candidates returns calc_args, its candidates in this tool's input shape, for the caller to review and edit before calling this tool. It does not choose comparables, invent adjustments, or say whether to protest.",
+      "Use this when a Texas or Houston (HCAD) commercial building appears over-valued or over-assessed by the county appraisal district and you need the Tex. Tax Code §41.43(b)(3) / §42.26(a)(3) unequal-appraisal calculation: normalizes 3–200 comparable parcels (e.g. per improvement or land SF), applies percent/dollar/$/SF adjustments, computes the statutory median adjusted value and reduction (subject_minus_median and subject_minus_median_pct), and flags outlier comps or statutory limits. Evidence arithmetic only; not an appraisal or legal/tax advice.",
     input: TxUnequalAppraisalInput,
     run: txUnequalAppraisal,
   },

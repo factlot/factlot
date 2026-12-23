@@ -1,6 +1,6 @@
 {
   "calculator": "calc.cam_reconciliation_batch",
-  "version": 1,
+  "version": 2,
   "notes": "Expected values computed independently with Python decimal (40 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 4 dp for ratios and terms, 6 dp for shares), in a scratch script outside the repository; FactLot was not run to produce them. Each tenant statement is the single-tenant CAM reconciliation (calc.cam_reconciliation@2 conventions); the second case's statement values are the published single-tenant vector's values. Unrecovered reasons: pool × (1 − Σ share × occupancy), lease exclusions, −gross-up uplift, Σ cap reductions, Σ base-year/stop deductions, −Σ admin fees, −zero floor, and the rounding remainder.",
   "cases": [
     {
@@ -491,6 +491,7 @@
           "No CAM cap supplied; confirm the lease has none."
         ],
         "warnings": [
+          "Entered tenant pro rata shares sum to 50% (50% unallocated); confirm whether the remaining 50% is vacant/landlord-borne space or if one or more tenants were omitted from the batch.",
           "Statements for Capped, Uncapped carry warnings (tenants[i].statement.warnings); relay them with each statement."
         ]
       }

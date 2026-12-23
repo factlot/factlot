@@ -13,6 +13,11 @@ from factlot.rules import (
 
 NO_NOTICE = ("No notice delivery date given: if the notice was delivered after April 15, the deadline is later than "
              "May 15.")
+NO_NOTICE_PASSED = (
+    "No notice delivery date given (May 15 default used): if a §25.19 notice was delivered within 30 days before "
+    "as_of, its 30-day window under Tex. Tax Code §41.44(a)(1) runs later than May 15; if required notice was never "
+    "delivered, Tex. Tax Code §41.44(c) covers a failure-to-give-notice protest filed before taxes become delinquent."
+)
 
 
 class TexasToday(unittest.TestCase):
@@ -47,9 +52,10 @@ class Status(unittest.TestCase):
                                                  "conservative_file_by": "2027-05-14", "basis": "may_15"})
         self.assertEqual(passed["notes"], [TX_PROTEST_DEADLINE_NOT_COVERED, TX_PROTEST_NEXT_SEASON_NOTE])
 
-    def test_april_15_warning_only_before_the_deadline_passes(self):
+    def test_april_15_warning_before_passed_and_41_44_c_after(self):
         self.assertEqual(self.at("2026-04-01")["warnings"], [NO_NOTICE])
-        self.assertEqual(self.at("2026-11-07")["warnings"], [])
+        self.assertEqual(self.at("2026-11-07")["warnings"], [NO_NOTICE_PASSED])
+        self.assertEqual(self.at("2026-12-23")["warnings"], [NO_NOTICE_PASSED])
 
     def test_batch(self):
         r = tx_property_tax_protest_deadline_batch({"as_of": "2026-06-10", "items": [

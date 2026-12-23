@@ -1,6 +1,6 @@
 {
   "calculator": "calc.exchange_1031",
-  "version": 3,
+  "version": 4,
   "cases": [
     {
       "name": "transfer 2026-10-01: identify by 2026-11-15; the 2027-03-15 return due date comes before day 180 (2027-03-30); four candidates fail the three-property and 200% tests; cash boot only",

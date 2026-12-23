@@ -8,6 +8,7 @@ import {
   fmtPct,
   parseInput,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { addMonths, daysBetween } from "./dates.ts";
@@ -299,6 +300,8 @@ export function amortizationSchedule(
     t.warn(
       `start_date falls on day ${input.start_date.slice(8)}: payment dates are clamped to month end in shorter months, which changes the actual-day periods; confirm the note's payment date.`,
     );
+
+  warnHighRate(t, "rate_annual", input.rate_annual, 0.25);
 
   return t.result("calc.amortization_schedule", 2, {
     periods: n,

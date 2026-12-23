@@ -110,9 +110,15 @@ function mapSchema(s: unknown, fn: (node: Json) => Json): unknown {
  * every call, so the exact rule still holds. Integer bounds of ±(2^53 - 1), which say nothing,
  * are left out.
  */
+const PORTABLE_BOUND_NOTE_RE =
+  /(?:\s*Must be (?:greater|less) than -?\d+(?:\.\d+)?\.)+$/;
+
 export function portableInputSchema(schema: unknown): Json {
   return mapSchema(schema, (n) => {
     const out: Json = { ...n };
+    delete out.$schema;
+    delete out.propertyNames;
+    if (out.additionalProperties === false) delete out.additionalProperties;
     const notes: string[] = [];
     const integer = out.type === "integer";
     if (typeof out.exclusiveMinimum === "number") {
@@ -135,11 +141,25 @@ export function portableInputSchema(schema: unknown): Json {
     }
     if (integer && out.maximum === Number.MAX_SAFE_INTEGER) delete out.maximum;
     if (integer && out.minimum === Number.MIN_SAFE_INTEGER) delete out.minimum;
-    if (notes.length) {
-      const d = typeof out.description === "string" ? out.description : "";
-      const missing = notes.filter((s) => !d.includes(s));
-      if (missing.length)
-        out.description = [d, ...missing].filter(Boolean).join(" ");
+    if (typeof out.description === "string" || notes.length) {
+      const rawDesc =
+        typeof out.description === "string" ? out.description : "";
+      const existingBoundMatch = PORTABLE_BOUND_NOTE_RE.exec(rawDesc);
+      const existingNotes = existingBoundMatch
+        ? (existingBoundMatch[0]
+            .trim()
+            .match(/Must be (?:greater|less) than -?\d+(?:\.\d+)?\./g) ?? [])
+        : [];
+      const baseDesc = existingBoundMatch
+        ? rawDesc.slice(0, existingBoundMatch.index).trim()
+        : rawDesc;
+      const compactBase = baseDesc ? shortenDescription(baseDesc, 110) : "";
+      const allNotes = [...existingNotes];
+      for (const s of notes) {
+        if (!allNotes.includes(s)) allNotes.push(s);
+      }
+      const joined = [compactBase, ...allNotes].filter(Boolean).join(" ");
+      if (joined) out.description = joined;
     }
     return out;
   }) as Json;

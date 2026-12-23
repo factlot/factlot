@@ -12,6 +12,7 @@ import {
   powInt,
   remainingBalanceFactor,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
@@ -92,10 +93,14 @@ export const PrepaymentInput = z
                 "Minimum premium as a fraction of the balance, e.g. 0.01 for a 1% floor (default). 0 for no floor.",
               ),
             basis: z
-              .enum(["pv_of_payments", "rate_differential"])
+              .enum([
+                "pv_of_payments",
+                "rate_differential",
+                "fannie_mae_annual",
+              ])
               .default("pv_of_payments")
               .describe(
-                "pv_of_payments (default): premium = PV of the remaining scheduled payments at the discount rate − balance. rate_differential: premium = PV of (note rate − discount rate) ÷ 12 × scheduled balance for each remaining month.",
+                "pv_of_payments (default): premium = PV of the remaining scheduled payments at the discount rate − balance. rate_differential: premium = PV of (note rate − discount rate) ÷ 12 × scheduled balance for each remaining month. fannie_mae_annual: Fannie Mae published Schedule 4 annual yield-maintenance formula, balance × (note rate − discount rate) × (1 − (1 + discount rate)^−(remaining_term_months ÷ 12)) ÷ discount rate.",
               ),
             discount_convention: DiscountConvention,
           })
@@ -304,40 +309,70 @@ export function prepaymentAndDefeasance(
   if (p.type === "yield_maintenance") {
     const d = p.treasury_rate_annual + p.spread_annual;
     const m = monthlyRate(d, p.discount_convention);
-    t.step(
-      "Discount rate",
-      round(m, 10),
-      `(${fmtPct(p.treasury_rate_annual, 4)} Treasury + ${fmtPct(p.spread_annual, 4)} spread) → monthly, ${p.discount_convention} convention`,
-    );
     let computed: number;
-    if (p.basis === "pv_of_payments") {
-      let pv = 0;
-      for (let k = 1; k <= n; k++)
-        pv += (pays[k - 1] as number) * powInt(1 + m, -k);
-      const pvRounded = t.step(
-        "PV of remaining payments",
-        round(pv, 2),
-        `Σ payment_k ÷ (1 + ${fmtNum(m, 8)})^k, k = 1..${n}`,
-        "USD",
+    if (p.basis === "fannie_mae_annual") {
+      t.step(
+        "Annual discount rate",
+        round(d, 8),
+        `${fmtPct(p.treasury_rate_annual, 4)} Treasury + ${fmtPct(p.spread_annual, 4)} spread (Fannie Mae annual discounting)`,
+      );
+      const q = Math.floor(n / 12);
+      const rem = n % 12;
+      const discFactor =
+        d === 0
+          ? 1
+          : powInt(1 + d, -q) *
+            (rem === 0 ? 1 : powInt(nthRoot(1 + d, 12), -rem));
+      const pvFactor = d < 1e-12 ? n / 12 : (1 - discFactor) / d;
+      const pvFactorRounded = t.step(
+        "Present value factor",
+        round(pvFactor, 8),
+        d === 0
+          ? `${n} ÷ 12 (0% discount rate limit)`
+          : `(1 − (1 + ${fmtNum(d, 8)})^−(${n} ÷ 12)) ÷ ${fmtNum(d, 8)}`,
       );
       computed = t.step(
         "Yield maintenance (before floor)",
-        round(pv - B, 2),
-        `${fmtMoney(pvRounded)} − ${fmtMoney(B)} balance`,
+        round(B * (input.note_rate_annual - d) * pvFactor, 2),
+        `${fmtMoney(B)} × (${fmtPct(input.note_rate_annual, 4)} − ${fmtPct(d, 4)}) × ${fmtNum(pvFactorRounded, 8)}`,
         "USD",
       );
-      detail.pv_of_remaining_payments = pvRounded;
+      detail.present_value_factor = pvFactorRounded;
     } else {
-      const diff = (input.note_rate_annual - d) / 12;
-      let pv = 0;
-      for (let k = 1; k <= n; k++)
-        pv += diff * (openings[k - 1] as number) * powInt(1 + m, -k);
-      computed = t.step(
-        "Yield maintenance (before floor)",
-        round(pv, 2),
-        `Σ (${fmtPct(input.note_rate_annual, 4)} − ${fmtPct(d, 4)}) ÷ 12 × balance_(k−1) ÷ (1 + ${fmtNum(m, 8)})^k, k = 1..${n}`,
-        "USD",
+      t.step(
+        "Discount rate",
+        round(m, 10),
+        `(${fmtPct(p.treasury_rate_annual, 4)} Treasury + ${fmtPct(p.spread_annual, 4)} spread) → monthly, ${p.discount_convention} convention`,
       );
+      if (p.basis === "pv_of_payments") {
+        let pv = 0;
+        for (let k = 1; k <= n; k++)
+          pv += (pays[k - 1] as number) * powInt(1 + m, -k);
+        const pvRounded = t.step(
+          "PV of remaining payments",
+          round(pv, 2),
+          `Σ payment_k ÷ (1 + ${fmtNum(m, 8)})^k, k = 1..${n}`,
+          "USD",
+        );
+        computed = t.step(
+          "Yield maintenance (before floor)",
+          round(pv - B, 2),
+          `${fmtMoney(pvRounded)} − ${fmtMoney(B)} balance`,
+          "USD",
+        );
+        detail.pv_of_remaining_payments = pvRounded;
+      } else {
+        const diff = (input.note_rate_annual - d) / 12;
+        let pv = 0;
+        for (let k = 1; k <= n; k++)
+          pv += diff * (openings[k - 1] as number) * powInt(1 + m, -k);
+        computed = t.step(
+          "Yield maintenance (before floor)",
+          round(pv, 2),
+          `Σ (${fmtPct(input.note_rate_annual, 4)} − ${fmtPct(d, 4)}) ÷ 12 × balance_(k−1) ÷ (1 + ${fmtNum(m, 8)})^k, k = 1..${n}`,
+          "USD",
+        );
+      }
     }
     const floor = t.step(
       "Minimum premium",
@@ -353,11 +388,14 @@ export function prepaymentAndDefeasance(
     );
     detail.basis = p.basis;
     detail.discount_rate_annual = round(d, 8);
-    detail.discount_rate_monthly = round(m, 10);
+    detail.discount_rate_monthly =
+      p.basis === "fannie_mae_annual" ? null : round(m, 10);
     detail.computed_premium = computed;
     detail.minimum_premium = floor;
     t.warn(
-      `Yield maintenance computed on the ${p.basis} basis, discounting ${p.discount_convention} at Treasury${p.spread_annual > 0 ? " plus spread" : " flat"}; notes differ on all three, so match them to the loan documents.`,
+      p.basis === "fannie_mae_annual"
+        ? `Yield maintenance computed on the fannie_mae_annual basis (Fannie Mae published annual PV factor on full prepaid balance) at Treasury${p.spread_annual > 0 ? " plus spread" : " flat"}; match the formula to the loan documents.`
+        : `Yield maintenance computed on the ${p.basis} basis, discounting ${p.discount_convention} at Treasury${p.spread_annual > 0 ? " plus spread" : " flat"}; notes differ on all three, so match them to the loan documents.`,
     );
   } else if (p.type === "step_down") {
     const tier = p.schedule.find((s) => p.loan_month <= s.through_month);
@@ -443,8 +481,9 @@ export function prepaymentAndDefeasance(
     round(premium / B, 6),
     `${fmtMoney(premium)} ÷ ${fmtMoney(B)} = ${fmtPct(premium / B, 3)} of balance`,
   );
+  warnHighRate(t, "note_rate_annual", input.note_rate_annual, 0.25);
 
-  return t.result("calc.prepayment_and_defeasance", 3, {
+  return t.result("calc.prepayment_and_defeasance", 4, {
     prepayment_type: p.type,
     monthly_payment: pmt,
     balloon_at_maturity: balloon,

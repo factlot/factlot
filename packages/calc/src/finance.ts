@@ -8,6 +8,7 @@ import {
   parseInput,
   powInt,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
@@ -61,6 +62,7 @@ export function npv(raw: NpvInput): CalcResult<{ npv: number }> {
     t.warn(
       `Unrounded NPV (${fmtNum(rawVal, 8)}) is smaller than half a cent and rounds to $0.00.`,
     );
+  warnHighRate(t, "rate", input.rate, 0.35);
   return t.result("calc.npv", 1, { npv: v });
 }
 

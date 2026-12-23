@@ -32,6 +32,7 @@ from ._core import (
     round_,
     strict,
     string,
+    warn_high_rate,
 )
 from .dates import add_days, add_months, days_between
 
@@ -174,6 +175,7 @@ def amortization_schedule(raw: Any) -> Result:
     if start is not None and int(start[8:]) > 28:
         t.warn(f"start_date falls on day {start[8:]}: payment dates are clamped to month end in shorter months, "
                "which changes the actual-day periods; confirm the note's payment date.")
+    warn_high_rate(t, "rate_annual", rate, 0.25)
 
     return t.result("calc.amortization_schedule", 2, {
         "periods": n,
@@ -687,6 +689,7 @@ def dcf_pro_forma(raw: Any) -> Result:
            "starts (LC on full contractual term base rent after free rent, unreduced by a partial-month start); free "
            "rent abates base rent only; general vacancy and credit loss on gross revenue. ARGUS and other tools differ "
            "in some of these.")
+    warn_high_rate(t, "discount_rate", r, 0.35)
 
     return t.result("calc.dcf_pro_forma", 3, {
         "hold_years": H,
@@ -1024,16 +1027,16 @@ def exchange_1031(raw: Any) -> Result:
     start = iso_date(d, "relinquished_transfer_date")
     due = _opt_date(d, "tax_return_due_date")
     as_of = _opt_date(d, "as_of")
-    if d.get("relinquished") is None:
-        fail("relinquished", "required")
-    rd = obj(d["relinquished"], "relinquished")
-    strict(rd, ("sale_price", "selling_expenses", "debt_relieved", "adjusted_basis"), "relinquished")
-    rel = {
-        "sale_price": number(rd, "sale_price", "relinquished", gt=0),
-        "selling_expenses": number(rd, "selling_expenses", "relinquished", default=0, ge=0),
-        "debt_relieved": number(rd, "debt_relieved", "relinquished", default=0, ge=0),
-        "adjusted_basis": number(rd, "adjusted_basis", "relinquished", optional=True, ge=0),
-    }
+    rel = None
+    if "relinquished" in d:
+        rd = obj(d["relinquished"], "relinquished")
+        strict(rd, ("sale_price", "selling_expenses", "debt_relieved", "adjusted_basis"), "relinquished")
+        rel = {
+            "sale_price": number(rd, "sale_price", "relinquished", gt=0),
+            "selling_expenses": number(rd, "selling_expenses", "relinquished", default=0, ge=0),
+            "debt_relieved": number(rd, "debt_relieved", "relinquished", default=0, ge=0),
+            "adjusted_basis": number(rd, "adjusted_basis", "relinquished", optional=True, ge=0),
+        }
     cash_received = number(d, "cash_received_at_sale", default=0, ge=0)
     rep = None
     if d.get("replacement") is not None:
@@ -1056,6 +1059,13 @@ def exchange_1031(raw: Any) -> Result:
             "received": boolean(x, "received", pp, default=False),
             "received_date": _opt_date(x, "received_date", pp),
         })
+    if rel is None:
+        if rep is not None:
+            fail("relinquished", "required when replacement is given")
+        elif len(props) > 0:
+            fail("relinquished", "required when identified_properties is non-empty (200% test needs sale_price)")
+        elif cash_received > 0:
+            fail("relinquished", "required when cash_received_at_sale is positive")
     if due is not None and due < start:
         fail("tax_return_due_date", "must not be before relinquished_transfer_date")
     for i, p in enumerate(props):
@@ -1080,7 +1090,7 @@ def exchange_1031(raw: Any) -> Result:
         t.step("Days remaining", f"{left(id_deadline)} to identify, {left(ex_deadline)} to close", f"from {as_of}")
 
     identification = None
-    if props:
+    if props and rel is not None:
         # Under Treas. Reg. §1.1031(k)-1(c)(1), replacement property actually received before the end
         # of the 45-day identification period is treated as timely identified without separate notice.
         def received_in_id_period(x: dict) -> bool:
@@ -1154,7 +1164,7 @@ def exchange_1031(raw: Any) -> Result:
                    "the exchange deadline.")
 
     exchange = None
-    if rep is not None:
+    if rep is not None and rel is not None:
         realized = t.step("Amount realized", round_(rel["sale_price"] - rel["selling_expenses"], 2),
                           f"{fmt_money(rel['sale_price'])} sale price − {fmt_money(rel['selling_expenses'])} selling "
                           "expenses", "USD")
@@ -1219,6 +1229,20 @@ def exchange_1031(raw: Any) -> Result:
             t.warn("The debt relieved exceeds the amount realized (negative equity); the excess is mortgage boot unless "
                    "offset.")
 
+    days_to_id = left(id_deadline)
+    days_to_ex = left(ex_deadline)
+    if days_to_id is not None and days_to_ex is not None:
+        if days_to_id < 0 and days_to_ex < 0:
+            t.warn(f"Both statutory deadlines have passed as of {as_of}: the 45-day identification deadline "
+                   f"({id_deadline}, {abs(days_to_id)} day(s) ago) and the exchange completion deadline "
+                   f"({ex_deadline}, {abs(days_to_ex)} day(s) ago) under IRC §1031(a)(3).")
+        elif days_to_id < 0:
+            t.warn(f"The 45-day identification deadline ({id_deadline}) passed {abs(days_to_id)} day(s) before "
+                   f"{as_of} (IRC §1031(a)(3)(A)); only replacement property timely identified on or before "
+                   f"{id_deadline} may still be acquired by {ex_deadline}.")
+        elif days_to_ex < 0:
+            t.warn(f"The exchange completion deadline ({ex_deadline}) passed {abs(days_to_ex)} day(s) before "
+                   f"{as_of} (IRC §1031(a)(3)(B)).")
     if due is None:
         t.warn(f"tax_return_due_date not given: under IRC §1031(a)(3)(B)(ii) the exchange period ends on the due date "
                f"(with extensions) of the return for the year of the transfer if that is before {day180}. Supply it, or "
@@ -1227,7 +1251,7 @@ def exchange_1031(raw: Any) -> Result:
            "(IRC §7508A) are not applied.")
     t.warn(NOT_TAX_ADVICE)
 
-    return t.result("calc.exchange_1031", 3, {
+    return t.result("calc.exchange_1031", 4, {
         "disclaimer": NOT_TAX_ADVICE,
         "deadlines": {
             "transfer_date": start,
@@ -1235,8 +1259,8 @@ def exchange_1031(raw: Any) -> Result:
             "exchange_deadline": ex_deadline,
             "exchange_deadline_basis": "tax_return_due_date" if due_first else "180_days",
             "day_180": day180,
-            "days_to_identification_deadline": left(id_deadline),
-            "days_to_exchange_deadline": left(ex_deadline),
+            "days_to_identification_deadline": days_to_id,
+            "days_to_exchange_deadline": days_to_ex,
         },
         "identification": identification,
         "exchange": exchange,

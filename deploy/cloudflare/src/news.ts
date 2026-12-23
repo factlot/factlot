@@ -12,6 +12,11 @@ export const HOSTING_NOTE = HOSTED_NOTE;
 
 export const WHATS_NEW: { text: string; changelog: string }[] = [
   {
+    text: "Broker-ready AI tool triggers, 28/28 natural-language search, deadlines-only 1031, Fannie Mae annual yield maintenance, Yardi excluded-line CAM tie-out and §41.44(c) protest warnings (release 0.11.0): calc.exchange_1031@4 computes 45- and 180-day deadlines without a sale price and warns on passed deadlines, calc.prepayment_and_defeasance@4 adds fannie_mae_annual yield maintenance, calc.capex_recovery@3 adds first_year_recoverable alongside annual_payment, calc.cam_reconciliation_batch@2 warns on <100% tenant shares, calc.reconcile_cam@4 names excluded expense lines, rules.tx.property_tax_protest_deadline@3 warns on missing notices under §41.44(c), high interest and discount rates warn on decimal-point slips, and apartments/weeks-free route directly to calc_multifamily_rent_roll.",
+    changelog:
+      "Broker-ready AI connector descriptions, natural-language search ranking, 1031 deadlines-only support, CAM tie-out causes and statutory missing-notice warnings",
+  },
+  {
     text: "OAuth 2.1 connector sign-in and account form fix (release 0.10.1): HTML pages send Referrer-Policy: same-origin so Chrome, Safari and Firefox submit same-origin Origin headers on /authorize and /account forms, the sign-in page leads with Continue on the free tier above a dedicated Pro/Team key form, and CSP form-action allows claude.ai/claude.com callback redirect hops.",
     changelog:
       "OAuth 2.1 connector sign-in page (`/authorize`) and `/connect/` setup guide",

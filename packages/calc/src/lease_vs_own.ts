@@ -10,6 +10,7 @@ import {
   powInt,
   remainingBalanceFactor,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { annualConstant } from "./debt.ts";
@@ -607,6 +608,8 @@ export function leaseVsOwn(raw: LeaseVsOwnInput): CalcResult<LeaseVsOwn> {
     t.warn(
       `Net sale proceeds at the horizon are negative (−${fmtMoney(Math.abs(proceeds))}): loan payoff, selling costs, or tax on gain exceed the residual value, requiring cash out of pocket at sale.`,
     );
+  warnHighRate(t, "discount_rate_annual", input.discount_rate_annual, 0.35);
+  if (loan) warnHighRate(t, "own.loan.rate_annual", loan.rate_annual, 0.25);
 
   return t.result("calc.lease_vs_own", 4, {
     horizon_years: H,

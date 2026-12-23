@@ -233,60 +233,296 @@ function tokens(s: string): string[] {
 // Words that say nothing about which document fits ("how do I ... for a lease").
 const STOPWORDS = new Set(
   (
-    "a an and are as at be by can do does for from get how i if in into is it its me my of on or our " +
-    "should that the their this to use using was we what when where which who why will with you your"
+    "a an and are as at be by can could did do does doing for from get got had has have he her here his how " +
+    "i if in into is it its may me might must my no not of on or our shall should so than that the their " +
+    "them then there these they this those to up us use using was we were what when where which who whom " +
+    "why will with would you your"
   ).split(" "),
 );
 
-/** A query term matches a word it equals, or one it begins when the term has 3 or more characters. */
-function matches(term: string, word: string): boolean {
-  return term.length >= 3 ? word.startsWith(term) : word === term;
+// Conversational, numeric, unit, or generic CRE filler tokens that still score if matched,
+// but do not fail coverage when absent from a specific calculator's title or lead.
+const QUERY_FILLER = new Set(
+  (
+    "about above after against all also amount amounts annual annually around assume assuming based " +
+    "before below between big both broker building buildings buyer buyers calculate calculation check " +
+    "client clients commercial compute cost costs county cre current date dates day days deal deals " +
+    "december dollar dollars during each estate estimate estimated every existing fair figure find " +
+    "first full give given good high january february march april june july august september october " +
+    "november jan feb mar apr jun jul aug sep sept oct nov dec help high investment investments investor landlord late " +
+    "least less low make makes many million month monthly months more most much need needs new next " +
+    "number numbers figure figures old one two three four five six seven eight nine ten over owner " +
+    "owners per percent pct please price property properties quarter quarterly rate rates real " +
+    "roughly run say says second seller sellers sf sqft rsf usf show size small some space spaces " +
+    "tell tenant tenants third thousand today total totals under unfair unit units usd work worth " +
+    "year yearly years yr yrs mo mos k m"
+  ).split(" "),
+);
+
+function isNonStatutoryNumber(t: string): boolean {
+  if (t === "1031" || t === "842") return false;
+  return /^\d+(?:[km]|sf|yr|yrs|mo|mos|st|nd|rd|th)?$/.test(t);
 }
 
+function stemWord(w: string): string {
+  if (w.length <= 3) return w;
+  if (w.endsWith("ies") && w.length >= 5) return `${w.slice(0, -3)}y`;
+  if (w.endsWith("ing") && w.length >= 6) return w.slice(0, -3);
+  if (w.endsWith("ed") && w.length >= 5) return w.slice(0, -2);
+  if (w.endsWith("es") && w.length >= 5 && /(?:ch|sh|x|z|ss)es$/.test(w))
+    return w.slice(0, -2);
+  if (w.endsWith("s") && !w.endsWith("ss") && w.length >= 4)
+    return w.slice(0, -1);
+  return w;
+}
+
+/** A query term matches a word directly, by 3+ char prefix, or by shared morphological stem. */
+function matches(term: string, word: string): boolean {
+  if (term === word) return true;
+  if (term.length >= 3 && word.startsWith(term)) return true;
+  const st = stemWord(term);
+  const sw = stemWord(word);
+  if (st.length >= 3 && st === sw) return true;
+  if (
+    st.length >= 4 &&
+    sw.length >= 4 &&
+    Math.abs(sw.length - st.length) <= 2
+  ) {
+    if (sw.startsWith(st) || st.startsWith(sw)) return true;
+  }
+  return false;
+}
+
+/** Plain-English broker intent boosts -> exact tool knowledge doc IDs. */
+const INTENT_BOOSTS: ReadonlyArray<readonly [RegExp, ReadonlyArray<string>]> = [
+  [
+    /\b(?:borrow|borrowing|max(?:imum)? loan|loan siz|how much.*loan|dscr|debt yield|ltv)\b/i,
+    ["tool:calc_debt_sizing"],
+  ],
+  [
+    /\b(?:amortiz|loan payment|mortgage payment|monthly payment.*loan|balloon balance|interest[- ]only.*payment)\b/i,
+    ["tool:calc_amortization_schedule"],
+  ],
+  [
+    /\b(?:prepay|payoff penalty|pay off.*early|early payoff|yield maintenance|defeas|step[- ]down.*loan|cmbs.*payoff|fannie mae.*yield)\b/i,
+    ["tool:calc_prepayment_and_defeasance"],
+  ],
+  [
+    /\b(?:cap rate|direct cap|worth at a|value at a.*cap|noi.*cap|implied cap)\b/i,
+    ["tool:calc_direct_cap"],
+  ],
+  [
+    /\b(?:1031|like[- ]kind|identification deadline|45[- ]day|180[- ]day|mortgage boot|cash boot|qualified intermediary)\b/i,
+    ["tool:calc_exchange_1031"],
+  ],
+  [
+    /\b(?:apartment|multifamily|multi[- ]family|weeks? free|loss to lease|unit mix)\b/i,
+    ["tool:calc_multifamily_rent_roll"],
+  ],
+  [
+    /\b(?:net effective rent|\bner\b|ti allowance.*free rent|free rent.*ti)\b/i,
+    ["tool:calc_net_effective_rent"],
+  ],
+  [
+    /\b(?:compare.*(?:proposal|offer|loi|lease)|(?:two|three|\d+)\s+(?:lease\s+)?(?:proposals?|offers?|lois?)|proposal comparison)\b/i,
+    ["tool:calc_compare_proposals"],
+  ],
+  [
+    /\b(?:rent schedule|base[- ]rent schedule|rent steps|annual escalation.*rent|rent table)\b/i,
+    ["tool:calc_rent_schedule"],
+  ],
+  [
+    /\b(?:(?:buy|buying|own|owning|purchase|purchasing)\s+(?:or|vs\.?|versus)\s+(?:rent|renting|lease|leasing)|(?:rent|renting|lease|leasing)\s+(?:or|vs\.?|versus)\s+(?:buy|buying|own|owning|purchase|purchasing))\b/i,
+    ["tool:calc_lease_vs_own"],
+  ],
+  [
+    /\b(?:(?:stay|staying|renew|renewing)\s+(?:or|vs\.?|versus)\s+(?:move|moving|relocate|relocating|relocation)|(?:move|moving|relocate|relocating|relocation)\s+(?:or|vs\.?|versus)\s+(?:stay|staying|renew|renewing)|renewal\s+vs\.?\s+relocation)\b/i,
+    ["tool:calc_renew_vs_relocate"],
+  ],
+  [
+    /\b(?:renewal notice|termination notice|option notice|option window|notify.*landlord|critical dates?|last day to (?:renew|give notice|terminate))\b/i,
+    ["tool:calc_critical_dates"],
+  ],
+  [
+    /\b(?:yardi|tie[- ]?out.*cam|reconcile.*cam.*(?:system|export|yardi))\b/i,
+    ["tool:calc_reconcile_cam", "tool:calc_reconcile_cam"],
+  ],
+  [
+    /\b(?:argus|tie[- ]?out.*dcf|reconcile.*dcf)\b/i,
+    ["tool:calc_reconcile_dcf", "tool:calc_reconcile_dcf"],
+  ],
+  [
+    /\b(?:batch cam|whole building.*cam|all tenants.*cam|every tenant.*cam|cam.*batch|multi[- ]tenant cam)\b/i,
+    [
+      "tool:calc_cam_reconciliation_batch",
+      "tool:calc_cam_reconciliation_batch",
+    ],
+  ],
+  [
+    /\b(?:cam bill|cam recon|cam cap|controllable.*cap|operating[- ]expense pass|nnn recon|gross[- ]up.*cam|expense stop)\b/i,
+    ["tool:calc_cam_reconciliation"],
+  ],
+  [
+    /\b(?:roof.*pass[- ]?through|hvac.*pass[- ]?through|capital expenditure|capex recovery|capital.*pass[- ]?through|amortize.*(?:roof|hvac|chiller|capital))\b/i,
+    ["tool:calc_capex_recovery"],
+  ],
+  [
+    /\b(?:percentage rent|overage rent|natural breakpoint|retail.*breakpoint|sales.*breakpoint)\b/i,
+    ["tool:calc_percentage_rent"],
+  ],
+  [
+    /\b(?:asc ?842|right[- ]of[- ]use|rou asset|lease liability|lease remeasurement|partial termination|give[- ]?back.*space|gives? back space)\b/i,
+    ["tool:calc_lease_remeasurement_asc842"],
+  ],
+  [
+    /\b(?:walt|weighted average (?:remaining )?lease term)\b/i,
+    ["tool:calc_walt"],
+  ],
+  [/\b(?:npv|net present value)\b/i, ["tool:calc_npv"]],
+  [
+    /\b(?:\birr\b|internal rate of return|return on a deal|annualized return)\b/i,
+    ["tool:calc_irr"],
+  ],
+  [
+    /\b(?:waterfall|lp\/gp|lp and gp|investor and sponsor|sponsor.*split|promote.*hurdle|gp catch[- ]?up|preferred return.*split)\b/i,
+    ["tool:calc_equity_waterfall"],
+  ],
+  [
+    /\b(?:revpar|trevpar|goppar|adr\b|usali|hotel.*(?:occupancy|metrics|rooms)|rooms sold)\b/i,
+    ["tool:calc_hotel_metrics"],
+  ],
+  [
+    /\b(?:\d+[- ]year cash flow|dcf pro forma|property dcf|rent[- ]roll dcf|rollover pro forma|10[- ]year pro forma|5[- ]year pro forma)\b/i,
+    ["tool:calc_dcf_pro_forma"],
+  ],
+  [
+    /\b(?:batch.*protest|portfolio.*protest|client list.*protest|protest.*client list|many notices.*protest|multiple.*protest deadlines|\d+\s+(?:appraisal\s+)?notices)\b/i,
+    [
+      "tool:rules_tx_property_tax_protest_deadline_batch",
+      "tool:rules_tx_property_tax_protest_deadline_batch",
+    ],
+  ],
+  [
+    /\b(?:protest deadline|when.*protest.*tax|last day to protest|may 15.*protest|missed.*protest|never got.*notice.*texas|appraisal notice.*30 days)\b/i,
+    ["tool:rules_tx_property_tax_protest_deadline"],
+  ],
+  [
+    /\b(?:unequal appraisal|over[- ]?valued|over[- ]?assessed|texas.*(?:building|property).*(?:tax|valued|assessed|appraised)|hcad.*(?:protest|comparables|equity|over)|41\.43|42\.26|median.*comparables)\b/i,
+    [
+      "tool:calc_tx_unequal_appraisal",
+      "tool:rules_tx_property_tax_protest_deadline",
+    ],
+  ],
+];
+
 /**
- * Share of a query's meaningful terms a document must contain to be returned. Below it the corpus
+ * Share of a query's topical terms a document must contain to be returned. Below it the corpus
  * has nothing on the subject, and `search` answers with no results rather than the nearest tools.
  */
 export const MIN_TERM_COVERAGE = 0.5;
 
+const CORPUS_INDEX = corpus.map((doc, i) => {
+  const title = tokens(`${doc.title} ${doc.id}`);
+  const [leadText = ""] = doc.text.split("\n\nInputs:\n");
+  const lead = tokens(leadText);
+  const body = tokens(doc.text);
+  return { doc, title, lead, body, i };
+});
+
+function termIdf(term: string): number {
+  let df = 0;
+  for (const d of CORPUS_INDEX) {
+    if (
+      d.title.some((w) => matches(term, w)) ||
+      d.body.some((w) => matches(term, w))
+    ) {
+      df += 1;
+    }
+  }
+  return Math.log(1 + CORPUS_INDEX.length / (1 + df));
+}
+
 /**
- * Rank documents by query-term matches (title weighted 3×). Deterministic; ties keep corpus order.
- * A document is returned only when it contains at least half of the query's terms (stopwords
- * dropped), so a query on a subject FactLot does not cover returns nothing.
+ * Rank documents by IDF-weighted query-term matches and plain-English CRE intent phrases.
+ * Deterministic; ties keep corpus order. Queries on off-topic subjects return nothing.
  */
 export function searchCorpus(query: string, limit = 8): KnowledgeDoc[] {
   const rawWords = tokens(query);
-  const terms = [...new Set(rawWords)].filter((t) => !STOPWORDS.has(t));
-  if (terms.length === 0) return rawWords.length ? [] : corpus.slice(0, limit);
+  const nonStop = [...new Set(rawWords)].filter((t) => !STOPWORDS.has(t));
+  if (nonStop.length === 0)
+    return rawWords.length ? [] : corpus.slice(0, limit);
+
+  const coreTerms = nonStop.filter(
+    (t) => !QUERY_FILLER.has(t) && !isNonStatutoryNumber(t),
+  );
+  const coverageTerms = coreTerms.length > 0 ? coreTerms : nonStop;
+  const minCoverage = coverageTerms.length <= 2 ? MIN_TERM_COVERAGE : 0.34;
+  const idfByTerm = new Map(nonStop.map((t) => [t, termIdf(t)]));
+
+  const boostByDoc = new Map<string, number>();
+  for (const [re, docIds] of INTENT_BOOSTS) {
+    if (re.test(query)) {
+      docIds.forEach((id, idx) => {
+        const add = idx === 0 ? 75 : 30;
+        boostByDoc.set(id, (boostByDoc.get(id) ?? 0) + add);
+      });
+    }
+  }
+
   const normPhrase = rawWords.length >= 2 ? rawWords.join(" ") : "";
-  const scored = corpus.map((doc, i) => {
-    const title = tokens(doc.title + " " + doc.id);
-    const [leadText = ""] = doc.text.split("\n\nInputs:\n");
-    const lead = tokens(leadText);
-    const body = tokens(doc.text);
+  const scored = CORPUS_INDEX.map(({ doc, title, lead, body, i }) => {
     let score = 0;
-    let found = 0;
-    for (const term of terms) {
+    let foundCoverage = 0;
+    let foundAny = 0;
+    const exactToolToken = doc.id.startsWith("tool:calc_")
+      ? doc.id.slice("tool:calc_".length)
+      : "";
+    for (const term of nonStop) {
       const t = title.filter((w) => matches(term, w)).length;
       const l = lead.filter((w) => matches(term, w)).length;
       const b = body.filter((w) => matches(term, w)).length;
       if (t + b > 0) {
-        found += 1;
-        score += 10 + 6 * Math.min(t, 2) + 3 * Math.min(l, 2) + Math.min(b, 3);
+        foundAny += 1;
+        const isCore = coverageTerms.includes(term);
+        if (isCore) foundCoverage += 1;
+        const idf = idfByTerm.get(term) ?? 1;
+        const weight = isCore ? 1 : 0.15;
+        score +=
+          weight *
+          idf *
+          (6 + 6 * Math.min(t, 2) + 3.5 * Math.min(l, 2) + Math.min(b, 3));
+        if (exactToolToken && term === exactToolToken) {
+          score += 45;
+        }
       }
     }
-    if (normPhrase && found > 0) {
+    const intentBoost = boostByDoc.get(doc.id) ?? 0;
+    if (intentBoost > 0) {
+      score += intentBoost;
+    }
+    if (normPhrase && (foundAny > 0 || intentBoost > 0)) {
       const normLead = [...title, ...lead].join(" ");
       if (normLead.includes(normPhrase)) {
-        score += 15;
+        score += 20;
       } else if ([...title, ...body].join(" ").includes(normPhrase)) {
-        score += 8;
+        score += 10;
       }
     }
-    return { doc, score, found, i };
+    if (
+      score > 0 &&
+      (doc.id.startsWith("tool:calc_") || doc.id.startsWith("tool:rules_"))
+    ) {
+      score += 4;
+    }
+    const passesCoverage =
+      intentBoost > 0 ||
+      (foundCoverage >= 1 &&
+        foundCoverage / coverageTerms.length >= minCoverage);
+    return { doc, score, passesCoverage, i };
   });
+
   return scored
-    .filter((s) => s.score > 0 && s.found / terms.length >= MIN_TERM_COVERAGE)
+    .filter((s) => s.score > 0 && s.passesCoverage)
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .slice(0, limit)
     .map((s) => s.doc);

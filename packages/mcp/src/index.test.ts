@@ -404,9 +404,10 @@ test("tool descriptions state what a tool does and never instruct the model", as
   await client.close();
 });
 
-test("everyday-language search queries rank the right calculator #1", async () => {
+test("everyday-language search queries rank the right calculator #1 across all 28 calculators and rules", async () => {
   const client = await connect();
   const expectedTop: ReadonlyArray<readonly [string, string]> = [
+    // Original 11 everyday phrases
     ["borrowing amount", "tool:calc_debt_sizing"],
     ["renewal notice", "tool:calc_critical_dates"],
     ["investor and sponsor split", "tool:calc_equity_waterfall"],
@@ -418,6 +419,108 @@ test("everyday-language search queries rank the right calculator #1", async () =
     ["roof pass-through", "tool:calc_capex_recovery"],
     ["apartment loss to lease", "tool:calc_multifamily_rent_roll"],
     ["10-year cash flow", "tool:calc_dcf_pro_forma"],
+    // All 28 plain-English broker questions (including December 23 Finding B & E cases)
+    [
+      "How much can a buyer borrow on $800k NOI at 6.5%?",
+      "tool:calc_debt_sizing",
+    ],
+    [
+      "What is a building worth at a 6.5% cap rate with $650,000 NOI?",
+      "tool:calc_direct_cap",
+    ],
+    [
+      "When are my 1031 deadlines if I close November 20?",
+      "tool:calc_exchange_1031",
+    ],
+    [
+      "My Texas building is over-valued by the county appraisal district",
+      "tool:calc_tx_unequal_appraisal",
+    ],
+    [
+      "When is the last day to protest my Texas property taxes if I never got a notice?",
+      "tool:rules_tx_property_tax_protest_deadline",
+    ],
+    [
+      "Compute Texas protest deadlines for a client list of 40 appraisal notices",
+      "tool:rules_tx_property_tax_protest_deadline_batch",
+    ],
+    [
+      "Six weeks free on a $1,500 a month apartment lease",
+      "tool:calc_multifamily_rent_roll",
+    ],
+    [
+      "Net effective rent on an office lease with 4 months free and $45/SF TI allowance",
+      "tool:calc_net_effective_rent",
+    ],
+    [
+      "Build a 5-year base rent schedule with 3% annual escalations",
+      "tool:calc_rent_schedule",
+    ],
+    [
+      "Compare three office lease proposals with different TI and free rent",
+      "tool:calc_compare_proposals",
+    ],
+    [
+      "Retail percentage rent over a natural breakpoint on $4.2M sales",
+      "tool:calc_percentage_rent",
+    ],
+    [
+      "Reconcile CAM for every tenant in the whole building in one batch",
+      "tool:calc_cam_reconciliation_batch",
+    ],
+    [
+      "Tie out our CAM reconciliation against a Yardi export",
+      "tool:calc_reconcile_cam",
+    ],
+    [
+      "Tie out a 10-year DCF pro forma against ARGUS annual lines",
+      "tool:calc_reconcile_dcf",
+    ],
+    [
+      "Monthly mortgage payment and balloon balance on a $5M loan",
+      "tool:calc_amortization_schedule",
+    ],
+    [
+      "Fannie Mae yield maintenance prepayment penalty on a $10M loan",
+      "tool:calc_prepayment_and_defeasance",
+    ],
+    [
+      "ASC 842 lease remeasurement when a tenant gives back space",
+      "tool:calc_lease_remeasurement_asc842",
+    ],
+    [
+      "Weighted average remaining lease term (WALT) across 6 tenants",
+      "tool:calc_walt",
+    ],
+    [
+      "Net present value of annual cash flows at an 8% discount rate",
+      "tool:calc_npv",
+    ],
+    ["What is the IRR on a 5-year real estate investment?", "tool:calc_irr"],
+    [
+      "Hotel occupancy, ADR, RevPAR, and GOPPAR from rooms sold",
+      "tool:calc_hotel_metrics",
+    ],
+    [
+      "When must a tenant notify the landlord to exercise a renewal option 9 months prior?",
+      "tool:calc_critical_dates",
+    ],
+    [
+      "LP and GP waterfall distribution with an 8% pref and 20% promote",
+      "tool:calc_equity_waterfall",
+    ],
+    [
+      "Amortize a $120,000 HVAC capital expenditure pass-through over 10 years",
+      "tool:calc_capex_recovery",
+    ],
+    [
+      "Should our company buy or lease our warehouse over 10 years?",
+      "tool:calc_lease_vs_own",
+    ],
+    [
+      "Should the tenant stay and renew or relocate to a new office?",
+      "tool:calc_renew_vs_relocate",
+    ],
   ];
   for (const [query, expectedId] of expectedTop) {
     const s = (await client.callTool({
@@ -433,5 +536,20 @@ test("everyday-language search queries rank the right calculator #1", async () =
       `query "${query}" returned ${results[0]?.id ?? "(empty)"} instead of ${expectedId}`,
     );
   }
+
+  // Verify calculators-only tools/list wire size is compact (< 150 KB, down from ~190 KB)
+  // and commercial NER explicitly routes apartments / weeks free to calc_multifamily_rent_roll
+  const { tools } = await client.listTools();
+  const calcOnly = tools.filter(
+    (t) => t.name.startsWith("calc_") || t.name.startsWith("rules_"),
+  );
+  assert.equal(calcOnly.length, 28);
+  const wireBytes = Buffer.byteLength(JSON.stringify(calcOnly), "utf8");
+  assert.ok(
+    wireBytes < 152_000,
+    `Expected compact 28-calculator tools/list (< 152 KB), got ${wireBytes} bytes`,
+  );
+  const nerTool = tools.find((t) => t.name === "calc_net_effective_rent");
+  assert.match(nerTool?.description ?? "", /calc_multifamily_rent_roll/);
   await client.close();
 });

@@ -10,6 +10,7 @@ import {
   parseInput,
   powInt,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
@@ -512,6 +513,8 @@ export function leaseRemeasurementAsc842(
     t.warn(
       "Period interest accretion exceeds the straight-line lease cost in at least one period (negative ROU amortization), causing the ROU asset carrying amount to rise above its post-remeasurement balance ($0.00 when written down to zero) before amortizing back to $0.00 under literal ASC 842-20-25-6 and 842-20-35-3; confirm with an accountant whether your policy prevents a written-down ROU asset from re-growing.",
     );
+
+  warnHighRate(t, "discount_rate_annual", input.discount_rate_annual, 0.35);
 
   return t.result("calc.lease_remeasurement_asc842", 4, {
     classification: input.classification,

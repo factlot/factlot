@@ -2,7 +2,7 @@
   "openapi": "3.0.0",
   "info": {
     "title": "FactLot",
-    "version": "0.10.1",
+    "version": "0.11.0",
     "description": "An open fact layer for commercial real estate AI agents: deterministic CRE calculators with audit trails, canonical FactLot IDs, and cited-fact validation. Call these operations instead of doing lease, CAM, rent, loan, or return math yourself. On the hosted API the registry operations answer for the places listed, with sources and rights, at https://factlot.com/coverage.json. This document is the Amazon Bedrock Agents profile: 8 of the 52 operations (Bedrock allows 11 APIs per agent unless the quota is raised), with the allowed values of each field given in its description because Bedrock does not support enum; the server still validates every request. /openapi-3.0.json?profile=bedrock&operations=all is the complete document in this form."
   },
   "servers": [
@@ -15,7 +15,7 @@
       "post": {
         "operationId": "calc_net_effective_rent",
         "summary": "Net effective rent (NER)",
-        "description": "Compute effective rent, straight-line net effective rent, and discounted net effective rent ($/SF/yr) after free rent, TI allowance, leasing commissions, and other landlord concessions. Rent is monthly in advance from the commencement day (no calendar proration), discounted at annual rate ÷ 12. schedule.unit (kw, mw, unit, acre, key, room, space) reports $/kW/yr, $/acre/yr and so on instead of $/SF/yr. Deterministic: the same inputs always give the same result, with formula ID calc.net_effective_rent@1, every step, and any warnings.",
+        "description": "Use this when computing commercial lease net effective rent (NER, straight-line and discounted $/SF/yr) after free-rent months, TI allowance, leasing commissions, and landlord concessions. Rent is monthly in advance at annual rate ÷ 12; schedule.unit supports kw, mw, acre, key, room, or space. For apartment or residential leases and weeks-free concessions, use calc_multifamily_rent_roll (single-lease or rent-roll mode) instead. Deterministic: the same inputs always give the same result, with formula ID calc.net_effective_rent@1, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -146,7 +146,7 @@
                         "type": "boolean"
                       },
                       "unit": {
-                        "description": "What area_sf and the per-SF fields measure: sf (default, square feet), kw or mw (data-center critical load), unit (apartment or other unit), acre (ground or yard lease), key or room (hotel), or space (parking). Every number is computed exactly as for square feet; the unit changes labels, steps, and warnings and adds unit and rate_unit to the result. Fields keep their _sf and _psf names: with unit kw, area_sf holds kW and starting_rent_psf_annual holds $/kW/yr. Omit for square feet. One of: sf, kw, mw, unit, acre, key, room, space.",
+                        "description": "Optional unit for area_sf and *_psf rates: sf (default), kw or mw (data center), unit (residential), acre (ground/yard), key or room (hotel), or space (parking). Relabels units without changing math. One of: sf, kw, mw, unit, acre, key, room, space.",
                         "type": "string"
                       }
                     },
@@ -245,7 +245,7 @@
       "post": {
         "operationId": "calc_cam_reconciliation",
         "summary": "CAM / operating expense reconciliation",
-        "description": "Reconcile a tenant's annual CAM bill and operating-expense pass-through charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it, with per-line exclusions), base year or expense stop, partial-year occupancy (move-in/move-out prorates share, cap, and base by days), and estimates paid. Returns balance due and a full trace with order-of-operations and lease-exclusion warnings. Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation@2, every step, and any warnings.",
+        "description": "Use this when calculating a tenant's annual CAM bill, NNN operating-expense pass-through, or year-end reconciliation statement: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), admin fee order, base year or expense stop, partial-year proration, and balance due vs. estimates paid. Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation@2, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -540,7 +540,7 @@
       "post": {
         "operationId": "calc_debt_sizing",
         "summary": "Loan sizing (LTV / DSCR / debt yield)",
-        "description": "Size the maximum loan and borrowing amount under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance. Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
+        "description": "Use this when asked how much a buyer or borrower can borrow, maximum commercial loan size, mortgage proceeds, or refinance shortfall from NOI, property value, interest rate, amortization, max LTV, min DSCR, or min debt yield (with optional NOI/rate/value stress table). Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -720,7 +720,7 @@
       "post": {
         "operationId": "calc_irr",
         "summary": "Internal rate of return",
-        "description": "Periodic and annualized IRR (return on a deal or project cash-flow series), as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period. Deterministic: the same inputs always give the same result, with formula ID calc.irr@4, every step, and any warnings.",
+        "description": "Use this when finding the IRR, internal rate of return, or annualized return on a deal or periodic cash-flow series (annual, quarterly, or monthly). Solves deterministically across -99.99% to 1000% per period, detecting multiple roots on non-conventional cash flows and returning the root nearest 0%. Deterministic: the same inputs always give the same result, with formula ID calc.irr@4, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -806,7 +806,7 @@
       "post": {
         "operationId": "calc_dcf_pro_forma",
         "summary": "Property DCF from a rent roll",
-        "description": "Property-level discounted cash flow (5-year or 10-year cash flow pro forma) from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple (sum of post-purchase hold-year cash flows and net sale proceeds ÷ purchase price, netting any negative hold years), with every lease event and convention stated. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@3, every step, and any warnings.",
+        "description": "Use this when running a 5-year or 10-year property DCF pro forma or multi-year cash-flow valuation from a rent roll: models lease escalations, expense recoveries (NNN, gross, base year), probability-weighted rollover leasing (renewal vs. new rent, free rent, TI, LC, fractional downtime), vacancy/credit loss, opex, capex reserves, exit cap sale, PV, and unlevered IRR/equity multiple. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@3, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1237,7 +1237,7 @@
       "post": {
         "operationId": "calc_tx_unequal_appraisal",
         "summary": "Texas unequal appraisal: median of adjusted comparables",
-        "description": "Texas & Houston (Harris County HCAD) property tax unequal-appraisal calculation (Tex. Tax Code §41.43(b)(3) and §42.26(a)(3)): computes the subject's value against the median appraised value of 3–200 adjusted comparable properties with $/SF normalization and cited audit steps. Evidence calculation only: not an appraisal or an opinion of value, not legal or tax advice, and not a substitute for the advice of an attorney. Takes 3–200 comparables chosen by the caller, each with its roll value and the caller's adjustments (percent, USD amount, or $/SF, each with a reason); optionally normalizes each comparable to value per SF of improvement or land area times the subject's area; applies percentages summed or compounded, then amounts; and returns every comparable's normalized and adjusted value, the sorted list, the median (for an even count, the mean of the two middle values), and the subject's value minus the median in USD (subject_minus_median) and as a fraction of the median (subject_minus_median_pct: 0.1554 means 15.54%, a decimal like every rate in FactLot, not 0.1554%), with the statutes cited. Warns on mixed value bases, §42.26(d) and the §23.231 limitation, comparables in another county, fewer than 5 comparables, total adjustments over 25%, a comparable identical to the subject, no adjustments at all (the median is then unadjusted), and, with normalize_by none, a comparable whose area differs from the subject's by more than 25%. Each comparable row carries flags (code and sentence, facts about the inputs, never a reason the tool drops anything): value per SF more than twice or less than half the subject's, a land-to-improvement area ratio more than twice or less than half the subject's, an area the subject has but the comparable lacks. Optional label (up to 80 characters) and address (up to 120) on the subject and each comparable are echoed in the result (subject_label, subject_address, comparables[i].label and .address) for reports. registry_tx_equity_candidates returns calc_args, its candidates in this tool's input shape, for the caller to review and edit before calling this tool. It does not choose comparables, invent adjustments, or say whether to protest. Deterministic: the same inputs always give the same result, with formula ID calc.tx_unequal_appraisal@2, every step, and any warnings.",
+        "description": "Use this when a Texas or Houston (HCAD) commercial building appears over-valued or over-assessed by the county appraisal district and you need the Tex. Tax Code §41.43(b)(3) / §42.26(a)(3) unequal-appraisal calculation: normalizes 3–200 comparable parcels (e.g. per improvement or land SF), applies percent/dollar/$/SF adjustments, computes the statutory median adjusted value and reduction (subject_minus_median and subject_minus_median_pct), and flags outlier comps or statutory limits. Evidence arithmetic only; not an appraisal or legal/tax advice. Deterministic: the same inputs always give the same result, with formula ID calc.tx_unequal_appraisal@2, every step, and any warnings.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,
@@ -1502,7 +1502,7 @@
       "post": {
         "operationId": "rules_tx_property_tax_protest_deadline",
         "summary": "Texas property tax protest deadline",
-        "description": "Deadline to file a Texas property tax protest with the appraisal review board: the later of May 15 or 30 days after the notice of appraised value was delivered, rolled past weekends and Texas legal holidays, plus a conservative file-by date (the last business day on or before the unadjusted deadline). status says where as_of (default: today in US Central time; echoed in as_of) falls: not_yet_open before January 1 of the tax year, open from then through the deadline, passed after it; days_remaining counts the days to the deadline (null once passed), and once passed next_season gives the same rule for the next tax year (May 15 basis). notes says what the rule does not cover (late protests, other §41.44 deadlines, §25.25 corrections) and which sections to read. Returns the statute citations, the rule's verification status and a disclaimer. Information about a statutory deadline: not legal or tax advice and not a substitute for the advice of an attorney. Verification status: verified. The answer carries rule rules.tx.property_tax_protest_deadline@2 and the statutes it rests on.",
+        "description": "Use this when asked for the deadline to file a Texas or HCAD property tax protest with the appraisal review board, whether the May 15 protest window is still open, or what applies when an owner received a late §25.19 notice or never received an appraisal notice (Tex. Tax Code §41.44(a)(1), §41.44(c), and §1.06 weekend/Texas-holiday rollover). Returns deadline, conservative_file_by, status (not_yet_open, open, passed) as of as_of (default: today in US Central time), days_remaining, next_season, statute citations, and warnings. Statutory deadline information only; not legal or tax advice. Verification status: verified. The answer carries rule rules.tx.property_tax_protest_deadline@3 and the statutes it rests on.",
         "x-openai-isConsequential": false,
         "requestBody": {
           "required": true,

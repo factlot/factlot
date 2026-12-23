@@ -13,6 +13,26 @@ step (`node scripts/release/changelog.mjs release <version>`) moves it under the
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
+### Added
+
+- `calc_prepayment_and_defeasance` (`calc.prepayment_and_defeasance@4`, was `@3`): adds `basis: "fannie_mae_annual"` implementing Fannie Mae's published Multifamily Schedule 4 annual yield-maintenance formula (`balance × (note_rate_annual − discount_rate_annual) × (1 − (1 + discount_rate_annual)^−(remaining_term_months ÷ 12)) ÷ discount_rate_annual`, floored at `minimum_pct × balance`) and exposes `detail.present_value_factor`.
+- `calc_capex_recovery` (`calc.capex_recovery@3`, was `@2`): adds `annual_payment_basis` (`"level_annual_payment"` or `"annual_principal_before_interest"`), `first_year_amortization` and `first_year_recoverable` alongside `annual_payment` so straight-line principal (`$12,000`) and first-year billable principal-plus-interest (`$21,600`) appear together at the top level.
+
+### Changed
+
+- Broker-ready AI connector descriptions, natural-language search ranking, 1031 deadlines-only support, CAM tie-out causes and statutory missing-notice warnings (`calc.exchange_1031@4`, `calc.prepayment_and_defeasance@4`, `calc.capex_recovery@3`, `calc.cam_reconciliation_batch@2`, `calc.reconcile_cam@4`, `rules.tx.property_tax_protest_deadline@3`, `rules.tx.property_tax_protest_deadline_batch@2`):
+  - `calc_exchange_1031` (`calc.exchange_1031@4`, was `@3`): makes `relinquished` optional when checking only the 45-day identification and 180-day (or tax-return due date) closing deadlines without a sale price (still requiring `relinquished` when `replacement`, `identified_properties` or positive `cash_received_at_sale` is supplied), and warns when `as_of` is past the identification and/or exchange completion deadline.
+  - `calc_reconcile_cam` (`calc.reconcile_cam@4`, was `@3`): tests single-line and two-line `excluded_expense_category` and `included_expense_category` reruns so tie-outs against Yardi or other exports name the exact excluded expense line and dollar amount explaining a tenant's difference.
+  - `calc_cam_reconciliation_batch` (`calc.cam_reconciliation_batch@2`, was `@1`): warns when entered tenant `pro_rata_share` values sum to less than `100%` (`total_pro_rata_share < 1`), flagging unallocated or omitted building share.
+  - `rules_tx_property_tax_protest_deadline` (`rules.tx.property_tax_protest_deadline@3`, was `@2`) and `rules_tx_property_tax_protest_deadline_batch` (`@2`, was `@1`): when `status` is `"passed"` and `notice_delivered_date` is omitted, warn noting the May 15 default and citing Tex. Tax Code §41.44(a)(1) (30-day window after notice delivery) and §41.44(c) (protest for failure to provide or deliver required notice before taxes become delinquent).
+
+### Fixed
+
+- High-rate decimal-slip warnings: warn across loan and interest-rate calculators (`calc_debt_sizing`, `calc_amortization_schedule`, `calc_prepayment_and_defeasance`, `calc_capex_recovery`, `calc_lease_vs_own`) when an annual interest rate exceeds `25%` (`0.25`, e.g. `0.65` entered for `6.5% = 0.065`) and across discounting calculators (`calc_npv`, `calc_dcf_pro_forma`, `calc_net_effective_rent`, `calc_compare_proposals`, `calc_lease_vs_own`, `calc_renew_vs_relocate`, `calc_lease_remeasurement_asc842`) when a discount rate exceeds `35%` (`0.35`, including `1.0` = `100%`).
+- MCP tool selection, apartment free-rent routing, natural-language `search` and `tools/list` payload size: server instructions and all 28 `calc_*` and `rules_*` descriptions lead with plain-English broker triggers, explicitly route apartment leases and `weeks_free` concessions from `calc_net_effective_rent` and `calc_rent_schedule` to `calc_multifamily_rent_roll`, rank all 28 tools `#1` on everyday broker questions via IDF weighting, morphological stemming and broker-intent phrase matching, and compact `portableInputSchema` metadata and nested descriptions by ~42 KB.
+
 ## [0.10.1] - 2026-12-22
 
 ### Changed
@@ -1044,7 +1064,8 @@ From the security review of 2026-11-03:
   ended (dissolved, revoked, merged, withdrawn), the one still in existence is linked at
   confidence 0.85 (`linked_by_standing`); an unknown status anywhere leaves the name ambiguous.
 
-[Unreleased]: https://github.com/factlot/factlot/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/factlot/factlot/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/factlot/factlot/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/factlot/factlot/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/factlot/factlot/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/factlot/factlot/compare/v0.8.0...v0.9.0

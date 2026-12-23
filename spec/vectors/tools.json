@@ -230,7 +230,7 @@
       },
       "expect": {
         "value.deadline": "2026-06-01",
-        "provenance.formula": "rules.tx.property_tax_protest_deadline@2"
+        "provenance.formula": "rules.tx.property_tax_protest_deadline@3"
       }
     },
     {
@@ -257,13 +257,13 @@
         ]
       },
       "expect": {
-        "provenance.formula": "rules.tx.property_tax_protest_deadline_batch@1",
+        "provenance.formula": "rules.tx.property_tax_protest_deadline_batch@2",
         "value.results.0.id": "client-7",
         "value.results.0.deadline": "2026-06-01",
         "value.results.1.deadline": "2027-05-17",
         "value.summary.answered": 2,
         "value.rule.id": "rules.tx.property_tax_protest_deadline",
-        "value.rule.version": 2
+        "value.rule.version": 3
       }
     },
     {

@@ -90,7 +90,7 @@ def _add(iso: str, days: int) -> str:
 
 TX_PROTEST_DEADLINE: dict[str, Any] = {
     "id": "rules.tx.property_tax_protest_deadline",
-    "version": 2,
+    "version": 3,
     "jurisdiction": "us-tx",
     "title": "Texas property tax protest deadline",
     "citations": [
@@ -211,6 +211,8 @@ def tx_property_tax_protest_deadline(raw: Any) -> dict[str, Any]:
         t.step("Next season deadline", next_deadline, f"tax year {year + 1}, May 15 basis (no notice date)")
     if not notice and status != "passed":
         t.warn("No notice delivery date given: if the notice was delivered after April 15, the deadline is later than May 15.")
+    elif not notice and status == "passed":
+        t.warn("No notice delivery date given (May 15 default used): if a §25.19 notice was delivered within 30 days before as_of, its 30-day window under Tex. Tax Code §41.44(a)(1) runs later than May 15; if required notice was never delivered, Tex. Tax Code §41.44(c) covers a failure-to-give-notice protest filed before taxes become delinquent.")
     if skipped:
         t.warn(f"{safe} is the last business day on or before the unadjusted date {unadjusted}; "
                f"the statutory deadline is {deadline} under §1.06.")
@@ -232,11 +234,11 @@ def tx_property_tax_protest_deadline(raw: Any) -> dict[str, Any]:
 
 # --- Texas: protest deadlines for many notices at once ---------------------------------------
 
-#: The batch's own formula identity; every item is answered under TX_PROTEST_DEADLINE (@2).
+#: The batch's own formula identity; every item is answered under TX_PROTEST_DEADLINE (@3).
 TX_PROTEST_DEADLINE_BATCH: dict[str, Any] = {
     **copy.deepcopy(TX_PROTEST_DEADLINE),
     "id": "rules.tx.property_tax_protest_deadline_batch",
-    "version": 1,
+    "version": 2,
     "title": "Texas property tax protest deadlines (batch)",
 }
 TX_PROTEST_DEADLINE_BATCH_MAX_ITEMS = 200

@@ -1,6 +1,6 @@
 {
   "calculator": "calc.capex_recovery",
-  "version": 2,
+  "version": 3,
   "notes": "Expected values computed independently with Python decimal (60 significant digits, inputs read as decimal literals, half-up rounding at the same points the formula rounds: cents for money, 6 dp for shares), in a scratch script outside the repository; FactLot was not run to produce them. Under straight_line, equal annual principal plus interest on the opening balance is rounded each year with final-year principal set to the remaining balance. Under level_payment (r > 0), closing balance at year k is the exact remaining-balance factor cost * ((1+r)^n - (1+r)^k) / ((1+r)^n - 1) rounded to cents, and year k amortization is round(k * raw_payment, 2) - round((k - 1) * raw_payment, 2) so payments never drift into a final-year balloon.",
   "cases": [
     {

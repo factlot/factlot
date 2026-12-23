@@ -12,6 +12,7 @@ import {
   parseInput,
   powInt,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { addDays, leasePeriodEnd } from "./dates.ts";
@@ -476,6 +477,7 @@ export function netEffectiveRent(
   warnMidMonth(s.commencement_date, t);
   const unitNote = unitWarning(s.unit);
   if (unitNote) t.warn(unitNote);
+  warnHighRate(t, "discount_rate_annual", input.discount_rate_annual, 0.35);
 
   const value: NetEffectiveRent = {
     effective_rent_psf: effective,

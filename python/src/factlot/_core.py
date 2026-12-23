@@ -227,6 +227,15 @@ class Trace:
         }
 
 
+def warn_high_rate(t: Trace, field: str, rate: float, threshold: float) -> None:
+    """Warn when an interest or discount rate exceeds ``threshold`` (identical to @factlot/calc ``warnHighRate``)."""
+    if rate > threshold:
+        t.warn(
+            f"{field} is {fmt_pct(rate)} ({fmt_num(rate)}), above {fmt_pct(threshold)}; "
+            f"confirm this is intended and not a decimal-point slip (such as {fmt_pct(rate / 10)} = {fmt_num(rate / 10)})."
+        )
+
+
 # --- validation -------------------------------------------------------------------------
 
 _DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")

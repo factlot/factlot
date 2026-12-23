@@ -274,3 +274,17 @@ export function fmtPct(x: number, dp = 2): string {
 export function fmtNum(x: number, dp = 6): string {
   return String(round(x, dp));
 }
+
+/** Warn when an interest or discount rate exceeds `threshold` (e.g. 0.65 entered for 6.5% = 0.065). */
+export function warnHighRate(
+  t: Trace,
+  field: string,
+  rate: number,
+  threshold: number,
+): void {
+  if (rate > threshold) {
+    t.warn(
+      `${field} is ${fmtPct(rate)} (${fmtNum(rate)}), above ${fmtPct(threshold)}; confirm this is intended and not a decimal-point slip (such as ${fmtPct(rate / 10)} = ${fmtNum(rate / 10)}).`,
+    );
+  }
+}

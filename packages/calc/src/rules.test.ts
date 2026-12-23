@@ -12,6 +12,8 @@ import {
 
 const NO_NOTICE =
   "No notice delivery date given: if the notice was delivered after April 15, the deadline is later than May 15.";
+const NO_NOTICE_PASSED =
+  "No notice delivery date given (May 15 default used): if a §25.19 notice was delivered within 30 days before as_of, its 30-day window under Tex. Tax Code §41.44(a)(1) runs later than May 15; if required notice was never delivered, Tex. Tax Code §41.44(c) covers a failure-to-give-notice protest filed before taxes become delinquent.";
 
 test("texasToday: US Central time, daylight saving from the second Sunday of March to the first Sunday of November", () => {
   // Standard time (UTC−6): 05:59 UTC is still the previous day, 06:00 UTC is the new day.
@@ -69,12 +71,17 @@ test("each status, and the deadline dates do not depend on as_of", () => {
   assert.deepEqual(at("2026-05-15").notes, [TX_PROTEST_DEADLINE_NOT_COVERED]);
 });
 
-test("the April 15 warning appears only while the deadline is open or not yet open", () => {
+test("missing notice date warns with the April 15 rule when open and with §41.44(c) when passed", () => {
   const w = (as_of: string) =>
     txProtestDeadline({ tax_year: 2026, as_of }).warnings;
   assert.deepEqual(w("2025-11-07"), [NO_NOTICE]);
   assert.deepEqual(w("2026-04-01"), [NO_NOTICE]);
-  assert.deepEqual(w("2026-11-07"), []);
+  assert.deepEqual(w("2026-11-07"), [NO_NOTICE_PASSED]);
+  assert.deepEqual(w("2026-12-23"), [NO_NOTICE_PASSED]);
+  assert.doesNotMatch(
+    NO_NOTICE_PASSED,
+    /\b(you|should|can still|recommend)\b/i,
+  );
 });
 
 test("notes are plain facts: no advice wording", () => {

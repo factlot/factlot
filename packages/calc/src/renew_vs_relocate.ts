@@ -9,6 +9,7 @@ import {
   parseInput,
   powInt,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { RentScheduleInput, buildMonths } from "./rent.ts";
@@ -378,6 +379,7 @@ export function renewVsRelocate(
     t.warn(
       "Renewing costs more than relocating even at a $0/SF starting rent (its one-time costs alone exceed the relocation's NPV); the negative break-even renewal rent is not achievable.",
     );
+  warnHighRate(t, "discount_rate_annual", input.discount_rate_annual, 0.35);
 
   return t.result("calc.renew_vs_relocate", 3, {
     horizon_months: H,

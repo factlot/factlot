@@ -45,7 +45,10 @@ export const Exchange1031Input = z
           "Taxpayer's adjusted basis in the relinquished property, USD. Optional; adds the realized gain and the boot-limited gain.",
         ),
       })
-      .describe("The property given up."),
+      .optional()
+      .describe(
+        "The property given up. Optional when checking only the 45-day and 180-day deadlines; required when replacement, identified_properties, or cash_received_at_sale > 0 is given.",
+      ),
     cash_received_at_sale: NonNegMoney.default(0).describe(
       "Cash the taxpayer took from the sale proceeds instead of leaving them with the qualified intermediary, USD.",
     ),
@@ -100,6 +103,27 @@ export const Exchange1031Input = z
   })
   .superRefine((v, ctx) => {
     const start = v.relinquished_transfer_date;
+    if (v.relinquished === undefined) {
+      if (v.replacement !== undefined)
+        ctx.addIssue({
+          code: "custom",
+          path: ["relinquished"],
+          message: "required when replacement is given",
+        });
+      else if (v.identified_properties.length > 0)
+        ctx.addIssue({
+          code: "custom",
+          path: ["relinquished"],
+          message:
+            "required when identified_properties is non-empty (200% test needs sale_price)",
+        });
+      else if (v.cash_received_at_sale > 0)
+        ctx.addIssue({
+          code: "custom",
+          path: ["relinquished"],
+          message: "required when cash_received_at_sale is positive",
+        });
+    }
     if (v.tax_return_due_date !== undefined && v.tax_return_due_date < start)
       ctx.addIssue({
         code: "custom",
@@ -210,7 +234,7 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
   const rel = input.relinquished;
   let identification: Exchange1031["identification"] = null;
   const props = input.identified_properties;
-  if (props.length > 0) {
+  if (props.length > 0 && rel !== undefined) {
     // Under Treas. Reg. §1.1031(k)-1(c)(1), replacement property actually received before the end
     // of the 45-day identification period is treated as timely identified without separate notice.
     // Any other identification delivered after the 45-day deadline is not an identification
@@ -309,7 +333,7 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
 
   let exchange: Exchange1031["exchange"] = null;
   const rep = input.replacement;
-  if (rep !== undefined) {
+  if (rep !== undefined && rel !== undefined) {
     const realized = t.step(
       "Amount realized",
       round(rel.sale_price - rel.selling_expenses, 2),
@@ -427,6 +451,22 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
       );
   }
 
+  const daysToId = left(idDeadline);
+  const daysToEx = left(exDeadline);
+  if (daysToId !== null && daysToEx !== null) {
+    if (daysToId < 0 && daysToEx < 0)
+      t.warn(
+        `Both statutory deadlines have passed as of ${asOf}: the 45-day identification deadline (${idDeadline}, ${Math.abs(daysToId)} day(s) ago) and the exchange completion deadline (${exDeadline}, ${Math.abs(daysToEx)} day(s) ago) under IRC §1031(a)(3).`,
+      );
+    else if (daysToId < 0)
+      t.warn(
+        `The 45-day identification deadline (${idDeadline}) passed ${Math.abs(daysToId)} day(s) before ${asOf} (IRC §1031(a)(3)(A)); only replacement property timely identified on or before ${idDeadline} may still be acquired by ${exDeadline}.`,
+      );
+    else if (daysToEx < 0)
+      t.warn(
+        `The exchange completion deadline (${exDeadline}) passed ${Math.abs(daysToEx)} day(s) before ${asOf} (IRC §1031(a)(3)(B)).`,
+      );
+  }
   if (due === undefined)
     t.warn(
       `tax_return_due_date not given: under IRC §1031(a)(3)(B)(ii) the exchange period ends on the due date (with extensions) of the return for the year of the transfer if that is before ${day180}. Supply it, or confirm an extension is filed.`,
@@ -436,7 +476,7 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
   );
   t.warn(NOT_TAX_ADVICE);
 
-  return t.result("calc.exchange_1031", 3, {
+  return t.result("calc.exchange_1031", 4, {
     disclaimer: NOT_TAX_ADVICE,
     deadlines: {
       transfer_date: start,
@@ -444,8 +484,8 @@ export function exchange1031(raw: Exchange1031Input): CalcResult<Exchange1031> {
       exchange_deadline: exDeadline,
       exchange_deadline_basis: dueFirst ? "tax_return_due_date" : "180_days",
       day_180: day180,
-      days_to_identification_deadline: left(idDeadline),
-      days_to_exchange_deadline: left(exDeadline),
+      days_to_identification_deadline: daysToId,
+      days_to_exchange_deadline: daysToEx,
     },
     identification,
     exchange,

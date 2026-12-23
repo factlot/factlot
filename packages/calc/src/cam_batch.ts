@@ -356,9 +356,17 @@ export function camReconciliationBatch(
   for (const [reason, amount, why] of parts)
     t.step(`Unrecovered: ${reason}`, amount, why, "USD");
 
+  const totalShare = round(
+    sumOf(input.tenants.map((x) => x.pro_rata_share)),
+    6,
+  );
   if (occupied > 1 + 1e-9)
     t.warn(
       `Pro rata shares weighted by occupancy sum to ${occ}, more than 1: shares overlap or use different denominators, so tenants are billed for more than the whole pool.`,
+    );
+  else if (totalShare < 1 - 1e-6)
+    t.warn(
+      `Entered tenant pro rata shares sum to ${fmtPct(totalShare)} (${fmtPct(round(1 - totalShare, 6))} unallocated); confirm whether the remaining ${fmtPct(round(1 - totalShare, 6))} is vacant/landlord-borne space or if one or more tenants were omitted from the batch.`,
     );
   if (input.gross_up && occupied > input.gross_up.actual_occupancy + 1e-9)
     t.warn(
@@ -386,7 +394,7 @@ export function camReconciliationBatch(
       `Statements for ${withWarnings.slice(0, 10).join(", ")}${withWarnings.length > 10 ? ` and ${withWarnings.length - 10} more` : ""} carry warnings (tenants[i].statement.warnings); relay them with each statement.`,
     );
 
-  return t.result("calc.cam_reconciliation_batch", 1, {
+  return t.result("calc.cam_reconciliation_batch", 2, {
     year: input.year,
     building: {
       total_expenses: total,
@@ -394,10 +402,7 @@ export function camReconciliationBatch(
       recoverable_expenses: pool,
       grossed_up_expenses: grossed,
       tenant_count: statements.length,
-      total_pro_rata_share: round(
-        sumOf(input.tenants.map((x) => x.pro_rata_share)),
-        6,
-      ),
+      total_pro_rata_share: totalShare,
       occupied_share: occ,
       total_tenant_charges: charges,
       total_estimates_paid: estimates,

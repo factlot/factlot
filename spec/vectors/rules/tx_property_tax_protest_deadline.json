@@ -1,7 +1,7 @@
 {
   "calculator": "rules.tx.property_tax_protest_deadline",
   "rule": "tx_property_tax_protest_deadline",
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "notice early in the year: May 15 governs",
@@ -83,12 +83,12 @@
         "value.rule.citations.0.law": "Tex. Tax Code §41.44(a)(1)",
         "value.disclaimer": "Information about a statutory deadline computed from the statute text as checked on 2026-11-02: not legal or tax advice and not a substitute for the advice of an attorney. Confirm the date on the notice you received and with the appraisal district.",
         "formula.id": "rules.tx.property_tax_protest_deadline",
-        "formula.version": 2,
+        "formula.version": 3,
         "value.notes.0": "The rule does not cover late protests, the other protest deadlines of §41.44(a)(2)-(5), or motions to correct the appraisal roll; see Tax Code §41.44(b)-(c-3) and §25.25."
       }
     },
     {
-      "name": "status passed: the 2026 deadline as of 2026-11-07, with next season's deadline and no April 15 warning",
+      "name": "status passed with no notice date: the 2026 deadline as of 2026-11-07, with next season's deadline and §41.44(c) missing-notice warning",
       "input": {
         "tax_year": 2026,
         "as_of": "2026-11-07"
@@ -109,7 +109,9 @@
           "The rule does not cover late protests, the other protest deadlines of §41.44(a)(2)-(5), or motions to correct the appraisal roll; see Tax Code §41.44(b)-(c-3) and §25.25.",
           "next_season is computed with no notice delivery date (May 15 basis): if that tax year's notice of appraised value is delivered after April 15, its deadline is later than May 15."
         ],
-        "warnings": []
+        "warnings": [
+          "No notice delivery date given (May 15 default used): if a §25.19 notice was delivered within 30 days before as_of, its 30-day window under Tex. Tax Code §41.44(a)(1) runs later than May 15; if required notice was never delivered, Tex. Tax Code §41.44(c) covers a failure-to-give-notice protest filed before taxes become delinquent."
+        ]
       }
     },
     {

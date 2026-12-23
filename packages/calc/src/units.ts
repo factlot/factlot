@@ -19,7 +19,7 @@ export const LeaseUnit = z.enum([
 export type LeaseUnit = z.output<typeof LeaseUnit>;
 
 export const LEASE_UNIT_DESCRIPTION =
-  "What area_sf and the per-SF fields measure: sf (default, square feet), kw or mw (data-center critical load), unit (apartment or other unit), acre (ground or yard lease), key or room (hotel), or space (parking). Every number is computed exactly as for square feet; the unit changes labels, steps, and warnings and adds unit and rate_unit to the result. Fields keep their _sf and _psf names: with unit kw, area_sf holds kW and starting_rent_psf_annual holds $/kW/yr. Omit for square feet.";
+  "Optional unit for area_sf and *_psf rates: sf (default), kw or mw (data center), unit (residential), acre (ground/yard), key or room (hotel), or space (parking). Relabels units without changing math.";
 
 export interface UnitLabels {
   /** Quantity label in formulas, e.g. "SF", "kW", "acres". */

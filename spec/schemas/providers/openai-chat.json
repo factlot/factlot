@@ -5,7 +5,7 @@
       "type": "function",
       "function": {
         "name": "calc_rent_schedule",
-        "description": "Build a base-rent schedule from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated months. Lease months run from the commencement day-of-month with no calendar proration (warns when commencement is mid-month; when the anniversary day does not exist in a shorter month, the period runs through month end). Returns rent steps, totals, expiration date, and a calculation trace. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF for data-center, ground, yard, residential, hotel, or parking leases without changing any number. Deterministic: the same inputs always give the same result, with formula ID calc.rent_schedule@2, every step, and any warnings.",
+        "description": "Use this when building a commercial lease base-rent schedule, rent steps, total contract rent, or lease expiration date from commencement date, term, area, starting $/SF/yr, escalations (percent or fixed $/SF), and abated free-rent months. Lease months run from commencement day-of-month without calendar proration. Optional unit (kw, mw, unit, acre, key, room, space) relabels area and $/SF. For apartment leases or weeks-free concessions, see calc_multifamily_rent_roll. Deterministic: the same inputs always give the same result, with formula ID calc.rent_schedule@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -121,7 +121,7 @@
               "type": "boolean"
             },
             "unit": {
-              "description": "What area_sf and the per-SF fields measure: sf (default, square feet), kw or mw (data-center critical load), unit (apartment or other unit), acre (ground or yard lease), key or room (hotel), or space (parking). Every number is computed exactly as for square feet; the unit changes labels, steps, and warnings and adds unit and rate_unit to the result. Fields keep their _sf and _psf names: with unit kw, area_sf holds kW and starting_rent_psf_annual holds $/kW/yr. Omit for square feet.",
+              "description": "Optional unit for area_sf and *_psf rates: sf (default), kw or mw (data center), unit (residential), acre (ground/yard), key or room (hotel), or space (parking). Relabels units without changing math.",
               "type": "string",
               "enum": ["sf", "kw", "mw", "unit", "acre", "key", "room", "space"]
             }
@@ -140,7 +140,7 @@
       "type": "function",
       "function": {
         "name": "calc_net_effective_rent",
-        "description": "Compute effective rent, straight-line net effective rent, and discounted net effective rent ($/SF/yr) after free rent, TI allowance, leasing commissions, and other landlord concessions. Rent is monthly in advance from the commencement day (no calendar proration), discounted at annual rate ÷ 12. schedule.unit (kw, mw, unit, acre, key, room, space) reports $/kW/yr, $/acre/yr and so on instead of $/SF/yr. Deterministic: the same inputs always give the same result, with formula ID calc.net_effective_rent@1, every step, and any warnings.",
+        "description": "Use this when computing commercial lease net effective rent (NER, straight-line and discounted $/SF/yr) after free-rent months, TI allowance, leasing commissions, and landlord concessions. Rent is monthly in advance at annual rate ÷ 12; schedule.unit supports kw, mw, acre, key, room, or space. For apartment or residential leases and weeks-free concessions, use calc_multifamily_rent_roll (single-lease or rent-roll mode) instead. Deterministic: the same inputs always give the same result, with formula ID calc.net_effective_rent@1, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -259,7 +259,7 @@
                   "type": "boolean"
                 },
                 "unit": {
-                  "description": "What area_sf and the per-SF fields measure: sf (default, square feet), kw or mw (data-center critical load), unit (apartment or other unit), acre (ground or yard lease), key or room (hotel), or space (parking). Every number is computed exactly as for square feet; the unit changes labels, steps, and warnings and adds unit and rate_unit to the result. Fields keep their _sf and _psf names: with unit kw, area_sf holds kW and starting_rent_psf_annual holds $/kW/yr. Omit for square feet.",
+                  "description": "Optional unit for area_sf and *_psf rates: sf (default), kw or mw (data center), unit (residential), acre (ground/yard), key or room (hotel), or space (parking). Relabels units without changing math.",
                   "type": "string",
                   "enum": [
                     "sf",
@@ -317,7 +317,7 @@
       "type": "function",
       "function": {
         "name": "calc_compare_proposals",
-        "description": "Rank 2–20 lease proposals with different terms, sizes, free rent, TI, concessions, and operating-expense structures (gross, NNN, base year, expense stop, with opex growth) on one discounted $/SF/yr basis, per rentable or usable SF (load factor): effective occupancy cost (tenant perspective; pass out-of-pocket costs net of allowances in tenant_upfront_costs) or discounted net effective rent after landlord-borne opex and optional pre-commencement downtime (landlord perspective). Cash flows monthly in advance at annual rate ÷ 12; warns when the usable-SF ranking differs and when terms differ. schedule.unit (kw, mw, unit, acre, key, room, space, the same for every proposal) ranks per kW, MW, unit, acre, key, room, or space instead of per SF. Deterministic: the same inputs always give the same result, with formula ID calc.compare_proposals@3, every step, and any warnings.",
+        "description": "Use this when comparing or ranking 2–20 commercial lease proposals, LOIs, or counteroffers with different terms, sizes, load factors, free rent, TI allowances, and expense structures (gross, NNN, base year, expense stop) on one discounted $/SF/yr basis (rentable or usable SF) from the tenant (effective occupancy cost) or landlord (discounted NER) perspective. Deterministic: the same inputs always give the same result, with formula ID calc.compare_proposals@3, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -468,7 +468,7 @@
                         "type": "boolean"
                       },
                       "unit": {
-                        "description": "What area_sf and the per-SF fields measure: sf (default, square feet), kw or mw (data-center critical load), unit (apartment or other unit), acre (ground or yard lease), key or room (hotel), or space (parking). Every number is computed exactly as for square feet; the unit changes labels, steps, and warnings and adds unit and rate_unit to the result. Fields keep their _sf and _psf names: with unit kw, area_sf holds kW and starting_rent_psf_annual holds $/kW/yr. Omit for square feet.",
+                        "description": "Optional unit for area_sf and *_psf rates: sf (default), kw or mw (data center), unit (residential), acre (ground/yard), key or room (hotel), or space (parking). Relabels units without changing math.",
                         "type": "string",
                         "enum": [
                           "sf",
@@ -671,7 +671,7 @@
       "type": "function",
       "function": {
         "name": "calc_multifamily_rent_roll",
-        "description": "Analyze an apartment rent roll (apartment loss to lease, effective rent, occupancy, and concessions across up to 5,000 units with status occupied, notice, vacant, model, or down; market and lease rent per month; lease dates; concessions as weeks free, months free, or dollars): gross potential rent, vacancy, non-revenue units, loss to lease, active concessions amortised straight-line over each lease term (expired month-to-month holdovers pay full lease_rent), effective rent income, physical and economic occupancy, effective rent per unit and per SF, a lease expiration schedule by month, and a per-unit-type summary. Single-lease mode (lease instead of units) returns the effective monthly rent after a weeks-free or months-free concession. Deterministic: the same inputs always give the same result, with formula ID calc.multifamily_rent_roll@3, every step, and any warnings.",
+        "description": "Use this when calculating apartment or residential effective monthly rent after weeks-free, months-free, or dollar concessions (single-lease mode via `lease`, or full rent roll up to 5,000 `units`), apartment loss to lease, gross potential rent, physical and economic occupancy, holdover expired concessions, lease expiration schedule, and unit-mix summary. Deterministic: the same inputs always give the same result, with formula ID calc.multifamily_rent_roll@3, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -921,7 +921,7 @@
       "type": "function",
       "function": {
         "name": "calc_percentage_rent",
-        "description": "Percentage (overage) rent for a lease year: net sales after exclusions over a natural or fixed breakpoint, prorated for partial years, less amounts already paid. Deterministic: the same inputs always give the same result, with formula ID calc.percentage_rent@1, every step, and any warnings.",
+        "description": "Use this when calculating retail percentage (overage) rent from tenant gross/net sales over a natural or fixed breakpoint, prorated for partial lease years, less prior percentage-rent payments. Deterministic: the same inputs always give the same result, with formula ID calc.percentage_rent@1, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1007,7 +1007,7 @@
       "type": "function",
       "function": {
         "name": "calc_cam_reconciliation",
-        "description": "Reconcile a tenant's annual CAM bill and operating-expense pass-through charge: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), an admin fee (before or after the cap, inside or outside it, with per-line exclusions), base year or expense stop, partial-year occupancy (move-in/move-out prorates share, cap, and base by days), and estimates paid. Returns balance due and a full trace with order-of-operations and lease-exclusion warnings. Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation@2, every step, and any warnings.",
+        "description": "Use this when calculating a tenant's annual CAM bill, NNN operating-expense pass-through, or year-end reconciliation statement: exclusions, occupancy gross-up of variable expenses, pro rata share, controllable-expense caps (compounding_from_base, simple_from_base, year_over_year), admin fee order, base year or expense stop, partial-year proration, and balance due vs. estimates paid. Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1248,7 +1248,7 @@
       "type": "function",
       "function": {
         "name": "calc_cam_reconciliation_batch",
-        "description": "Reconcile CAM for a whole building in one call: the expense pool and gross-up once, then up to 500 tenants each with share, base year or expense stop, cap, admin fee, occupancy, estimates paid, and lease-specific excluded categories. Returns each tenant's statement (identical to calc_cam_reconciliation for that tenant, with its trace and warnings) and a building reconciliation: total billed against the recoverable pool, the unrecovered amount, and why (unleased or vacant share, lease exclusions, gross-up, caps, base years and stops, admin fees, zero floor, rounding). Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation_batch@1, every step, and any warnings.",
+        "description": "Use this when reconciling annual CAM / operating expenses across multiple tenants or an entire building (up to 500 tenants) in one call: returns each tenant's statement plus building-level total billed, recovery ratio, and unrecovered variance breakdown (vacancy, exclusions, gross-up, caps, base years/stops, admin fees). Deterministic: the same inputs always give the same result, with formula ID calc.cam_reconciliation_batch@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1530,7 +1530,7 @@
       "type": "function",
       "function": {
         "name": "calc_capex_recovery",
-        "description": "Recoverable capital expenditure (such as a roof pass-through, HVAC replacement, or energy-saving upgrade) under a lease clause: amortize a capital cost over its useful life or the lease-specified period, straight-line (declining interest) or level payment, with interest on the unamortized balance or none; optionally cap each year's recovery at demonstrated cost savings (with or without carry-forward); and allocate each year to tenants by pro rata share (optionally stopping after each tenant's remaining_lease_years). Every assumption is echoed with an optional lease clause citation. Deterministic: the same inputs always give the same result, with formula ID calc.capex_recovery@2, every step, and any warnings.",
+        "description": "Use this when calculating annual landlord capital-expenditure pass-throughs (such as a roof replacement, HVAC, chiller, or energy-saving upgrade) amortized over useful life or a lease-specified period (straight-line principal plus declining-balance interest, or level payment), optional demonstrated cost-savings caps, and per-tenant pro rata allocations. Deterministic: the same inputs always give the same result, with formula ID calc.capex_recovery@3, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1687,7 +1687,7 @@
       "type": "function",
       "function": {
         "name": "calc_debt_sizing",
-        "description": "Size the maximum loan and borrowing amount under any combination of max LTV, min DSCR, and min debt yield for a given NOI, rate, and amortization. Reports the binding constraint, debt service, and resulting metrics; optionally a stress table over NOI, rate, and value shocks (max loan, binding constraint, LTV, DSCR, debt yield per scenario) and the refinance shortfall against an existing loan balance. Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
+        "description": "Use this when asked how much a buyer or borrower can borrow, maximum commercial loan size, mortgage proceeds, or refinance shortfall from NOI, property value, interest rate, amortization, max LTV, min DSCR, or min debt yield (with optional NOI/rate/value stress table). Deterministic: the same inputs always give the same result, with formula ID calc.debt_sizing@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1797,7 +1797,7 @@
       "type": "function",
       "function": {
         "name": "calc_lease_remeasurement_asc842",
-        "description": "Remeasure a lessee's lease liability and right-of-use asset under ASC 842 after a modification (including partial termination / space give-back under ASC 842-10-25-13 Example 18, liability-proportionate or space-proportionate), lease-term reassessment, contingency resolution, or residual value guarantee change: new liability (PV of remaining payments), liability and ROU adjustments with any gain or loss (ASC 842-20-35-4 and 842-10-25-13), and the per-period amortization table (operating: straight-line single lease cost; finance: interest plus amortization) in cents that foots: each row's closing liability is the present value of the remaining payments rounded to the cent (0.00 in the final period), interest = closing − opening + payment, every row rolls forward, and totals are the row sums. Warns where judgment is needed. Deterministic: the same inputs always give the same result, with formula ID calc.lease_remeasurement_asc842@4, every step, and any warnings.",
+        "description": "Use this when accounting for a lessee's ASC 842 lease modification, partial termination (giving back space under ASC 842-10-25-13 Example 18, liability-proportionate or space-proportionate), term reassessment, or contingency change: computes new lease liability, ROU asset adjustment, gain/loss, and cent-exact operating or finance amortization schedule. Deterministic: the same inputs always give the same result, with formula ID calc.lease_remeasurement_asc842@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1920,7 +1920,7 @@
       "type": "function",
       "function": {
         "name": "calc_prepayment_and_defeasance",
-        "description": "Prepayment premium, CMBS payoff penalty, total payoff, and cost as a share of balance for a fixed-rate amortizing or interest-only loan under yield maintenance (PV of remaining payments or rate differential, with a minimum and an explicit discounting convention), a step-down schedule, a flat percentage, or defeasance (cost of the securities portfolio that funds the remaining payments plus stated costs). Deterministic: the same inputs always give the same result, with formula ID calc.prepayment_and_defeasance@3, every step, and any warnings.",
+        "description": "Use this when calculating an early loan payoff penalty, prepayment premium, CMBS defeasance securities cost, Fannie Mae annual or monthly yield maintenance (PV of payments, rate differential, or fannie_mae_annual), step-down schedule (e.g. 5-4-3-2-1), flat percentage penalty, and total loan payoff. Deterministic: the same inputs always give the same result, with formula ID calc.prepayment_and_defeasance@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -1984,9 +1984,13 @@
                     },
                     "basis": {
                       "default": "pv_of_payments",
-                      "description": "pv_of_payments (default): premium = PV of the remaining scheduled payments at the discount rate − balance. rate_differential: premium = PV of (note rate − discount rate) ÷ 12 × scheduled balance for each remaining month.",
+                      "description": "pv_of_payments (default): premium = PV of the remaining scheduled payments at the discount rate − balance. rate_differential: premium = PV of (note rate − discount rate) ÷ 12 × scheduled balance for each remaining month. fannie_mae_annual: Fannie Mae published Schedule 4 annual yield-maintenance formula, balance × (note rate − discount rate) × (1 − (1 + discount rate)^−(remaining_term_months ÷ 12)) ÷ discount rate.",
                       "type": "string",
-                      "enum": ["pv_of_payments", "rate_differential"]
+                      "enum": [
+                        "pv_of_payments",
+                        "rate_differential",
+                        "fannie_mae_annual"
+                      ]
                     },
                     "discount_convention": {
                       "default": "monthly",
@@ -2139,7 +2143,7 @@
       "type": "function",
       "function": {
         "name": "calc_walt",
-        "description": "Weighted average remaining lease term in years as of a date (actual days ÷ 365.25), weighted by each lease's area_sf (weight_by \"area\") or annual_rent (weight_by \"rent\"). Leases expired on or before as_of stay in the total weight at 0 years remaining and are counted in expired_count. Deterministic: the same inputs always give the same result, with formula ID calc.walt@1, every step, and any warnings.",
+        "description": "Use this when computing a building or portfolio weighted average remaining lease term (WALT) in years as of a date (actual days ÷ 365.25), weighted by area_sf (\"area\") or annual_rent (\"rent\"), with expired leases tracked at 0 years remaining. Deterministic: the same inputs always give the same result, with formula ID calc.walt@1, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -2199,7 +2203,7 @@
       "type": "function",
       "function": {
         "name": "calc_npv",
-        "description": "NPV of periodic cash flows (t = 0, 1, 2, ...; the t = 0 flow is not discounted) at a per-period discount rate given as a decimal. Deterministic: the same inputs always give the same result, with formula ID calc.npv@1, every step, and any warnings.",
+        "description": "Use this when computing the net present value (NPV) of periodic cash flows (t = 0, 1, 2, …; t = 0 undiscounted) at a per-period discount rate. Deterministic: the same inputs always give the same result, with formula ID calc.npv@1, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -2228,7 +2232,7 @@
       "type": "function",
       "function": {
         "name": "calc_irr",
-        "description": "Periodic and annualized IRR (return on a deal or project cash-flow series), as decimals (0.085 = 8.5%), solved deterministically by scanning per-period rates from -99.99% to 1000% (with derivative critical-point subdivision and tangential double-root detection on non-conventional series) and bisecting each sign change; reports every root it finds when cash flows have multiple IRRs and returns the one nearest 0%. Errors when the flows do not change sign or no root lies between -99.99% and 1000% per period. Deterministic: the same inputs always give the same result, with formula ID calc.irr@4, every step, and any warnings.",
+        "description": "Use this when finding the IRR, internal rate of return, or annualized return on a deal or periodic cash-flow series (annual, quarterly, or monthly). Solves deterministically across -99.99% to 1000% per period, detecting multiple roots on non-conventional cash flows and returning the root nearest 0%. Deterministic: the same inputs always give the same result, with formula ID calc.irr@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -2258,7 +2262,7 @@
       "type": "function",
       "function": {
         "name": "calc_lease_vs_own",
-        "description": "Compare leasing with buying (buy or rent / own vs. lease) over a fixed horizon: NPV of each case's year-end annual cash costs (t = 0..H; rent, free rent, tenant expenses, and move-in costs versus equity, debt service, owner expenses, reserves, and a sale at the horizon by stated value or exit cap rate), optionally after tax (accumulated straight-line depreciation reduces adjusted basis at sale regardless of depreciation_deductible), with the year-by-year tables and the break-even residual value at which owning equals leasing. Deterministic: the same inputs always give the same result, with formula ID calc.lease_vs_own@4, every step, and any warnings.",
+        "description": "Use this when comparing buying versus renting (own vs. lease) a commercial property over a fixed horizon: pre-tax or after-tax NPV of leasing costs versus purchase equity, mortgage debt service, operating expenses, taxes, reserves, depreciation, and exit sale proceeds, plus the break-even residual value. Deterministic: the same inputs always give the same result, with formula ID calc.lease_vs_own@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -2544,7 +2548,7 @@
       "type": "function",
       "function": {
         "name": "calc_renew_vs_relocate",
-        "description": "Compare renewing in place with moving (stay or move / renewal vs. relocation) over one horizon: NPV and discounted effective rent of each case (rent schedule with free rent, TI net of allowance, fees, moving, monthly-discounted downtime and double-rent overlap, termination, and disruption costs), the starting rent at which they break even, and year-by-year cash flows. Deterministic: the same inputs always give the same result, with formula ID calc.renew_vs_relocate@3, every step, and any warnings.",
+        "description": "Use this when comparing staying and renewing an existing lease versus moving/relocating to new space: NPV, discounted effective cost per SF, TI net of allowances, moving, monthly-discounted downtime and double-rent overlap, termination fees, and break-even starting rent. Deterministic: the same inputs always give the same result, with formula ID calc.renew_vs_relocate@3, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -2885,7 +2889,7 @@
       "type": "function",
       "function": {
         "name": "calc_hotel_metrics",
-        "description": "Occupancy, ADR, RevPAR, TRevPAR, and a USALI profit ladder (11th and 12th Revised Editions; 12th effective Jan 1, 2026) for a period: departmental profit, GOP and margin, GOPPAR, management fees, EBITDA, FF&E reserve, and NOI (EBITDA less replacement reserve). Deterministic: the same inputs always give the same result, with formula ID calc.hotel_metrics@2, every step, and any warnings.",
+        "description": "Use this when computing hotel occupancy, ADR, RevPAR, TRevPAR, GOP, GOPPAR, EBITDA, FF&E reserve, and NOI on a USALI profit ladder (11th and 12th Revised Editions; 12th effective Jan 1, 2026). Deterministic: the same inputs always give the same result, with formula ID calc.hotel_metrics@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -2979,7 +2983,7 @@
       "type": "function",
       "function": {
         "name": "calc_dcf_pro_forma",
-        "description": "Property-level discounted cash flow (5-year or 10-year cash flow pro forma) from an in-place rent roll: each lease's rent, escalations, remaining term, and expense recovery (NNN, gross, base year), then at expiration one blended lease weighted by the renewal probability (renewal vs new-tenant rent, free rent, TI, leasing commissions, and new-tenant downtime, with fractional downtime and free rent kept as part months rather than rounded); market rent growth, general vacancy and credit loss, operating expenses, management fee, and capital reserves. Returns the annual cash-flow table (NOI and cash flow before debt) for the hold plus one year, the exit value at a cap rate on forward (or trailing) NOI less selling costs, the value (PV at the discount rate, end-of-year or mid-year), and with a purchase price the NPV, unlevered IRR, and equity multiple (sum of post-purchase hold-year cash flows and net sale proceeds ÷ purchase price, netting any negative hold years), with every lease event and convention stated. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@3, every step, and any warnings.",
+        "description": "Use this when running a 5-year or 10-year property DCF pro forma or multi-year cash-flow valuation from a rent roll: models lease escalations, expense recoveries (NNN, gross, base year), probability-weighted rollover leasing (renewal vs. new rent, free rent, TI, LC, fractional downtime), vacancy/credit loss, opex, capex reserves, exit cap sale, PV, and unlevered IRR/equity multiple. Deterministic: the same inputs always give the same result, with formula ID calc.dcf_pro_forma@3, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -3338,7 +3342,7 @@
       "type": "function",
       "function": {
         "name": "calc_direct_cap",
-        "description": "Value by direct capitalization: (NOI − capital reserve) ÷ cap rate, then below-the-line deductions for lease-up costs, free-rent burn-off, and other adjustments to an as-is value (optionally rounded); and the cap rate a price implies, before and after reserves and all-in after the below-the-line costs. Records the NOI basis (trailing, forward, stabilized). Deterministic: the same inputs always give the same result, with formula ID calc.direct_cap@1, every step, and any warnings.",
+        "description": "Use this when asked what a building or property is worth at a cap rate, valuing NOI by direct capitalization ((NOI − reserve) ÷ cap rate less below-the-line lease-up/free-rent deductions), or finding the implied cap rate from a purchase price and NOI. Deterministic: the same inputs always give the same result, with formula ID calc.direct_cap@1, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -3424,7 +3428,7 @@
       "type": "function",
       "function": {
         "name": "calc_amortization_schedule",
-        "description": "Period-by-period schedule of a fixed-rate loan, monthly or quarterly: an optional interest-only period, then level payments on an amortization term that can run past maturity (balloon), with 30/360, actual/360, or actual/365 interest (the payment on a 30/360 basis). Rows are in cents that foot: interest is rounded each period, the final payment repays the whole balance, and the totals are the row sums. Deterministic: the same inputs always give the same result, with formula ID calc.amortization_schedule@2, every step, and any warnings.",
+        "description": "Use this when computing a loan or mortgage payment, balloon balance, total interest, or period-by-period amortization schedule (monthly or quarterly, optional interest-only period, 30/360, actual/360, or actual/365 day count) in cent-exact rows that foot. Deterministic: the same inputs always give the same result, with formula ID calc.amortization_schedule@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -3491,7 +3495,7 @@
       "type": "function",
       "function": {
         "name": "calc_equity_waterfall",
-        "description": "Split periodic project equity cash flows between LP and GP (investor and sponsor split / promote waterfall): preferred return (compounding or simple) and return of capital pro rata to capital in either order, an optional GP catch-up, IRR-hurdle tiers with promote splits measured on the LP's IRR, and a residual split. Returns per-period LP and GP contributions and distributions (with the GP's promote) that foot to the cent, and LP, GP, and project IRRs and multiples, with the conventions to confirm against the operating agreement. Deterministic: the same inputs always give the same result, with formula ID calc.equity_waterfall@2, every step, and any warnings.",
+        "description": "Use this when splitting deal cash flows between investor (LP) and sponsor (GP) in a real estate equity waterfall: preferred return (compounding or simple), return of capital, optional GP catch-up, IRR-hurdle promote tiers, residual split, and LP/GP/project IRRs and equity multiples. Deterministic: the same inputs always give the same result, with formula ID calc.equity_waterfall@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -3605,7 +3609,7 @@
       "type": "function",
       "function": {
         "name": "calc_exchange_1031",
-        "description": "Not tax advice: arithmetic only. The 45-day identification and 180-day exchange deadlines of IRC §1031(a)(3) (the exchange period ends earlier at a given tax-return due date), the three-property, 200%, and 95% identification tests of Treas. Reg. §1.1031(k)-1(c)(4) (with property received within 45 days deemed timely identified under §1.1031(k)-1(c)(1)), and the cash boot, mortgage boot, debt replacement, and trade-down of an exchange, with the boot-limited gain when the basis is given. Deterministic: the same inputs always give the same result, with formula ID calc.exchange_1031@3, every step, and any warnings.",
+        "description": "Use this when checking 1031 like-kind exchange dates and rules (45-day identification deadline and 180-day or tax-return-due-date closing deadline from a sale/transfer date, even without a sale price), the three-property, 200%, and 95% identification rules, or cash boot, mortgage boot, debt replacement, and boot-limited taxable gain. Arithmetic only; not tax advice. Deterministic: the same inputs always give the same result, with formula ID calc.exchange_1031@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -3628,6 +3632,7 @@
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
             },
             "relinquished": {
+              "description": "The property given up. Optional when checking only the 45-day and 180-day deadlines; required when replacement, identified_properties, or cash_received_at_sale > 0 is given.",
               "type": "object",
               "properties": {
                 "sale_price": {
@@ -3654,8 +3659,7 @@
                 }
               },
               "required": ["sale_price"],
-              "additionalProperties": false,
-              "description": "The property given up."
+              "additionalProperties": false
             },
             "cash_received_at_sale": {
               "default": 0,
@@ -3730,7 +3734,7 @@
               }
             }
           },
-          "required": ["relinquished_transfer_date", "relinquished"],
+          "required": ["relinquished_transfer_date"],
           "additionalProperties": false
         }
       }
@@ -3739,7 +3743,7 @@
       "type": "function",
       "function": {
         "name": "calc_critical_dates",
-        "description": "Dated list of a lease's renewal notice, termination notice, and option-window deadlines, from its expiration date and options: each renewal option's notice deadline or notice window and renewal term (successive options count back from the term before), each termination option's last day to give notice, an expansion option deadline, and other deadlines (a stated date, or N days after a date such as a ROFO notice). Calendar months; N months before a date keeps the day of month, clamped to a shorter month's end (a warning gives the month-end reading when it is later). Deadlines on a weekend or US federal holiday (5 U.S.C. §6103, observed days included) are flagged, or rolled to the preceding or following business day when business_day_roll says so. With as_of: days to each event, expired leases and passed deadlines warned, and the next deadline. Steps show each computation. Deterministic: the same inputs always give the same result, with formula ID calc.critical_dates@2, every step, and any warnings.",
+        "description": "Use this when asked when a tenant must send a renewal notice, termination notice, expansion option notice, or ROFO notice from a lease expiration date and notice window (months or days prior), with weekend and US federal holiday flagging or business-day rollover and days remaining from as_of. Deterministic: the same inputs always give the same result, with formula ID calc.critical_dates@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -3918,7 +3922,7 @@
       "type": "function",
       "function": {
         "name": "calc_reconcile_dcf",
-        "description": "Reconcile FactLot's DCF with another system's export (ARGUS or any other model; parity is not claimed and is untested against real ARGUS output): give the calc_dcf_pro_forma input plus the other system's annual lines {label, values: [year 1, …]}, optionally its value, unlevered IRR and sale price, a tolerance (absolute and relative) and your label mapping. Labels map to FactLot lines by your mapping, else by common CRE line names (Potential Base Rent, Absorption & Turnover Vacancy, Free Rent, Expense Reimbursements, General Vacancy, Credit Loss, Effective Gross Revenue, Operating Expenses, Net Operating Income, Tenant Improvements, Leasing Commissions, Capital Reserves, Cash Flow Before Debt Service); positive deductions are negated (sign_convention). Returns per line and year FactLot's amount, the other amount, the difference and whether it is within tolerance; unmapped labels; and for each differing line a likely_cause from FactLot's documented conventions, worded as a hypothesis to check: differences only in rollover years (fractional downtime and free rent), a rate on a different base (general vacancy), only the exit year, a one-year shift, management fee inside operating expenses, a growth rate, a constant factor or amount, rounding; and for the value FactLot rerun with mid-year or end-of-year discounting, the other exit NOI basis, or no selling costs. Deterministic: the same inputs always give the same result, with formula ID calc.reconcile_dcf@2, every step, and any warnings.",
+        "description": "Use this when tying out or reconciling a DCF pro forma against an ARGUS or spreadsheet export: compares annual cash-flow lines, property value, IRR, and exit price within tolerance and identifies likely convention differences (fractional rollover downtime/free rent, vacancy base, discounting timing, exit NOI basis, or selling costs). Deterministic: the same inputs always give the same result, with formula ID calc.reconcile_dcf@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -4425,7 +4429,7 @@
       "type": "function",
       "function": {
         "name": "calc_reconcile_cam",
-        "description": "Reconcile FactLot's CAM reconciliation for one expense pool with another system's per-tenant results (Yardi or any other; parity is not claimed and is untested against a real export): give the calc_cam_reconciliation_batch input plus, per tenant, what the other system reported (share, gross-up, cap limit and reduction, admin fee, base-year or stop deduction, billed amount, estimates, balance; billed_amount required) and a tolerance. Returns per tenant and line FactLot's amount, the other amount, the difference and whether it is within tolerance, total_billed across matched tenant pairs, tenants missing on either side, and likely causes worded as hypotheses to check: a different pro rata share (and, when every share differs by one factor, the pool's denominator), or a FactLot rerun that matches the other system with lines left to the default controllable: true set uncontrollable, the cap's base year one year off, the other cap method, the other gross-up target or no gross-up, the admin fee before or after and within or outside the cap, or no fee on uncontrollable lines; and differing estimates paid. Deterministic: the same inputs always give the same result, with formula ID calc.reconcile_cam@3, every step, and any warnings.",
+        "description": "Use this when tying out or reconciling per-tenant CAM charges against Yardi or another property-management export: compares shares, gross-up, caps, admin fees, deductions, billed amounts, and balances within tolerance, and reruns hypotheses (excluded expense lines, pro rata denominator, controllable flags, cap method/base year, gross-up, and admin-fee order) to name likely causes. Deterministic: the same inputs always give the same result, with formula ID calc.reconcile_cam@4, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -4850,7 +4854,7 @@
       "type": "function",
       "function": {
         "name": "calc_tx_unequal_appraisal",
-        "description": "Texas & Houston (Harris County HCAD) property tax unequal-appraisal calculation (Tex. Tax Code §41.43(b)(3) and §42.26(a)(3)): computes the subject's value against the median appraised value of 3–200 adjusted comparable properties with $/SF normalization and cited audit steps. Evidence calculation only: not an appraisal or an opinion of value, not legal or tax advice, and not a substitute for the advice of an attorney. Takes 3–200 comparables chosen by the caller, each with its roll value and the caller's adjustments (percent, USD amount, or $/SF, each with a reason); optionally normalizes each comparable to value per SF of improvement or land area times the subject's area; applies percentages summed or compounded, then amounts; and returns every comparable's normalized and adjusted value, the sorted list, the median (for an even count, the mean of the two middle values), and the subject's value minus the median in USD (subject_minus_median) and as a fraction of the median (subject_minus_median_pct: 0.1554 means 15.54%, a decimal like every rate in FactLot, not 0.1554%), with the statutes cited. Warns on mixed value bases, §42.26(d) and the §23.231 limitation, comparables in another county, fewer than 5 comparables, total adjustments over 25%, a comparable identical to the subject, no adjustments at all (the median is then unadjusted), and, with normalize_by none, a comparable whose area differs from the subject's by more than 25%. Each comparable row carries flags (code and sentence, facts about the inputs, never a reason the tool drops anything): value per SF more than twice or less than half the subject's, a land-to-improvement area ratio more than twice or less than half the subject's, an area the subject has but the comparable lacks. Optional label (up to 80 characters) and address (up to 120) on the subject and each comparable are echoed in the result (subject_label, subject_address, comparables[i].label and .address) for reports. registry_tx_equity_candidates returns calc_args, its candidates in this tool's input shape, for the caller to review and edit before calling this tool. It does not choose comparables, invent adjustments, or say whether to protest. Deterministic: the same inputs always give the same result, with formula ID calc.tx_unequal_appraisal@2, every step, and any warnings.",
+        "description": "Use this when a Texas or Houston (HCAD) commercial building appears over-valued or over-assessed by the county appraisal district and you need the Tex. Tax Code §41.43(b)(3) / §42.26(a)(3) unequal-appraisal calculation: normalizes 3–200 comparable parcels (e.g. per improvement or land SF), applies percent/dollar/$/SF adjustments, computes the statutory median adjusted value and reduction (subject_minus_median and subject_minus_median_pct), and flags outlier comps or statutory limits. Evidence arithmetic only; not an appraisal or legal/tax advice. Deterministic: the same inputs always give the same result, with formula ID calc.tx_unequal_appraisal@2, every step, and any warnings.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -5059,7 +5063,7 @@
       "type": "function",
       "function": {
         "name": "rules_tx_property_tax_protest_deadline",
-        "description": "Deadline to file a Texas property tax protest with the appraisal review board: the later of May 15 or 30 days after the notice of appraised value was delivered, rolled past weekends and Texas legal holidays, plus a conservative file-by date (the last business day on or before the unadjusted deadline). status says where as_of (default: today in US Central time; echoed in as_of) falls: not_yet_open before January 1 of the tax year, open from then through the deadline, passed after it; days_remaining counts the days to the deadline (null once passed), and once passed next_season gives the same rule for the next tax year (May 15 basis). notes says what the rule does not cover (late protests, other §41.44 deadlines, §25.25 corrections) and which sections to read. Returns the statute citations, the rule's verification status and a disclaimer. Information about a statutory deadline: not legal or tax advice and not a substitute for the advice of an attorney. Verification status: verified. The answer carries rule rules.tx.property_tax_protest_deadline@2 and the statutes it rests on.",
+        "description": "Use this when asked for the deadline to file a Texas or HCAD property tax protest with the appraisal review board, whether the May 15 protest window is still open, or what applies when an owner received a late §25.19 notice or never received an appraisal notice (Tex. Tax Code §41.44(a)(1), §41.44(c), and §1.06 weekend/Texas-holiday rollover). Returns deadline, conservative_file_by, status (not_yet_open, open, passed) as of as_of (default: today in US Central time), days_remaining, next_season, statute citations, and warnings. Statutory deadline information only; not legal or tax advice. Verification status: verified. The answer carries rule rules.tx.property_tax_protest_deadline@3 and the statutes it rests on.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -5091,7 +5095,7 @@
       "type": "function",
       "function": {
         "name": "rules_tx_property_tax_protest_deadline_batch",
-        "description": "Texas property tax protest deadlines for many notices in one call (1–200 items, e.g. a consultant's client list): each item's id, tax year and, if known, notice delivery date. Each result is exactly what rules_tx_property_tax_protest_deadline returns for that item under rule rules.tx.property_tax_protest_deadline@2 (deadline, unadjusted deadline, governing basis, conservative file-by date, skipped days, status, days_remaining, next_season, the item's warnings), echoed with its id; an item with invalid input carries its error and the others are still answered. One as_of (default: today in US Central time) applies to every item. summary counts the items per deadline, earliest first, with the earliest and latest deadline, and per status (by_status). The as_of used, the notes, the statute citations, the rule's verification status and the disclaimer appear once (value.as_of, value.notes, value.rule, value.disclaimer). A rules tool: never a registry lookup. Information about statutory deadlines: not legal or tax advice and not a substitute for the advice of an attorney; it does not say whether to protest. Verification status: verified. The answer carries rule rules.tx.property_tax_protest_deadline_batch@1 and the statutes it rests on.",
+        "description": "Use this when computing Texas property tax protest deadlines across a portfolio or client list of 1–200 notices in one call: each item's id, tax_year, and optional notice_delivered_date is evaluated under rules.tx.property_tax_protest_deadline@3 at a single as_of date, returning per-item deadlines, statuses, warnings (or per-item input errors without failing the batch), and a portfolio summary by deadline and status. Statutory deadline information only; not legal or tax advice. Verification status: verified. The answer carries rule rules.tx.property_tax_protest_deadline_batch@2 and the statutes it rests on.",
         "parameters": {
           "type": "object",
           "properties": {

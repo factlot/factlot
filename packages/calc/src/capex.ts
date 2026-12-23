@@ -11,6 +11,7 @@ import {
   parseInput,
   remainingBalanceFactor,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 
@@ -218,6 +219,13 @@ export interface CapexRecovery {
   method: "straight_line" | "level_payment";
   /** Level payment, or the straight-line principal per year (before interest). */
   annual_payment: number;
+  /** Whether annual_payment is a level annual payment (principal + interest) or straight-line annual principal before interest. */
+  annual_payment_basis:
+    "level_annual_payment" | "annual_principal_before_interest";
+  /** Year-1 principal + interest before any cost-savings cap (schedule[0].amortization). */
+  first_year_amortization: number;
+  /** Year-1 billable recoverable amount after any cost-savings cap (schedule[0].recoverable). */
+  first_year_recoverable: number;
   schedule: CapexRecoveryYear[];
   total_principal: number;
   total_interest: number;
@@ -462,10 +470,16 @@ export function capexRecovery(
     t.warn(
       `The cost-savings cap disallows ${fmtMoney(unrecovered)} of the amortized cost${cap?.carry_forward ? " (carried forward but not recovered by the end of the period)" : ""}; savings must be demonstrated as the lease requires.`,
     );
+  warnHighRate(t, "interest_rate_annual", r, 0.25);
 
-  return t.result("calc.capex_recovery", 2, {
+  return t.result("calc.capex_recovery", 3, {
     method: input.method,
     annual_payment: payment,
+    annual_payment_basis: level
+      ? "level_annual_payment"
+      : "annual_principal_before_interest",
+    first_year_amortization: schedule[0]!.amortization,
+    first_year_recoverable: schedule[0]!.recoverable,
     schedule,
     total_principal: totalPrincipal,
     total_interest: totalInterest,

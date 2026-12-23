@@ -1,6 +1,6 @@
 {
   "calculator": "calc.prepayment_and_defeasance",
-  "version": 3,
+  "version": 4,
   "cases": [
     {
       "name": "yield maintenance on an interest-only loan, PV of payments at Treasury flat",

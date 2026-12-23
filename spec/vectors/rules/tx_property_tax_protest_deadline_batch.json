@@ -1,8 +1,8 @@
 {
   "calculator": "rules.tx.property_tax_protest_deadline_batch",
   "rule": "tx_property_tax_protest_deadline_batch",
-  "version": 1,
-  "description": "Protest deadlines for many notices in one call. Each answered item equals rules.tx.property_tax_protest_deadline@2 for that item; expected dates were worked out by hand from the statute (later of May 15 and notice + 30 days, rolled past weekends and Texas legal holidays) and the weekdays checked with Python datetime, not by running FactLot.",
+  "version": 2,
+  "description": "Protest deadlines for many notices in one call. Each answered item equals rules.tx.property_tax_protest_deadline@3 for that item; expected dates were worked out by hand from the statute (later of May 15 and notice + 30 days, rolled past weekends and Texas legal holidays) and the weekdays checked with Python datetime, not by running FactLot.",
   "cases": [
     {
       "name": "a client list: every item answered, counted per deadline",
@@ -42,7 +42,7 @@
       },
       "expect": {
         "formula.id": "rules.tx.property_tax_protest_deadline_batch",
-        "formula.version": 1,
+        "formula.version": 2,
         "value.results.0.id": "c-01",
         "value.results.0.deadline": "2026-05-15",
         "value.results.0.governing_basis": "may_15",
@@ -113,7 +113,7 @@
           }
         },
         "value.rule.id": "rules.tx.property_tax_protest_deadline",
-        "value.rule.version": 2,
+        "value.rule.version": 3,
         "value.rule.verification.status": "verified",
         "value.disclaimer": "Information about a statutory deadline computed from the statute text as checked on 2026-11-02: not legal or tax advice and not a substitute for the advice of an attorney. Confirm the date on the notice you received and with the appraisal district.",
         "warnings": [
@@ -315,7 +315,9 @@
           "conservative_file_by": "2026-05-15",
           "basis": "may_15"
         },
-        "value.results.2.warnings": [],
+        "value.results.2.warnings": [
+          "No notice delivery date given (May 15 default used): if a §25.19 notice was delivered within 30 days before as_of, its 30-day window under Tex. Tax Code §41.44(a)(1) runs later than May 15; if required notice was never delivered, Tex. Tax Code §41.44(c) covers a failure-to-give-notice protest filed before taxes become delinquent."
+        ],
         "value.summary.by_status": {
           "open": 1,
           "passed": 1,
@@ -326,7 +328,7 @@
           "next_season is computed with no notice delivery date (May 15 basis): if that tax year's notice of appraised value is delivered after April 15, its deadline is later than May 15."
         ],
         "warnings": [
-          "Results for a, b carry warnings (results[i].warnings); relay them with each deadline."
+          "Results for a, b, c carry warnings (results[i].warnings); relay them with each deadline."
         ]
       }
     },

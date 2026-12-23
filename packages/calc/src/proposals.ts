@@ -9,6 +9,7 @@ import {
   parseInput,
   powInt,
   round,
+  warnHighRate,
 } from "./core.ts";
 import type { CalcResult } from "./core.ts";
 import { RentScheduleInput, buildMonths } from "./rent.ts";
@@ -495,6 +496,7 @@ export function compareProposals(
     );
   const unitNote = unitWarning(unit);
   if (unitNote) t.warn(unitNote);
+  warnHighRate(t, "discount_rate_annual", input.discount_rate_annual, 0.35);
 
   const value: ProposalComparison = {
     perspective: input.perspective,

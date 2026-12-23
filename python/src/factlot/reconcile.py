@@ -763,6 +763,11 @@ _CAM_WHY = {
                            "the lease's order of operations.",
     "admin_fee_base": "the other system may leave them out of the fee base (set admin_fee_applies false on those lines, or "
                       "use admin_fee_excluded_categories for this tenant).",
+    "excluded_expense_category": "the other system may exclude this expense line for this tenant or expense pool (add it "
+                                 "to the tenant's excluded_categories or set recoverable: false on the pool line if the "
+                                 "lease excludes it).",
+    "included_expense_category": "the other system may include this expense line in the recoverable pool for this tenant "
+                                 "(confirm whether the lease excludes it).",
 }
 
 
@@ -990,6 +995,33 @@ def reconcile_cam(raw: Any) -> Result:
                                                       if e["recoverable"] and not e["controllable"] and e["admin_fee_applies"]
                                                       else e for e in one["expenses"]]},
                                  f"with no admin fee on the uncontrollable lines {', '.join(e['category'] for e in off)}"))
+            rec_idx = [j for j, e in enumerate(one["expenses"]) if e["recoverable"] and e["amount"] > 0]
+            single_excl_hits: set[int] = set()
+            for j in rec_idx:
+                line_j = one["expenses"][j]
+                cand = {**one, "expenses": [{**e, "recoverable": False} if k == j else e
+                                            for k, e in enumerate(one["expenses"])]}
+                if matches(run(cand)):
+                    single_excl_hits.add(j)
+                alts.append(("excluded_expense_category", cand,
+                             f'with expense line "{line_j["category"]}" ({fmt_money(line_j["amount"])}) excluded'))
+            if not single_excl_hits and len(rec_idx) <= 15:
+                for a_i in range(len(rec_idx)):
+                    for b_i in range(a_i + 1, len(rec_idx)):
+                        j1, j2 = rec_idx[a_i], rec_idx[b_i]
+                        l1, l2 = one["expenses"][j1], one["expenses"][j2]
+                        alts.append(("excluded_expense_category",
+                                     {**one, "expenses": [{**e, "recoverable": False} if k in (j1, j2) else e
+                                                          for k, e in enumerate(one["expenses"])]},
+                                     f'with expense lines "{l1["category"]}" ({fmt_money(l1["amount"])}) and '
+                                     f'"{l2["category"]}" ({fmt_money(l2["amount"])}) excluded'))
+            non_rec_idx = [j for j, e in enumerate(one["expenses"]) if not e["recoverable"] and e["amount"] > 0]
+            for j in non_rec_idx:
+                line_j = one["expenses"][j]
+                alts.append(("included_expense_category",
+                             {**one, "expenses": [{**e, "recoverable": True} if k == j else e
+                                                  for k, e in enumerate(one["expenses"])]},
+                             f'with excluded expense line "{line_j["category"]}" ({fmt_money(line_j["amount"])}) included as recoverable'))
             for id_, x, text in alts:
                 alt = run(x)
                 if not matches(alt):
@@ -1039,7 +1071,7 @@ def reconcile_cam(raw: Any) -> Result:
            "system: confirm each in that system's setup and the lease before relying on it. FactLot does not claim parity "
            "with Yardi or any other system.")
     fl_total, ot_total = round_(billed_fl, 2), round_(billed_ot, 2)
-    return t.result("calc.reconcile_cam", 3, {
+    return t.result("calc.reconcile_cam", 4, {
         "system": system,
         "pool": pool,
         "year": base["year"],

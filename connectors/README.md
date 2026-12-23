@@ -75,7 +75,7 @@ lookups used this month, renewal date, keys, holds) and `account_usage` (lookups
 ## Run the remote connector
 
 ```bash
-docker run -p 8787:8787 ghcr.io/factlot/factlot:0.10.1    # prebuilt image, each release
+docker run -p 8787:8787 ghcr.io/factlot/factlot:0.11.0    # prebuilt image, each release
 # or build the image yourself, and in production run it hardened:
 docker build -t factlot .
 docker run --rm -p 8787:8787 --read-only --cap-drop ALL --security-opt no-new-privileges \
