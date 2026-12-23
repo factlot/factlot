@@ -1,6 +1,6 @@
 {
   "calculator": "calc.reconcile_cam",
-  "version": 3,
+  "version": 4,
   "notes": "SYNTHETIC. No Yardi or other export was available; every 'other system' here was built by examples/reconciliation/tie_out.py from FactLot's own CAM output with one convention changed on purpose. The expected causes are the planted ones.",
   "cases": [
     {

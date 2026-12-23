@@ -408,7 +408,7 @@ def build() -> tuple[dict[str, bytes], dict[str, dict]]:
     vectors = {
         "reconcile_dcf.json": {"calculator": "calc.reconcile_dcf", "version": 2, "notes": DCF_NOTES,
                                "cases": dcf_vectors + EXTRA_DCF},
-        "reconcile_cam.json": {"calculator": "calc.reconcile_cam", "version": 3, "notes": CAM_NOTES,
+        "reconcile_cam.json": {"calculator": "calc.reconcile_cam", "version": 4, "notes": CAM_NOTES,
                                "cases": cam_vectors + EXTRA_CAM},
     }
     return files, vectors
