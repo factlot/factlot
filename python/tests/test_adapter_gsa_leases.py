@@ -50,13 +50,21 @@ def write_xlsx(path: Path, rows: list[list]) -> None:
     body = "".join(f'<row r="{n}">' + "".join(cell(f"{col(i)}{n}", v) for i, v in enumerate(row)) + "</row>"
                    for n, row in enumerate(rows, 1))
     sheet = f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{body}</sheetData></worksheet>'
+
+    def store(zf: zipfile.ZipFile, name: str, data: str) -> None:
+        # A fixed timestamp: ZipInfo otherwise stamps the current second, so two writes of the same
+        # rows a second apart hash differently and a reload looks like a new file.
+        info = zipfile.ZipInfo(name, date_time=(2026, 11, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_STORED
+        zf.writestr(info, data)
+
     with zipfile.ZipFile(path, "w") as zf:
-        zf.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                    '<sheets><sheet name="s" sheetId="1" r:id="rId1"/></sheets></workbook>')
-        zf.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                    '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
-        zf.writestr("xl/worksheets/sheet1.xml", sheet)
+        store(zf, "xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+              'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+              '<sheets><sheet name="s" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        store(zf, "xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+              '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
+        store(zf, "xl/worksheets/sheet1.xml", sheet)
 
 
 class TestGsaLeases(unittest.TestCase):
