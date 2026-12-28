@@ -60,7 +60,7 @@
   "dependencies": {
     "@factlot/mcp": "0.11.0",
     "@factlot/tools": "0.11.0",
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "@modelcontextprotocol/sdk": "^1.32.3"
   },
   "bin": {
     "factlot-server": "./dist/bin.js"
